@@ -530,3 +530,51 @@ async def test_request_log_records_status_and_duration(server: MockDiscordServer
     assert ok_entry["status"] == 200
     assert ok_entry["duration_ms"] >= 0
     assert missing_entry["status"] == 404
+
+
+@pytest.mark.parametrize("query", [
+    "limit=0", "limit=101", "limit=-1", "limit=x", "before=abc", "after=-1",
+    "around=18446744073709551616", "after=1&before=2", "before=1&around=2",
+])
+async def test_history_rejects_invalid_queries(server, query):
+    async with aiohttp.ClientSession() as session:
+        async with session.get(f"{server.base_url}/v10/channels/123/messages?{query}") as response:
+            assert response.status == 400
+            assert (await response.json())["code"] == 50035
+
+
+async def test_history_pagination(server):
+    from vaidcord import Bot, BotConfig
+
+    bot = Bot(config=BotConfig(token="test", base_url=server.base_url, api_version="10"))
+    ids = []
+    for index in range(205):
+        item = await server._inject_message({"content": str(index)})
+        ids.append(int(item["id"]))
+    await server._inject_message({"channel_id": "456", "content": "other"})
+
+    async def history(**kwargs):
+        return [message.id async for message in bot.iter_messages(123, **kwargs)]
+
+    try:
+        assert await history(limit=0) == []
+        with pytest.raises(ValueError):
+            await history(limit=-1)
+        with pytest.raises(ValueError):
+            await history(before=ids[2], after=ids[0])
+        assert not server.requests
+        assert await history(limit=None) == ids[::-1]
+        assert len(server.requests) == 3
+        assert await history() == ids[:-101:-1]
+        assert await history(after=ids[0], limit=201) == ids[1:202]
+        assert await history(before=ids[102], limit=101) == ids[101:0:-1]
+        assert await history(after=ids[-1]) == []
+        assert await history(before=ids[0]) == []
+        for position in (0, 105, 204):
+            page = await bot.list_messages(123, around=ids[position], limit=1)
+            assert [message.id for message in page] == [ids[position]]
+            page = await bot.list_messages(123, around=ids[position], limit=5)
+            assert len(page) == 5
+            assert ids[position] in [message.id for message in page]
+    finally:
+        await bot.api_client.close()

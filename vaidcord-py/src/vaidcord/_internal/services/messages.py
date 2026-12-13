@@ -40,7 +40,18 @@ class MessageHost(Protocol):
     async def request(self, method: str, endpoint: str, **kwargs: Any) -> dict[str, Any]: ...
 
     async def send_message(
-        self, channel_id: int, content: str | None = None, **kwargs: Any
+        self,
+        channel_id: int,
+        content: str | None = None,
+        *,
+        tts: bool = False,
+        embeds: list[dict[str, Any]] | None = None,
+        allowed_mentions: dict[str, Any] | None = None,
+        components: list[dict[str, Any]] | None = None,
+        sticker_ids: list[int] | None = None,
+        message_reference: dict[str, Any] | None = None,
+        flags: int | None = None,
+        poll: dict[str, Any] | None = None,
     ) -> dict[str, Any]: ...
 
     async def send_dm(

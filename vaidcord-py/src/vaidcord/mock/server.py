@@ -21,6 +21,7 @@ import uuid
 from collections import deque
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from itertools import islice
 from typing import Any
 
 from aiohttp import web
@@ -1236,28 +1237,37 @@ class MockDiscordServer:
     async def _list_messages(self, request: web.Request) -> web.Response:
         self._record_request(request)
         channel_id = request.match_info["channel_id"]
-        limit = int(request.query.get("limit", "50"))
-        messages = [msg for msg in self.messages if msg["channel_id"] == channel_id]
-        before = request.query.get("before")
-        after = request.query.get("after")
-        around = request.query.get("around")
-        if before is not None:
-            messages = [msg for msg in messages if int(msg["id"]) < int(before)]
-        if after is not None:
-            messages = [msg for msg in messages if int(msg["id"]) > int(after)]
-        if around is not None:
-            center_index = next(
-                (index for index, msg in enumerate(messages) if msg["id"] == around),
-                None,
+        query = request.query
+        cursors = [key for key in ("before", "after", "around") if key in query]
+        try:
+            limit = int(query.get("limit", "50"))
+            cursor = int(query[cursors[0]]) if cursors else 0
+        except ValueError:
+            return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
+        if len(cursors) > 1 or not 1 <= limit <= 100 or not 0 <= cursor < 2**64:
+            return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
+
+        if "around" in query:
+            messages = [msg for msg in self.messages if msg["channel_id"] == channel_id]
+            for index, message in enumerate(messages):
+                if int(message["id"]) == cursor:
+                    start = max(0, min(index - limit // 2, len(messages) - limit))
+                    return web.json_response(messages[start:start + limit][::-1])
+            return web.json_response([])
+
+        # The store appends in snowflake order. Stop once the requested page is full.
+        if "after" in query:
+            newer = (
+                msg for msg in self.messages
+                if msg["channel_id"] == channel_id and int(msg["id"]) > cursor
             )
-            if center_index is None:
-                messages = []
-            else:
-                radius = max(1, limit // 2)
-                start = max(0, center_index - radius)
-                stop = center_index + radius + 1
-                messages = messages[start:stop]
-        return web.json_response(list(reversed(messages[-limit:])))
+            return web.json_response(list(islice(newer, limit))[::-1])
+        before = cursor if cursors else None
+        older = (
+            msg for msg in reversed(self.messages)
+            if msg["channel_id"] == channel_id and (before is None or int(msg["id"]) < before)
+        )
+        return web.json_response(list(islice(older, limit)))
 
     async def _get_message(self, request: web.Request) -> web.Response:
         self._record_request(request)

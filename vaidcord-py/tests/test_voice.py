@@ -545,3 +545,33 @@ async def test_iter_file_chunks_reads_all_data(tmp_path) -> None:
     async for chunk in iter_file_chunks(str(path), chunk_size=3):
         chunks.append(chunk)
     assert chunks == [b"abc", b"def", b"gh"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cancel", [True, False])
+async def test_pcm_partial_frame_and_cancellation(monkeypatch, cancel):
+    from unittest.mock import AsyncMock, Mock
+
+    from vaidcord.voice import audio
+
+    reader = asyncio.StreamReader()
+    process = Mock(stdout=reader, returncode=None, wait=AsyncMock())
+    monkeypatch.setattr(audio, "check_voice_dependencies", lambda: Mock(ffmpeg=True))
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
+    frames = audio.iter_pcm_s16le_frames("test", channels=1, sample_rate=1000, frame_duration_ms=2)
+    reader.feed_data(b"ab")
+    pending = asyncio.create_task(anext(frames))
+    await asyncio.sleep(0)
+    assert not pending.done()
+    if cancel:
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        process.terminate.assert_called_once()
+    else:
+        reader.feed_data(b"cdef")
+        reader.feed_eof()
+        assert await pending == b"abcd"
+        assert [frame async for frame in frames] == [b"ef\x00\x00"]
+        process.terminate.assert_not_called()
+    process.wait.assert_awaited_once()

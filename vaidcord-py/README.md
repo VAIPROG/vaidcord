@@ -1,17 +1,34 @@
 # VaidCord Python SDK (`vaidcord`)
 
-VaidCord is a Python Discord SDK built around a small set of composable pieces: Bot, Dispatcher, Router, filters, middleware, and FSM.
+Use VaidCord to build a Discord bot in Python 3.12 or later. Register handlers
+on a router and test them against the local mock server without a Discord account.
 
-Current package status: **Beta** (`0.1.0b4`).
+## Read channel history
 
-## Why it exists
+To catch up after a restart, pass the ID of the last message you processed.
+The bot skips that message and yields newer messages in chronological order.
 
-- Predictable routing with feature-oriented routers.
-- Hierarchical dependency injection.
-- Filter-driven handlers that can also extract data.
-- Middleware for cross-cutting behavior.
-- Pluggable FSM storage for conversational workflows.
-- Mock utilities for fast, deterministic tests.
+```python
+async for message in bot.iter_messages(channel_id, after=last_id, limit=None):
+    await process(message)
+    await save_checkpoint(message.id)
+```
+
+Save the ID after processing succeeds. If the bot stops between those two
+calls, it can process the same message again. Use the message ID to detect repeats.
+
+Without `after`, the bot starts with the newest message. Use `before` to
+start earlier. Both cursors exclude the given ID. Choose one per call.
+
+```python
+async for message in bot.iter_messages(channel_id, limit=10):
+    print(message.id, message.content)
+```
+
+The default limit is 100 messages in total. With `limit=None`, the bot
+requests up to 100 messages at a time until it runs out of history or you
+break out of the loop. Use `await bot.list_messages(channel_id, around=message_id)`
+for a single page near a specific message.
 
 ## Installation
 
