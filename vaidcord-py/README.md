@@ -3,6 +3,30 @@
 Use VaidCord to build a Discord bot in Python 3.12 or later. Register handlers
 on a router and test them against the local mock server without a Discord account.
 
+## Handle text commands
+
+Use `@router.command` on a Router or Bot. For guild messages, enable
+Message Content in the Discord developer portal and include
+`GatewayIntent.MESSAGE_CONTENT` in your intents.
+
+```python
+from vaidcord import CommandObject, Router
+
+router = Router()
+
+@router.command("play", "p", prefixes=("!", "!!"))
+async def play(event, command: CommandObject):
+    print(command.command, command.args, command.argv)
+```
+
+For `!!p "track one" 2`, the handler gets the alias `p`, the raw string
+`"track one" 2` and the list `["track one", "2"]`. Reading `argv` raises
+`ValueError` for unclosed quotes. Use `args` if you want the original text.
+Discord slash commands use `@bot.slash_command`.
+
+To play a local file in a voice channel, see the
+[voice guide](docs/VOICE_AND_SLASH_COMMANDS.md).
+
 ## Read channel history
 
 To catch up after a restart, pass the ID of the last message you processed.

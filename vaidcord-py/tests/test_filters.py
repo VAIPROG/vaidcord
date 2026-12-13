@@ -324,3 +324,35 @@ async def test_run_filter_injects_bot_kwarg_when_filter_requests_it() -> None:
         return bot is not None and getattr(bot, "id", None) == 7
 
     assert await run_filter_with_data(requires_bot, event) == (True, {})
+
+
+@pytest.mark.asyncio
+async def test_command_injection_and_aliases():
+    from vaidcord import CommandObject
+
+    router = Router()
+    seen = []
+
+    @router.command("play", "p", prefixes=("!", "!!"), filters=[F.message.author.id == 10])
+    async def play(event: Event, command: CommandObject):
+        seen.append(command)
+
+    await router.propagate_event(_event_with_text('  !!PLAY@music\t"track one"  2'))
+    await router.propagate_event(_event_with_text("!p"))
+    await router.propagate_event(_event_with_text("!p other", user_id=20))
+    await router.propagate_event(_event_with_text("!pause"))
+    assert seen == [CommandObject("!!", "PLAY", '"track one"  2', "music"), CommandObject("!", "p", None)]
+    assert seen[0].argv == ["track one", "2"]
+    assert seen[1].argv == []
+
+
+@pytest.mark.asyncio
+async def test_command_whitespace_and_case():
+    matcher = CommandFilter(("play",), ignore_case=False)
+    assert not await matcher(_event_with_text("  "))
+    assert not await matcher(_event_with_text("/Play"))
+    assert await matcher(_event_with_text("/play\ntrack"))
+    command = matcher.parse(_event_with_text('/play "track'))
+    assert command.args == '"track'
+    with pytest.raises(ValueError):
+        _ = command.argv

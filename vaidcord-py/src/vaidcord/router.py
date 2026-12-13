@@ -646,6 +646,21 @@ class Router:
     def on_webhook_game_direct_message_delete(self, *filters: Filter, priority: int = 0) -> HandlerDecorator:
         return self._event_shortcut(WebhookEventType.GAME_DIRECT_MESSAGE_DELETE, *filters, priority=priority)
 
+    def command(
+        self, *names: str, prefixes: tuple[str, ...] = ("/", "!", "."),
+        ignore_case: bool = True, priority: int = 0, filters: list[Filter] | None = None,
+    ) -> HandlerDecorator:
+        """Match text aliases and inject the parsed CommandObject as command."""
+        if not names:
+            raise ValueError("command requires at least one name")
+        matcher = CommandFilter(names, prefixes=prefixes, ignore_case=ignore_case)
+
+        async def extract(event: Event) -> bool | dict[str, Any]:
+            parsed = matcher.parse(event)
+            return {"command": parsed} if parsed is not None else False
+
+        return self.on_message(extract, *(filters or []), priority=priority)
+
     def on_command(
         self,
         *commands: str,
