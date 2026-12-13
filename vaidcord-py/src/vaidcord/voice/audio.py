@@ -107,6 +107,8 @@ async def iter_pcm_s16le_frames(
         )
     frame_samples = sample_rate * frame_duration_ms // 1000
     frame_bytes = frame_samples * channels * 2
+    if frame_bytes <= 0:
+        raise ValueError("PCM frame size must be positive")
     process = await asyncio.create_subprocess_exec(
         "ffmpeg",
         "-hide_banner",
@@ -129,21 +131,20 @@ async def iter_pcm_s16le_frames(
         if process.stdout is None:
             raise RuntimeError("ffmpeg stdout is not available")
         while True:
-            chunk = await process.stdout.read(frame_bytes)
-            if not chunk:
+            try:
+                chunk = await process.stdout.readexactly(frame_bytes)
+            except asyncio.IncompleteReadError as exc:
                 reached_eof = True
+                if exc.partial:
+                    yield exc.partial.ljust(frame_bytes, b"\x00")
                 break
-            if len(chunk) < frame_bytes:
-                chunk = chunk + (b"\x00" * (frame_bytes - len(chunk)))
             yield chunk
     finally:
-        if reached_eof and process.returncode is None:
+        if process.returncode is None:
+            if not reached_eof:
+                process.terminate()
             await process.wait()
-        elif process.returncode is None:
-            process.terminate()
-            await process.wait()
-            return
-        if process.returncode not in (0, None):
+        if reached_eof and process.returncode not in (0, None):
             stderr = b""
             if process.stderr is not None:
                 stderr = await process.stderr.read()

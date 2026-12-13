@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from enum import Enum, IntFlag
 from typing import Any, Literal, cast
@@ -469,7 +470,7 @@ class Bot(Router):
         integration_types: list[int] | None = None,
         contexts: list[int] | None = None,
         nsfw: bool | None = None,
-    ):
+    ) -> Callable[[CommandHandler], CommandHandler]:
         def decorator(handler: CommandHandler) -> CommandHandler:
             self._registered_commands.append(
                 RegisteredCommand(
@@ -503,7 +504,7 @@ class Bot(Router):
         integration_types: list[int] | None = None,
         contexts: list[int] | None = None,
         nsfw: bool | None = None,
-    ):
+    ) -> Callable[[CommandHandler], CommandHandler]:
         def decorator(handler: CommandHandler) -> CommandHandler:
             self._registered_commands.append(
                 RegisteredCommand(
@@ -535,7 +536,7 @@ class Bot(Router):
         integration_types: list[int] | None = None,
         contexts: list[int] | None = None,
         nsfw: bool | None = None,
-    ):
+    ) -> Callable[[CommandHandler], CommandHandler]:
         def decorator(handler: CommandHandler) -> CommandHandler:
             self._registered_commands.append(
                 RegisteredCommand(
@@ -853,6 +854,43 @@ class Bot(Router):
         return await self._messages.list_messages(
             channel_id, limit=limit, before=before, after=after, around=around,
         )
+
+    async def iter_messages(
+        self,
+        channel_id: int,
+        *,
+        limit: int | None = 100,
+        before: int | None = None,
+        after: int | None = None,
+    ) -> AsyncIterator[Message]:
+        """Yield newest first, or oldest first after a checkpoint. None removes the limit."""
+        if before is not None and after is not None:
+            raise ValueError("Choose either before or after")
+        if limit is not None and limit < 0:
+            raise ValueError("limit must be non-negative or None")
+
+        while limit is None or limit > 0:
+            size = 100 if limit is None else min(limit, 100)
+            page = await self.list_messages(channel_id, limit=size, before=before, after=after)
+            if not page:
+                return
+            if after is None:
+                if before is not None and page[0].id >= before:
+                    raise RuntimeError("Message history did not advance before the cursor")
+                before = page[-1].id
+                for message in page:
+                    yield message
+            else:
+                if page[-1].id <= after:
+                    raise RuntimeError("Message history did not advance after the cursor")
+                after = page[0].id
+                for message in reversed(page):
+                    yield message
+            if len(page) < size:
+                return
+            if limit is not None:
+                limit -= len(page)
+
     async def fetch_message(self, channel_id: int, message_id: int) -> Message:
         return await self._messages.fetch_message(channel_id, message_id)
     async def edit_message(self, channel_id: int, message_id: int, **payload: Any) -> Message:
