@@ -337,8 +337,7 @@ func TestVoiceConnectionEndToEnd(t *testing.T) {
 	if err := conn.Speaking(VoiceSpeakingMicrophone); err != nil {
 		t.Fatal(err)
 	}
-	source := NewOpusPacketSource([]byte("frame-1"), []byte("frame-2"), []byte("frame-3"))
-	if err := conn.Play(ctx, source); err != nil {
+	if err := conn.PlayOpus(ctx, []byte("frame-1"), []byte("frame-2"), []byte("frame-3")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -408,5 +407,13 @@ func TestVoiceConnectionPlayPacing(t *testing.T) {
 	}
 	if elapsed > 400*time.Millisecond {
 		t.Fatalf("playback paced too slowly: %v", elapsed)
+	}
+}
+
+func TestPlayFileAlreadyCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := new(VoiceConnection).PlayFile(ctx, "unused.wav"); err != context.Canceled {
+		t.Fatalf("expected cancellation, got %v", err)
 	}
 }

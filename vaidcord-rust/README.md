@@ -114,6 +114,12 @@ implementation):
   frames.
 - DAVE opcode/close-code constants and `DaveIdentifyConfig` carrier.
 
+Use `session.send_opus(&udp, cipher.as_ref(), &packet).await?` for one packet
+or `session.play(&udp, cipher.as_ref(), &mut source).await?` to pace a whole
+source and append five silence packets. Set speaking on the voice gateway
+before playback and clear it afterwards. These helpers handle RTP transport.
+Channels that require DAVE still need an external MLS implementation.
+
 Opus encode/decode is optional:
 
 ```toml
