@@ -1,16 +1,44 @@
-# Voice API and Slash Commands
+# Voice and slash commands
 
-This guide covers:
+## Play a sound
 
-1. What the new Voice API provides
-2. How to stream/play audio
-3. How slash commands work
-4. Difference between slash commands and `on_message`
-5. What `command_dev_guild_id` is and when to use it
+Install `vaidcord[voice]`, FFmpeg and libopus. Give the bot View Channel,
+Connect and Speak in the target voice channel. If you set your own intents,
+include `GatewayIntent.GUILD_VOICE_STATES`.
 
-## Voice API: what is implemented
+After the bot receives READY, play a file and leave in one call.
 
-VaidCord includes a complete voice protocol implementation:
+```python
+frames = await bot.play_sound(guild_id, channel_id, "chime.wav")
+```
+
+To stay connected between tracks, use a context manager.
+
+```python
+async with bot.voice_channel(guild_id, channel_id) as call:
+    frames = await call.play_files("intro.wav", "episode.mp3")
+```
+
+Both helpers leave the channel if playback fails. They refuse to replace an
+existing call. Use `bot.voice.get(guild_id)` to find that call, or
+`await bot.leave_voice_channel(guild_id)` to end it. Frame counts exclude
+the five silence packets that follow each track.
+
+## Check a live call
+
+Join a test voice channel with another participant. Set `DISCORD_BOT_TOKEN`,
+`VAIDCORD_VOICE_GUILD_ID` and `VAIDCORD_VOICE_CHANNEL_ID` in the environment.
+Run this from `vaidcord-py`.
+
+```bash
+uv run --extra voice python examples/voice_check.py
+```
+
+Listen for two rising notes. The script generates them locally, sends
+40 audio frames and leaves. A successful send tells you the bot wrote
+the packets. Only a listener can confirm that Discord delivered the sound.
+
+## Voice transport
 
 - voice join coordination (`VOICE_STATE_UPDATE` + `VOICE_SERVER_UPDATE`)
 - voice websocket identify/resume, plus a persistent reader task with an
@@ -92,7 +120,7 @@ Typical flow:
 - `play_file(path: str, ...)`
 - `send_silence_frames(...)`
 
-`play_file(...)` decodes common file formats through `ffmpeg`, encodes PCM into Opus frames with `opuslib`, sends encrypted RTP packets, and returns the number of Opus frames sent. If a file produces zero frames, it raises an explicit audio backend error.
+`play_file(...)` decodes common file formats through `ffmpeg`, encodes PCM into Opus frames with libopus, sends encrypted RTP packets, and returns the number of Opus frames sent. If a file produces zero frames, it raises an explicit audio backend error.
 
 For real playback install voice extras:
 
@@ -120,29 +148,9 @@ status.raise_for_playback()
 print(status)
 ```
 
-## Full example: play file in a voice channel
-
-See runnable example:
-
-- [examples/voice_showcase.py](../examples/voice_showcase.py)
-
-Key pattern:
-
-```python
-connection = await bot.join_voice_channel(guild_id=..., channel_id=...)
-await connection.play_file("examples/assets/Anamanaguchi_Miku-Ft_Hatsune_Miku.mp3", chunk_size=3840, frame_duration_ms=20)
-```
-
-Recommended lifecycle:
-
-- join voice
-- play stream/file
-- optionally send a silence tail (`send_silence_frames`) before stop
-- `await connection.close()`
-
-Included demo asset:
-
-- `examples/assets/Anamanaguchi_Miku-Ft_Hatsune_Miku.mp3`
+For lower-level streaming examples, see [voice_showcase.py](../examples/voice_showcase.py).
+When you manage a connection yourself, use `await connection.disconnect()` to
+leave the channel and close the transports.
 
 ## Slash commands: how they work
 
@@ -261,17 +269,10 @@ Available builders cover message layout/content components (`container`, `sectio
 3. Move stable commands to global scope (or explicit guild scopes)
 4. Keep voice playback logic separated from command handlers (service layer)
 
-## Current limits (important)
+## What the local tests cover
 
-The voice stack now covers the full send **and** receive path: handshake,
-RTP transport, Opus encode/decode (bundled libopus binding), all `_rtpsize`
-transport encryption modes in both directions, drift-corrected playback,
-per-user recording, reconnect/resume/failover, and a DAVE controller that
-can drive a configured `DaveCryptoBackend`. Channels that require Discord
-DAVE/E2EE still need a production MLS/libdave-compatible backend
-implementation; without one, VaidCord detects the DAVE path and fails fast
-with actionable diagnostics instead of silently closing.
-
-System requirements for media: `libopus` (`apt install libopus0`) and
-`ffmpeg` in `PATH` for file/URL sources; `pip install 'vaidcord[voice]'`
-for the encryption extras.
+[The call test](../tests/test_voice_call.py) starts a voice WebSocket and
+a UDP peer on localhost. Two DAVE participants exchange audio in both
+directions. It tests AES-GCM and XChaCha20-Poly1305 separately. Discord
+permissions, server routing and the listener's audio device require a live check.
+See [DAVE](DAVE.md) for key negotiation and custom backends.

@@ -72,6 +72,7 @@ class VoiceManager:
         self._servers: dict[int, VoiceServerUpdate] = {}
         self._waiters: dict[int, asyncio.Event] = {}
         self._connections: dict[int, VoiceConnection] = {}
+        self._joining: set[int] = set()
 
     @property
     def connections(self) -> dict[int, VoiceConnection]:
@@ -88,7 +89,12 @@ class VoiceManager:
         return event
 
     def handle_gateway_event(self, event_type: str, data: dict[str, Any]) -> None:
+        if not data.get("guild_id"):
+            return
         if event_type == "VOICE_STATE_UPDATE" and data.get("session_id"):
+            bot_id = getattr(self._bot, "id", None)
+            if bot_id is not None and str(data.get("user_id")) != str(bot_id):
+                return
             guild_id = int(data["guild_id"])
             self._states[guild_id] = VoiceState(
                 guild_id=guild_id,
@@ -100,6 +106,9 @@ class VoiceManager:
             self._event_for(guild_id).set()
         elif event_type == "VOICE_SERVER_UPDATE":
             guild_id = int(data["guild_id"])
+            if not data.get("endpoint"):
+                self._servers.pop(guild_id, None)
+                return
             update = VoiceServerUpdate(
                 guild_id=guild_id,
                 token=data["token"],
@@ -144,7 +153,7 @@ class VoiceManager:
         while time.monotonic() < deadline:
             state = self._states.get(guild_id)
             server = self._servers.get(guild_id)
-            if state is not None and server is not None:
+            if state is not None and state.channel_id == channel_id and server is not None:
                 return state, server
             await asyncio.wait_for(self._event_for(guild_id).wait(), timeout=deadline - time.monotonic())
             self._event_for(guild_id).clear()
@@ -174,37 +183,49 @@ class VoiceManager:
         config: VoiceGatewayConfig | None = None,
         wait_timeout: float = 30.0,
     ) -> VoiceConnection:
-        existing = self._connections.get(guild_id)
-        if existing is not None:
-            await existing.close()
-        voice_state, server = await self.request_join(
-            guild_id,
-            channel_id,
-            self_mute=self_mute,
-            self_deaf=self_deaf,
-            wait_timeout=wait_timeout,
-        )
-        connection = VoiceConnection(
-            bot=self._bot,
-            guild_id=guild_id,
-            user_id=user_id,
-            state=voice_state,
-            server=server,
-            config=config or VoiceGatewayConfig(),
-        )
-        self._connections[guild_id] = connection
+        if guild_id in self._joining:
+            raise RuntimeError("Already joining voice in this guild")
+        self._joining.add(guild_id)
+        connection = None
         try:
+            existing = self._connections.get(guild_id)
+            if existing is not None:
+                await existing.disconnect()
+            voice_state, server = await self.request_join(
+                guild_id,
+                channel_id,
+                self_mute=self_mute,
+                self_deaf=self_deaf,
+                wait_timeout=wait_timeout,
+            )
+            connection = VoiceConnection(
+                bot=self._bot,
+                guild_id=guild_id,
+                user_id=user_id,
+                state=voice_state,
+                server=server,
+                config=config or VoiceGatewayConfig(),
+            )
+            self._connections[guild_id] = connection
             await connection.connect(wait_timeout=wait_timeout)
         except BaseException:
-            self._connections.pop(guild_id, None)
+            if connection is not None:
+                self._forget(guild_id, connection)
+                await connection.close()
+            with suppress(Exception):
+                await self.request_leave(guild_id)
             raise
+        finally:
+            self._joining.discard(guild_id)
         return connection
 
     async def disconnect(self, guild_id: int) -> None:
         connection = self._connections.pop(guild_id, None)
-        await self.request_leave(guild_id)
-        if connection is not None:
-            await connection.close()
+        try:
+            await self.request_leave(guild_id)
+        finally:
+            if connection is not None:
+                await connection.close()
 
     def _forget(self, guild_id: int, connection: VoiceConnection) -> None:
         if self._connections.get(guild_id) is connection:
@@ -248,11 +269,21 @@ class VoiceConnection:
         self._player: AudioPlayer | None = None
         self._receiver: VoiceReceiver | None = None
         self._dave_outbound: list[DaveOutboundPayload] = []
-        self.dave = DaveProtocolController(
+        self.dave: DaveProtocolController = DaveProtocolController(
             backend=self.config.dave_backend,
             fail_fast=self.config.dave_fail_fast,
             send_payload=self._dave_outbound.append,
         )
+        if self.config.dave_backend is None and state.channel_id is not None:
+            try:
+                from .dave.native import NativeDaveController
+            except ModuleNotFoundError as exc:
+                if exc.name != "davey":
+                    raise
+            else:
+                self.dave = NativeDaveController(
+                    user_id, state.channel_id, self.ssrc_to_user, self._dave_outbound.append
+                )
 
     # ------------------------------------------------------------------ #
     # Introspection                                                      #
@@ -305,7 +336,7 @@ class VoiceConnection:
             "token": self.server.token,
             **self.dave.identify_fields(),
         }
-        if self.config.dave_backend is not None and self.config.max_dave_protocol_version > 0:
+        if self.config.max_dave_protocol_version > 0:
             payload["max_dave_protocol_version"] = min(
                 self.config.max_dave_protocol_version,
                 self.dave.max_protocol_version,
@@ -325,28 +356,7 @@ class VoiceConnection:
 
     async def reconnect(self, *, resume: bool = True, wait_timeout: float = 30.0) -> None:
         await self._stop_reader()
-        if self._ws is not None and not self._ws.closed:
-            await self._ws.close()
-        session = await self.bot._create_session()
-        self._ws = await session.ws_connect(f"{self.server.websocket_url}?v={self.config.version}&encoding=json")
-        if resume and self.state.session_id:
-            self._resumed_event.clear()
-            await self.resume()
-            await asyncio.wait_for(
-                self._receive_until(lambda: self._resumed_event.is_set() or self.ready is not None),
-                timeout=wait_timeout,
-            )
-        else:
-            self.ready = None
-            self.session_description = None
-            self._voice_box = None
-            await self.identify()
-            await asyncio.wait_for(self._receive_until(lambda: self.ready is not None), timeout=wait_timeout)
-            await asyncio.wait_for(self._establish_udp_transport(), timeout=wait_timeout)
-            await asyncio.wait_for(
-                self._receive_until(lambda: self.session_description is not None),
-                timeout=wait_timeout,
-            )
+        await self._reconnect_transport(resume=resume, wait_timeout=wait_timeout)
         self._start_reader()
 
     async def migrate_to(self, server: VoiceServerUpdate, *, wait_timeout: float = 30.0) -> None:
@@ -361,10 +371,12 @@ class VoiceConnection:
     async def disconnect(self) -> None:
         """Leave the voice channel (main-gateway op 4) and close this connection."""
         manager = getattr(self.bot, "voice", None)
-        if manager is not None:
-            manager._forget(self.guild_id, self)
-            await manager.request_leave(self.guild_id)
-        await self.close()
+        try:
+            if manager is not None and manager.get(self.guild_id) is self:
+                manager._forget(self.guild_id, self)
+                await manager.request_leave(self.guild_id)
+        finally:
+            await self.close()
 
     async def close(self) -> None:
         self._closing = True
@@ -428,6 +440,7 @@ class VoiceConnection:
     ) -> None:
         if self.udp is None:
             raise RuntimeError("Voice UDP transport is not connected")
+        await self.dave.wait_for_keys()
         header = self.build_rtp_packet(b"", payload_type=payload_type)
         body = payload
         if self.ready is not None:
@@ -548,8 +561,11 @@ class VoiceConnection:
                     next_deadline = loop.time()
         finally:
             if speaking:
-                await self.send_silence_frames()
-                await self.stop_speaking()
+                try:
+                    if sent_frames:
+                        await self.send_silence_frames()
+                finally:
+                    await self.stop_speaking()
         return sent_frames
 
     async def play_file(
@@ -578,6 +594,13 @@ class VoiceConnection:
             path,
         )
         return sent_frames
+
+    async def play_files(self, *paths: str) -> int:
+        """Play files in order, stopping at the first error. Return total audio frames."""
+        total = 0
+        for path in paths:
+            total += await self.play_file(path)
+        return total
 
     async def send_silence_frames(
         self,
@@ -617,6 +640,9 @@ class VoiceConnection:
         if self._ws is None:
             raise RuntimeError("Voice websocket is not connected")
         async for message in self._ws:
+            if message.type == aiohttp.WSMsgType.BINARY:
+                await self._handle_binary_payload(message.data)
+                continue
             if message.type != aiohttp.WSMsgType.TEXT:
                 continue
             payload = message.json()
@@ -627,7 +653,7 @@ class VoiceConnection:
         if close_code == 4017:
             raise DaveUnsupportedError(
                 "Voice websocket closed with 4017: this channel requires DAVE/E2EE voice. "
-                "VaidCord currently provides DAVE diagnostics but not a production MLS/libdave backend."
+                "Install or update vaidcord[voice] for the native DAVE backend."
             )
         raise RuntimeError(f"Voice websocket closed before handshake finished (close_code={close_code})")
 
@@ -660,7 +686,7 @@ class VoiceConnection:
                     if message.type == aiohttp.WSMsgType.TEXT:
                         await self._handle_ws_payload(message.json())
                     elif message.type == aiohttp.WSMsgType.BINARY:
-                        self._handle_binary_payload(message.data)
+                        await self._handle_binary_payload(message.data)
                 backoff = 1.0
             except asyncio.CancelledError:
                 raise
@@ -719,7 +745,7 @@ class VoiceConnection:
             self._resumed_event.clear()
             await self.resume()
             await asyncio.wait_for(
-                self._receive_until(lambda: self._resumed_event.is_set() or self.ready is not None),
+                self._receive_until(lambda: self._resumed_event.is_set()),
                 timeout=wait_timeout,
             )
         else:
@@ -749,16 +775,15 @@ class VoiceConnection:
             self.udp = None
         await self._reconnect_transport(resume=False, wait_timeout=wait_timeout)
 
-    def _handle_binary_payload(self, data: bytes) -> None:
+    async def _handle_binary_payload(self, data: bytes) -> None:
         # Voice gateway v8 binary frames: uint16 sequence + uint8 opcode + body.
         if len(data) < 3:
             return
         seq, op = struct.unpack_from(">HB", data, 0)
         self._last_sequence = seq
-        try:
+        if 21 <= op <= 31:
             self.dave.handle_gateway_payload(op, {"binary": data[3:]})
-        except Exception:
-            logger.debug("Unhandled binary voice payload (op=%s)", op, exc_info=True)
+            await self._flush_dave_outbound()
 
     async def _handle_ws_payload(self, payload: dict[str, Any]) -> None:
         if "seq" in payload:
@@ -784,13 +809,14 @@ class VoiceConnection:
             self.udp = VoiceUDPClient(self.ready.ip, self.ready.port)
         elif op == 4:
             self.dave.handle_session_description(data)
+            await self._flush_dave_outbound()
             self.session_description = VoiceSessionDescription(
                 mode=data["mode"],
                 secret_key=bytes(data["secret_key"]),
                 dave_protocol_version=data.get("dave_protocol_version"),
                 raw_data=dict(data),
             )
-            self._voice_box = None
+            self._voice_box = create_voice_box(data["mode"], bytes(data["secret_key"]))
         elif op == 5:
             self._handle_speaking(data)
         elif op == 9:

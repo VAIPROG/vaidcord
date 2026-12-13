@@ -544,7 +544,7 @@ async def test_connection_resumed_event_sets_on_op9() -> None:
 
 
 @pytest.mark.asyncio
-async def test_session_description_builds_voice_box_lazily() -> None:
+async def test_session_description_builds_voice_box() -> None:
     connection = make_connection()
     await connection._handle_ws_payload(
         {

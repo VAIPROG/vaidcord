@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import Enum, IntFlag
 from typing import Any, Literal, cast
@@ -86,7 +87,7 @@ class GatewayIntent(IntFlag):
     @classmethod
     def default(cls) -> int:
         """Sensible default intents for common bot workloads."""
-        return int(cls.GUILDS | cls.GUILD_MESSAGES | cls.DIRECT_MESSAGES)
+        return int(cls.GUILDS | cls.GUILD_MESSAGES | cls.DIRECT_MESSAGES | cls.GUILD_VOICE_STATES)
 
     @classmethod
     def all(cls) -> int:
@@ -286,18 +287,22 @@ class Bot(Router):
     async def _heartbeat(self) -> None:
         return None
 
-    async def _handle_dispatch(self, data: dict[str, Any]) -> None:
+    def _ingest_dispatch(self, data: dict[str, Any]) -> None:
+        """Update transport state before user code waits for gateway replies."""
+        if data.get("s") is not None:
+            self._sequence = data["s"]
+        if data.get("t") in {"VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE"} and data.get("d"):
+            self.voice.handle_gateway_event(data["t"], data["d"])
+
+    async def _handle_dispatch(self, data: dict[str, Any], *, ingested: bool = False) -> None:
         """Handle a dispatch event from the gateway."""
         t = data.get("t")  # Event type
         d = data.get("d")  # Event data
-        s = data.get("s")  # Sequence number
-
-        if s is not None:
-            self._sequence = s
-
+        if not ingested:
+            self._ingest_dispatch(data)
+        s = data.get("s")
         if t is None or d is None:
             return
-        self.voice.handle_gateway_event(str(t).upper(), d)
 
         event_type_str = t.upper()
         try:
@@ -361,6 +366,38 @@ class Bot(Router):
             config=config,
             wait_timeout=wait_timeout,
         )
+
+    @asynccontextmanager
+    async def voice_channel(
+        self, guild_id: int, channel_id: int, *,
+        self_mute: bool = False, self_deaf: bool = False,
+        config: VoiceGatewayConfig | None = None, wait_timeout: float = 30.0,
+    ) -> AsyncIterator[VoiceConnection]:
+        """Own a temporary call and leave even when the body raises."""
+        if self.voice.get(guild_id) is not None:
+            raise RuntimeError("A voice connection already exists for this guild")
+        connection = await self.join_voice_channel(
+            guild_id, channel_id, self_mute=self_mute, self_deaf=self_deaf,
+            config=config, wait_timeout=wait_timeout,
+        )
+        try:
+            yield connection
+        finally:
+            await connection.disconnect()
+
+    async def play_sound(
+        self, guild_id: int, channel_id: int, path: str, *, wait_timeout: float = 30.0,
+    ) -> int:
+        """Join, play one file and leave. Return the number of audio frames sent."""
+        async with self.voice_channel(
+            guild_id, channel_id, self_deaf=True, wait_timeout=wait_timeout
+        ) as connection:
+            return await connection.play_file(path)
+
+    async def leave_voice_channel(self, guild_id: int) -> None:
+        """Leave the current voice channel, if connected."""
+        if self.voice.get(guild_id) is not None:
+            await self.voice.disconnect(guild_id)
 
     async def update_presence(
         self,
@@ -759,6 +796,11 @@ class Bot(Router):
         self._state = BotState.STOPPING
         self._ready_event.clear()
 
+        for guild_id in self.voice.connections:
+            try:
+                await self.voice.disconnect(guild_id)
+            except Exception:
+                logger.exception("Failed to leave voice in guild %s", guild_id)
         await self.runtime.stop()
         if self._command_sync_retry_task is not None and not self._command_sync_retry_task.done():
             self._command_sync_retry_task.cancel()

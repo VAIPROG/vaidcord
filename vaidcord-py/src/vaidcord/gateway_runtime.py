@@ -259,21 +259,35 @@ class GatewayRuntime:
     async def run(self) -> None:
         if not self._ws:
             return
+        # Preserve handler order while the reader accepts heartbeats and voice
+        # replies. Bound the backlog if handlers cannot keep up with dispatches.
+        events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=1024)
+
+        async def dispatch() -> None:
+            while (event := await events.get()) is not None:
+                await self._bot._handle_dispatch(event, ingested=True)
+
         try:
-            async for msg in self._ws:
-                if msg.type == aiohttp.WSMsgType.TEXT:
-                    data = json.loads(msg.data)
-                elif msg.type == aiohttp.WSMsgType.BINARY and self._inflator is not None:
-                    inflated = self._inflate(msg.data)
-                    if inflated is None:
+            async with asyncio.TaskGroup() as tasks:
+                tasks.create_task(dispatch())
+                async for msg in self._ws:
+                    if msg.type == aiohttp.WSMsgType.TEXT:
+                        data = json.loads(msg.data)
+                    elif msg.type == aiohttp.WSMsgType.BINARY and self._inflator is not None:
+                        inflated = self._inflate(msg.data)
+                        if inflated is None:
+                            continue
+                        data = inflated
+                    elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                        break
+                    else:
                         continue
-                    data = inflated
-                elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
-                    break
-                else:
-                    continue
-                if await self._handle_gateway_payload(data):
-                    return
+                    if data.get("op") == 0:
+                        self._bot._ingest_dispatch(data)
+                        await events.put(data)
+                    elif await self._handle_gateway_payload(data):
+                        break
+                await events.put(None)
         except asyncio.CancelledError:
             logger.debug("Gateway runtime cancelled")
             return
