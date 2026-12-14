@@ -251,7 +251,7 @@ pub fn python(models: &Models, routes: &[Route]) -> String {
 
 pub fn docs(models: &Models, routes: &[Route]) -> String {
     let mut out = String::from(
-        "# Typed REST responses\n\nGenerated from [models.json](models.json) and [routes.txt](routes.txt). Each example shows one item. List endpoints return an array of these items. A question mark means the field can be absent or null. Discord sends snowflakes as strings. Python converts them to integers.\n",
+        "![The VaidCord heroine and robot trace three API routes](../docs/assets/routegen.webp)\n\n[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Rust reactions](../docs/reactions.md)\n\n# Typed REST responses\n\nGenerated from [models.json](models.json) and [routes.txt](routes.txt). Each example shows one item. List endpoints return an array of these items. A question mark means the field can be absent or null. Discord sends snowflakes as strings. Python converts them to integers.\n",
     );
     for (name, m) in models {
         writeln!(

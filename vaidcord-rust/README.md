@@ -1,9 +1,19 @@
+![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
+
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Rust reactions](../docs/reactions.md) · [REST models](../tools/RESOURCES.md)
+
 # VaidCord Rust
 
 Rust SDK for VaidCord. Status: **alpha** — the core layers described in
 `UNITED.md` are implemented: gateway, bot facade, router + middleware +
 dispatcher, rate-limited REST client, typed models, and voice transport
 foundations that are wire-compatible with the Python SDK.
+
+## Reactions on this branch
+
+[Run the local example](../docs/reactions.md) to add and remove Unicode
+and custom emoji. The guide also shows how to split normal and super
+reactions before middleware runs. These helpers require the source checkout.
 
 ## Shared REST methods
 

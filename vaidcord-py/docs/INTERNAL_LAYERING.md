@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](../../docs/assets/routegen.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # Internal layering
 
 Issue #32 traced VaidCord's three monolithic core classes — `Bot`,

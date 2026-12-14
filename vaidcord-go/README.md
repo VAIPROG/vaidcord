@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
+
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Rust reactions](../docs/reactions.md) · [REST models](../tools/RESOURCES.md)
+
 # VaidCord Go
 
 The Go SDK for VaidCord. Single package `vaidcord`, two external

@@ -1,4 +1,6 @@
-![The VaidCord heroine and robot exchange messages at a laptop](assets/local.webp)
+![The VaidCord heroine and robot at a laptop](assets/local.webp)
+
+[VaidCord](../README.md) · [Rust reactions](reactions.md) · [REST models](../tools/RESOURCES.md)
 
 # Read a stage from three local clients
 

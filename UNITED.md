@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](docs/assets/routegen.webp)
+
+[VaidCord](README.md) · [Local setup](docs/local.md) · [Rust reactions](docs/reactions.md) · [REST models](tools/RESOURCES.md)
+
 # VaidCord — Unified Documentation
 
 VaidCord is a high-performance Discord framework available for three host
@@ -8,6 +12,13 @@ languages from a single repository:
 | Python      | `vaidcord-py/`    | Beta     |
 | Rust        | `vaidcord-rust/`  | Beta     |
 | Go          | `vaidcord-go/`    | Beta     |
+
+**TypeScript is planned after Go.** Target Bun 1.4.4 or newer for the runtime,
+package manager and test runner. Check the minimum version and the latest
+stable Bun in CI. Before publishing speed comparisons, run each client
+against the same [local stage](docs/local.md) with identical concurrency
+and payloads. Report cold start separately from warm request latency
+(p50 and p95), throughput and peak memory.
 
 This document is the single point of truth for the framework's architecture
 and conventions. Each section ends with quick links to the more detailed,

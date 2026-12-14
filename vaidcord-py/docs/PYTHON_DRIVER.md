@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](../../docs/assets/routegen.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # Python driver architecture
 
 VaidCord keeps the Python side intentionally small in surface area and rich in composition. The runtime pipeline is:

@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/local.webp)
+
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Rust reactions](../docs/reactions.md) · [REST models](../tools/RESOURCES.md)
+
 # VaidCord Python SDK (`vaidcord`)
 
 Use VaidCord to build a Discord bot in Python 3.12 or later. Register handlers

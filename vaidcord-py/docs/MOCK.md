@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # Mock Discord Server
 
 `vaidcord.mock.MockDiscordServer` is a self-hosted, network-free Discord

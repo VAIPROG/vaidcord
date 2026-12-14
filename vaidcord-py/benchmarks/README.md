@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # Benchmarks
 
 Small reproducible benchmarks for hot paths that are hard to protect with unit

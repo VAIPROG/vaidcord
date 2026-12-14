@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](../docs/assets/routegen.webp)
+
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Rust reactions](../docs/reactions.md)
+
 # Typed REST responses
 
 Generated from [models.json](models.json) and [routes.txt](routes.txt). Each example shows one item. List endpoints return an array of these items. A question mark means the field can be absent or null. Discord sends snowflakes as strings. Python converts them to integers.

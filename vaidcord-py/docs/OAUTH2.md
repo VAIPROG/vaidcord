@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # OAuth2 in VaidCord
 
 The OAuth2 helpers in VaidCord cover the parts of Discord auth that are most annoying to hand-roll: authorization URLs, callback parsing, code exchange, refresh, revocation, and a few common identity lookups.
