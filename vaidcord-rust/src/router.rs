@@ -54,6 +54,7 @@ impl MessageHandlerDef {
 /// One registered route: event kind + filters + handler.
 pub(crate) struct Route {
     pub(crate) kind: EventKind,
+    pub(crate) reaction_filter: Option<crate::ReactionFilter>,
     pub(crate) filters: Vec<SharedMessageFilter>,
     pub(crate) handler: SharedEventHandler,
 }
@@ -62,6 +63,7 @@ pub(crate) struct Route {
 /// (outermost first) that must wrap its handler.
 pub(crate) struct CollectedRoute {
     pub(crate) kind: EventKind,
+    pub(crate) reaction_filter: Option<crate::ReactionFilter>,
     pub(crate) filters: Vec<SharedMessageFilter>,
     pub(crate) middlewares: Vec<Middleware>,
     pub(crate) handler: SharedEventHandler,
@@ -130,10 +132,7 @@ impl Router {
     where
         F: Fn(&Message) -> HandlerResult + Send + Sync + 'static,
     {
-        self.push_message_route(
-            filters,
-            Box::new(move |message, _bag| handler(message)),
-        );
+        self.push_message_route(filters, Box::new(move |message, _bag| handler(message)));
     }
 
     /// Register a handler definition produced by `#[vaidcord::on_message]`.
@@ -145,11 +144,47 @@ impl Router {
         let handler: SharedMessageHandler = Arc::from(handler);
         self.routes.push(Route {
             kind: EventKind::MessageCreate,
+            reaction_filter: None,
             filters: filters.into_iter().map(SharedMessageFilter::from).collect(),
-            handler: Arc::new(move |event: &Event, bag: &ExtractBag| match event.message() {
-                Some(message) => handler(message, bag),
-                None => Ok(()),
-            }),
+            handler: Arc::new(
+                move |event: &Event, bag: &ExtractBag| match event.message() {
+                    Some(message) => handler(message, bag),
+                    None => Ok(()),
+                },
+            ),
+        });
+    }
+
+    pub fn on_reaction<F>(&mut self, emoji: impl Into<crate::ReactionFilter>, handler: F)
+    where
+        F: Fn(&crate::Reaction) -> HandlerResult + Send + Sync + 'static,
+    {
+        self.push_reaction(EventKind::ReactionAdd, emoji.into(), handler);
+    }
+
+    pub fn on_super_reaction<F>(&mut self, emoji: impl Into<crate::ReactionFilter>, handler: F)
+    where
+        F: Fn(&crate::Reaction) -> HandlerResult + Send + Sync + 'static,
+    {
+        self.push_reaction(EventKind::ReactionAdd, emoji.into().super_only(), handler);
+    }
+
+    pub fn on_reaction_remove<F>(&mut self, emoji: impl Into<crate::ReactionFilter>, handler: F)
+    where
+        F: Fn(&crate::Reaction) -> HandlerResult + Send + Sync + 'static,
+    {
+        self.push_reaction(EventKind::ReactionRemove, emoji.into(), handler);
+    }
+
+    fn push_reaction<F>(&mut self, kind: EventKind, filter: crate::ReactionFilter, handler: F)
+    where
+        F: Fn(&crate::Reaction) -> HandlerResult + Send + Sync + 'static,
+    {
+        self.routes.push(Route {
+            kind,
+            reaction_filter: Some(filter),
+            filters: Vec::new(),
+            handler: Arc::new(move |event, _| event.reaction().map_or(Ok(()), &handler)),
         });
     }
 
@@ -160,6 +195,7 @@ impl Router {
     {
         self.routes.push(Route {
             kind,
+            reaction_filter: None,
             filters: Vec::new(),
             handler: Arc::new(move |event: &Event, _bag: &ExtractBag| handler(event)),
         });
@@ -201,6 +237,7 @@ impl Router {
         for route in &self.routes {
             out.push(CollectedRoute {
                 kind: route.kind,
+                reaction_filter: route.reaction_filter.clone(),
                 filters: route.filters.clone(),
                 middlewares: chain.clone(),
                 handler: Arc::clone(&route.handler),
@@ -378,16 +415,13 @@ mod tests {
                 handler_calls.fetch_add(1, Ordering::SeqCst);
                 Ok(())
             },
-            filters = [
-                content_starts_with("!"),
-                crate::command("ping")
-            ]
+            filters = [content_starts_with("!"), crate::command("ping")]
         );
 
-        router.dispatch_message(&message("hello")).unwrap();   // neither
-        router.dispatch_message(&message("!hello")).unwrap();  // first only
-        router.dispatch_message(&message("/ping")).unwrap();   // second only
-        router.dispatch_message(&message("!ping")).unwrap();   // both
+        router.dispatch_message(&message("hello")).unwrap(); // neither
+        router.dispatch_message(&message("!hello")).unwrap(); // first only
+        router.dispatch_message(&message("/ping")).unwrap(); // second only
+        router.dispatch_message(&message("!ping")).unwrap(); // both
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
@@ -428,9 +462,9 @@ mod tests {
             any = [crate::command("ping"), crate::command("pong")]
         );
 
-        router.dispatch_message(&message("/ping")).unwrap();   // both
-        router.dispatch_message(&message("!ping")).unwrap();   // any only
-        router.dispatch_message(&message("/foo")).unwrap();    // filters only
+        router.dispatch_message(&message("/ping")).unwrap(); // both
+        router.dispatch_message(&message("!ping")).unwrap(); // any only
+        router.dispatch_message(&message("/foo")).unwrap(); // filters only
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
@@ -484,7 +518,13 @@ mod tests {
         parent.dispatch_message(&message("hi")).unwrap();
         assert_eq!(
             *log.lock().unwrap(),
-            vec!["parent:in", "child:in", "handler", "child:out", "parent:out"]
+            vec![
+                "parent:in",
+                "child:in",
+                "handler",
+                "child:out",
+                "parent:out"
+            ]
         );
     }
 }

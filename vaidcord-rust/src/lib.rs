@@ -41,6 +41,8 @@ pub use client::{Client, RequestParts};
 pub use config::Config;
 pub use dispatcher::Dispatcher;
 pub use error::{DiscordApiErrorBody, Error};
+mod reactions;
+pub use reactions::{Reaction, ReactionClear, ReactionEmoji, ReactionFilter, ReactionQuery};
 pub use events::{Event, EventKind};
 pub use extract::{Args, Captures, Command, Content, ExtractBag, FromHandlerArg};
 pub use middleware::{Middleware, Next, middleware};

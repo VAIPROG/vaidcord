@@ -330,6 +330,42 @@ impl Client {
         .await
     }
 
+    /// List one page of reactors. Pass Unicode or an unescaped name:id.
+    pub async fn list_reactions(
+        &self,
+        channel_id: impl std::fmt::Display,
+        message_id: impl std::fmt::Display,
+        emoji: &str,
+        query: crate::ReactionQuery,
+    ) -> Result<Vec<User>, Error> {
+        let limit = query.limit.unwrap_or(25);
+        if !(1..=100).contains(&limit) {
+            return Err(Error::Other("reaction limit must be 1..=100".into()));
+        }
+        let emoji = encode_path_segment(emoji);
+        let kind = u8::from(query.super_only);
+        let mut path = format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}?type={kind}&limit={limit}");
+        if let Some(after) = query.after {
+            path.push_str(&format!("&after={after}"));
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>).await
+    }
+
+    /// Remove everyone's reactions for one emoji. Requires Manage Messages.
+    pub async fn clear_emoji(
+        &self,
+        channel_id: impl std::fmt::Display,
+        message_id: impl std::fmt::Display,
+        emoji: &str,
+    ) -> Result<(), Error> {
+        let emoji = encode_path_segment(emoji);
+        self.request_empty::<Value>(
+            reqwest::Method::DELETE,
+            &format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}"),
+            None,
+        ).await
+    }
+
     /// `PUT /channels/{c}/messages/{m}/reactions/{emoji}/@me`
     pub async fn create_reaction(
         &self,

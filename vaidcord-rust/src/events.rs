@@ -8,6 +8,10 @@ use crate::models::{DeletedMessage, Guild, Interaction, Message, Ready};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum EventKind {
+    ReactionAdd,
+    ReactionRemove,
+    ReactionRemoveAll,
+    ReactionRemoveEmoji,
     Ready,
     MessageCreate,
     MessageUpdate,
@@ -27,6 +31,10 @@ pub enum EventKind {
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum Event {
+    ReactionAdd(crate::Reaction),
+    ReactionRemove(crate::Reaction),
+    ReactionRemoveAll(crate::ReactionClear),
+    ReactionRemoveEmoji(crate::ReactionClear),
     Ready(Ready),
     MessageCreate(Message),
     MessageUpdate(Message),
@@ -37,6 +45,13 @@ pub enum Event {
 }
 
 impl Event {
+    pub fn reaction(&self) -> Option<&crate::Reaction> {
+        match self {
+            Self::ReactionAdd(r) | Self::ReactionRemove(r) => Some(r),
+            _ => None,
+        }
+    }
+
     /// Parse a gateway dispatch (`t` + `d`) into a typed event.
     ///
     /// Unknown event names — or known names whose payloads fail to decode —
@@ -47,7 +62,7 @@ impl Event {
                 parse_or_raw!($variant, |parsed| parsed)
             };
             ($variant:ident, $wrap:expr) => {
-                match serde_json::from_value(data.clone()) {
+                match serde::Deserialize::deserialize(&data) {
                     Ok(parsed) => Event::$variant(($wrap)(parsed)),
                     Err(_) => Event::Unknown {
                         name: name.to_string(),
@@ -57,6 +72,10 @@ impl Event {
             };
         }
         match name {
+            "MESSAGE_REACTION_ADD" => parse_or_raw!(ReactionAdd),
+            "MESSAGE_REACTION_REMOVE" => parse_or_raw!(ReactionRemove),
+            "MESSAGE_REACTION_REMOVE_ALL" => parse_or_raw!(ReactionRemoveAll),
+            "MESSAGE_REACTION_REMOVE_EMOJI" => parse_or_raw!(ReactionRemoveEmoji),
             "READY" => parse_or_raw!(Ready),
             "MESSAGE_CREATE" => parse_or_raw!(MessageCreate),
             "MESSAGE_UPDATE" => parse_or_raw!(MessageUpdate),
@@ -73,6 +92,10 @@ impl Event {
     /// The event's route-matching kind.
     pub fn kind(&self) -> EventKind {
         match self {
+            Event::ReactionAdd(_) => EventKind::ReactionAdd,
+            Event::ReactionRemove(_) => EventKind::ReactionRemove,
+            Event::ReactionRemoveAll(_) => EventKind::ReactionRemoveAll,
+            Event::ReactionRemoveEmoji(_) => EventKind::ReactionRemoveEmoji,
             Event::Ready(_) => EventKind::Ready,
             Event::MessageCreate(_) => EventKind::MessageCreate,
             Event::MessageUpdate(_) => EventKind::MessageUpdate,
