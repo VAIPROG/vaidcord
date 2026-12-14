@@ -78,6 +78,20 @@ pub struct Router {
     middlewares: Vec<Middleware>,
 }
 
+macro_rules! typed_route {
+    ($method:ident, $kind:ident, $model:ty) => {
+        pub fn $method<F>(&mut self, handler: F)
+        where
+            F: Fn(&$model) -> HandlerResult + Send + Sync + 'static,
+        {
+            self.on_event(EventKind::$kind, move |event| match event {
+                Event::$kind(value) => handler(value),
+                _ => Ok(()),
+            });
+        }
+    };
+}
+
 impl Router {
     /// Create an empty router.
     pub fn new() -> Self {
@@ -200,6 +214,27 @@ impl Router {
             handler: Arc::new(move |event: &Event, _bag: &ExtractBag| handler(event)),
         });
     }
+
+    typed_route!(on_voice_state, VoiceStateUpdate, crate::VoiceStateUpdate);
+    typed_route!(on_voice_server, VoiceServerUpdate, crate::VoiceServerUpdate);
+    typed_route!(
+        on_voice_effect,
+        VoiceChannelEffect,
+        crate::VoiceChannelEffect
+    );
+    typed_route!(on_typing, TypingStart, crate::TypingStart);
+    typed_route!(
+        on_bulk_delete,
+        MessageDeleteBulk,
+        crate::BulkDeletedMessages
+    );
+    typed_route!(on_message_patch, MessagePatch, crate::MessagePatch);
+    typed_route!(on_message_update, MessageUpdate, Message);
+    typed_route!(
+        on_message_delete,
+        MessageDelete,
+        crate::models::DeletedMessage
+    );
 
     /// Register a handler for the gateway `READY` event.
     pub fn on_ready<F>(&mut self, handler: F)

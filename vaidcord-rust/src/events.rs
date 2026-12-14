@@ -12,6 +12,12 @@ pub enum EventKind {
     ReactionRemove,
     ReactionRemoveAll,
     ReactionRemoveEmoji,
+    VoiceStateUpdate,
+    VoiceServerUpdate,
+    VoiceChannelEffect,
+    TypingStart,
+    MessageDeleteBulk,
+    MessagePatch,
     Ready,
     MessageCreate,
     MessageUpdate,
@@ -35,6 +41,12 @@ pub enum Event {
     ReactionRemove(crate::Reaction),
     ReactionRemoveAll(crate::ReactionClear),
     ReactionRemoveEmoji(crate::ReactionClear),
+    VoiceStateUpdate(crate::VoiceStateUpdate),
+    VoiceServerUpdate(crate::VoiceServerUpdate),
+    VoiceChannelEffect(crate::VoiceChannelEffect),
+    TypingStart(crate::TypingStart),
+    MessageDeleteBulk(crate::BulkDeletedMessages),
+    MessagePatch(crate::MessagePatch),
     Ready(Ready),
     MessageCreate(Message),
     MessageUpdate(Message),
@@ -76,9 +88,17 @@ impl Event {
             "MESSAGE_REACTION_REMOVE" => parse_or_raw!(ReactionRemove),
             "MESSAGE_REACTION_REMOVE_ALL" => parse_or_raw!(ReactionRemoveAll),
             "MESSAGE_REACTION_REMOVE_EMOJI" => parse_or_raw!(ReactionRemoveEmoji),
+            "VOICE_STATE_UPDATE" => parse_or_raw!(VoiceStateUpdate),
+            "VOICE_SERVER_UPDATE" => parse_or_raw!(VoiceServerUpdate),
+            "VOICE_CHANNEL_EFFECT_SEND" => parse_or_raw!(VoiceChannelEffect),
+            "TYPING_START" => parse_or_raw!(TypingStart),
+            "MESSAGE_DELETE_BULK" => parse_or_raw!(MessageDeleteBulk),
             "READY" => parse_or_raw!(Ready),
             "MESSAGE_CREATE" => parse_or_raw!(MessageCreate),
-            "MESSAGE_UPDATE" => parse_or_raw!(MessageUpdate),
+            "MESSAGE_UPDATE" => match serde::Deserialize::deserialize(&data) {
+                Ok(message) => Event::MessageUpdate(message),
+                Err(_) => parse_or_raw!(MessagePatch),
+            },
             "MESSAGE_DELETE" => parse_or_raw!(MessageDelete),
             "GUILD_CREATE" => parse_or_raw!(GuildCreate, Box::new),
             "INTERACTION_CREATE" => parse_or_raw!(InteractionCreate, Box::new),
@@ -96,6 +116,12 @@ impl Event {
             Event::ReactionRemove(_) => EventKind::ReactionRemove,
             Event::ReactionRemoveAll(_) => EventKind::ReactionRemoveAll,
             Event::ReactionRemoveEmoji(_) => EventKind::ReactionRemoveEmoji,
+            Event::VoiceStateUpdate(_) => EventKind::VoiceStateUpdate,
+            Event::VoiceServerUpdate(_) => EventKind::VoiceServerUpdate,
+            Event::VoiceChannelEffect(_) => EventKind::VoiceChannelEffect,
+            Event::TypingStart(_) => EventKind::TypingStart,
+            Event::MessageDeleteBulk(_) => EventKind::MessageDeleteBulk,
+            Event::MessagePatch(_) => EventKind::MessagePatch,
             Event::Ready(_) => EventKind::Ready,
             Event::MessageCreate(_) => EventKind::MessageCreate,
             Event::MessageUpdate(_) => EventKind::MessageUpdate,
@@ -153,8 +179,8 @@ mod tests {
 
     #[test]
     fn undecodable_known_event_falls_back_to_unknown() {
-        // MESSAGE_UPDATE partials can lack author/content; those must not be dropped.
-        let event = Event::parse("MESSAGE_UPDATE", json!({"id": "1", "channel_id": "2"}));
+        // Even a partial update needs both identifiers.
+        let event = Event::parse("MESSAGE_UPDATE", json!({"id": "1"}));
         assert_eq!(event.kind(), EventKind::Unknown);
     }
 }
