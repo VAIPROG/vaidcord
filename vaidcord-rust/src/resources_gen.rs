@@ -119,6 +119,42 @@ pub struct GetScheduledEventUsersQuery {
     pub after: Option<u64>,
 }
 
+/// Query parameters for [`Client::get_channel_member_permissions`].
+#[derive(Debug, Clone, Default)]
+pub struct GetChannelMemberPermissionsQuery {
+    pub implicit: Option<bool>,
+}
+
+/// Query parameters for [`Client::get_channel_role_permissions`].
+#[derive(Debug, Clone, Default)]
+pub struct GetChannelRolePermissionsQuery {
+    pub implicit: Option<bool>,
+}
+
+/// Query parameters for [`Client::get_guild_join_requests`].
+#[derive(Debug, Clone, Default)]
+pub struct GetGuildJoinRequestsQuery {
+    pub status: Option<String>,
+    pub limit: Option<u64>,
+    pub before: Option<u64>,
+    pub after: Option<u64>,
+}
+
+/// Query parameters for [`Client::list_scheduled_event_exception_users`].
+#[derive(Debug, Clone, Default)]
+pub struct ListScheduledEventExceptionUsersQuery {
+    pub with_member: Option<bool>,
+    pub limit: Option<u64>,
+    pub before: Option<u64>,
+    pub after: Option<u64>,
+}
+
+/// Query parameters for [`Client::get_lobby_messages`].
+#[derive(Debug, Clone, Default)]
+pub struct GetLobbyMessagesQuery {
+    pub limit: Option<u64>,
+}
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct Emoji {
     pub animated: Option<bool>,
@@ -2039,5 +2075,486 @@ impl Client {
         }
         self.request_json(reqwest::Method::GET, &path, None::<&Value>)
             .await
+    }
+
+    /// `GET /applications/{application_id}`
+    pub async fn get_application(&self, application_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/applications/{application_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /applications/{application_id}`
+    pub async fn update_application(
+        &self,
+        application_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/applications/{application_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /channels/{channel_id}/permissions/member/{user_id}`
+    pub async fn get_channel_member_permissions(
+        &self,
+        channel_id: u64,
+        user_id: u64,
+        opts: &GetChannelMemberPermissionsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/permissions/member/{user_id}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.implicit {
+            params.append_pair("implicit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /channels/{channel_id}/permissions/role/{role_id}`
+    pub async fn get_channel_role_permissions(
+        &self,
+        channel_id: u64,
+        role_id: u64,
+        opts: &GetChannelRolePermissionsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/permissions/role/{role_id}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.implicit {
+            params.append_pair("implicit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `PUT /channels/{channel_id}/voice-status`
+    pub async fn update_voice_channel_status(
+        &self,
+        channel_id: u64,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/channels/{channel_id}/voice-status"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /gateway`
+    pub async fn get_gateway(&self) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::GET, "/gateway", None::<&Value>)
+            .await
+    }
+
+    /// `GET /gateway/bot`
+    pub async fn get_bot_gateway(&self) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::GET, "/gateway/bot", None::<&Value>)
+            .await
+    }
+
+    /// `POST /guilds/{guild_id}/channels`
+    pub async fn create_guild_channel(
+        &self,
+        guild_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/guilds/{guild_id}/channels"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PUT /guilds/{guild_id}/incident-actions`
+    pub async fn update_guild_incident_actions(
+        &self,
+        guild_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PUT,
+            &format!("/guilds/{guild_id}/incident-actions"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/invites`
+    pub async fn list_guild_invites(&self, guild_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/invites"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/permissions/member/{user_id}`
+    pub async fn get_guild_member_permissions(
+        &self,
+        guild_id: u64,
+        user_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/permissions/member/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/permissions/role/{role_id}`
+    pub async fn get_guild_role_permissions(
+        &self,
+        guild_id: u64,
+        role_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/permissions/role/{role_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/requests`
+    pub async fn get_guild_join_requests(
+        &self,
+        guild_id: u64,
+        opts: &GetGuildJoinRequestsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/guilds/{guild_id}/requests");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.status {
+            params.append_pair("status", value);
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `PATCH /guilds/{guild_id}/requests/{request_id}`
+    pub async fn action_guild_join_request(
+        &self,
+        guild_id: u64,
+        request_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/guilds/{guild_id}/requests/{request_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/roles/member-counts`
+    pub async fn guild_role_member_counts(&self, guild_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/roles/member-counts"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /guilds/{guild_id}/scheduled-events/{event_id}/exceptions`
+    pub async fn create_scheduled_event_exception(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/guilds/{guild_id}/scheduled-events/{event_id}/exceptions"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}`
+    pub async fn delete_scheduled_event_exception(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        exception_id: u64,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}`
+    pub async fn update_scheduled_event_exception(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        exception_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users`
+    pub async fn list_scheduled_event_exception_users(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        exception_id: u64,
+        opts: &ListScheduledEventExceptionUsersQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path =
+            format!("/guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.with_member {
+            params.append_pair("with_member", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /guilds/{guild_id}/templates`
+    pub async fn list_guild_templates(&self, guild_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/templates"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /guilds/{guild_id}/templates`
+    pub async fn create_guild_template(
+        &self,
+        guild_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/guilds/{guild_id}/templates"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PUT /lobbies`
+    pub async fn create_or_join_lobby(&self, payload: &Value) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::PUT, "/lobbies", Some(payload))
+            .await
+    }
+
+    /// `POST /lobbies`
+    pub async fn create_lobby(&self, payload: &Value) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::POST, "/lobbies", Some(payload))
+            .await
+    }
+
+    /// `GET /lobbies/{lobby_id}`
+    pub async fn get_lobby(&self, lobby_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/lobbies/{lobby_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /lobbies/{lobby_id}`
+    pub async fn delete_lobby(&self, lobby_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/lobbies/{lobby_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /lobbies/{lobby_id}`
+    pub async fn edit_lobby(&self, lobby_id: u64, payload: &Value) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/lobbies/{lobby_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PATCH /lobbies/{lobby_id}/channel-linking`
+    pub async fn edit_lobby_channel_link(
+        &self,
+        lobby_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/lobbies/{lobby_id}/channel-linking"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /lobbies/{lobby_id}/members/@me`
+    pub async fn leave_lobby(&self, lobby_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/lobbies/{lobby_id}/members/@me"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /lobbies/{lobby_id}/members/@me/invites`
+    pub async fn create_linked_lobby_guild_invite_for_self(
+        &self,
+        lobby_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/lobbies/{lobby_id}/members/@me/invites"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /lobbies/{lobby_id}/members/{user_id}`
+    pub async fn add_lobby_member(
+        &self,
+        lobby_id: u64,
+        user_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PUT,
+            &format!("/lobbies/{lobby_id}/members/{user_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /lobbies/{lobby_id}/members/{user_id}`
+    pub async fn delete_lobby_member(&self, lobby_id: u64, user_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/lobbies/{lobby_id}/members/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /lobbies/{lobby_id}/members/{user_id}/invites`
+    pub async fn create_linked_lobby_guild_invite_for_user(
+        &self,
+        lobby_id: u64,
+        user_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/lobbies/{lobby_id}/members/{user_id}/invites"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /lobbies/{lobby_id}/messages`
+    pub async fn get_lobby_messages(
+        &self,
+        lobby_id: u64,
+        opts: &GetLobbyMessagesQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path = format!("/lobbies/{lobby_id}/messages");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `POST /lobbies/{lobby_id}/messages`
+    pub async fn create_lobby_message(
+        &self,
+        lobby_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/lobbies/{lobby_id}/messages"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata`
+    pub async fn update_lobby_message_external_moderation_metadata(
+        &self,
+        lobby_id: u64,
+        message_id: u64,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/lobbies/{lobby_id}/messages/{message_id}/moderation-metadata"),
+            Some(payload),
+        )
+        .await
     }
 }

@@ -215,6 +215,8 @@ impl Router {
         });
     }
 
+    typed_route!(on_poll_vote_add, PollVoteAdd, crate::PollVote);
+    typed_route!(on_poll_vote_remove, PollVoteRemove, crate::PollVote);
     typed_route!(on_voice_state, VoiceStateUpdate, crate::VoiceStateUpdate);
     typed_route!(on_voice_server, VoiceServerUpdate, crate::VoiceServerUpdate);
     typed_route!(

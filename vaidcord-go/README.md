@@ -150,3 +150,26 @@ rejection and Python wire-compat vectors; RTP parsing; IP discovery; the
 full voice handshake against a scripted voice gateway + local UDP socket;
 Ogg demuxing (plus live ffmpeg tests when `ffmpeg` is on `PATH`); and the
 FSM storage.
+
+## Reaction and poll events
+
+Register these routes before including the router in your dispatcher.
+Enable `IntentGuildMessageReactions` and `IntentGuildMessagePolls` for guilds.
+
+```go
+router.OnSuperReaction("💜").Handle(func(ctx context.Context, event vaidcord.Event) error {
+    fmt.Println(event.Reaction.UserID, event.Reaction.BurstColors)
+    return nil
+})
+router.On(vaidcord.EventPollVoteAdd).Handle(func(ctx context.Context, event vaidcord.Event) error {
+    if vote := event.PollVote; vote != nil {
+        fmt.Println(vote.MessageID, vote.AnswerID)
+    }
+    return nil
+})
+```
+
+`OnReaction` accepts both normal and super reactions. Use a custom emoji's
+decimal ID to match it even after a rename. Voice updates expose `VoiceState`,
+`VoiceServer` and `VoiceEffect`. Avoid logging raw events because server
+updates contain a connection token.

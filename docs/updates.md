@@ -13,12 +13,14 @@ dispatches synthetic events through a router without opening a call.
 | `on_voice_state` | Current channel, mute/deaf status, Go Live and camera flags. A null channel means the user left. |
 | `on_voice_server` | A new voice endpoint and token. A null endpoint means wait for reassignment. Keep tokens private. |
 | `on_voice_effect` | Soundboard or emoji effect in a channel the bot has joined. Sound IDs are normalized to strings. |
+| `on_poll_vote_add`, `on_poll_vote_remove` | A poll vote. Pair the answer ID with the message ID to identify a choice. |
 | `on_typing` | User, channel and Unix timestamp. Direct messages may omit the guild. |
 | `on_message_update` | A complete message that includes author and content. |
 | `on_message_patch` | A partial edit. Only apply fields Discord actually sent. |
 | `on_message_delete` | One deleted message ID and its channel. |
 | `on_bulk_delete` | All deleted IDs in one channel. |
 
+For polls use `GUILD_MESSAGE_POLLS` or `DIRECT_MESSAGE_POLLS`.
 Enable `GUILD_VOICE_STATES` for voice state and effect events. For typing
 use `GUILD_MESSAGE_TYPING` or `DIRECT_MESSAGE_TYPING`. For message events
 use `GUILD_MESSAGES` or `DIRECT_MESSAGES`. Reading message text may also

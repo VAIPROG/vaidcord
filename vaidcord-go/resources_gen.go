@@ -1341,3 +1341,325 @@ func (c *Client) GetScheduledEventUsers(ctx context.Context, guildID string, eve
 	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
 	return data, err
 }
+
+// GetApplication calls GET /applications/{application_id}.
+func (c *Client) GetApplication(ctx context.Context, applicationID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/applications/"+url.PathEscape(applicationID), nil, &data)
+	return data, err
+}
+
+// UpdateApplication calls PATCH /applications/{application_id}.
+func (c *Client) UpdateApplication(ctx context.Context, applicationID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/applications/"+url.PathEscape(applicationID), payload, &data)
+	return data, err
+}
+
+// GetChannelMemberPermissionsQuery holds query parameters for GetChannelMemberPermissions. Nil fields are omitted.
+type GetChannelMemberPermissionsQuery struct {
+	Implicit *bool
+}
+
+// GetChannelMemberPermissions calls GET /channels/{channel_id}/permissions/member/{user_id}.
+func (c *Client) GetChannelMemberPermissions(ctx context.Context, channelID string, userID string, opts GetChannelMemberPermissionsQuery) (map[string]any, error) {
+	path := "/channels/" + url.PathEscape(channelID) + "/permissions/member/" + url.PathEscape(userID)
+	params := url.Values{}
+	if opts.Implicit != nil {
+		params.Set("implicit", fmt.Sprint(*opts.Implicit))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// GetChannelRolePermissionsQuery holds query parameters for GetChannelRolePermissions. Nil fields are omitted.
+type GetChannelRolePermissionsQuery struct {
+	Implicit *bool
+}
+
+// GetChannelRolePermissions calls GET /channels/{channel_id}/permissions/role/{role_id}.
+func (c *Client) GetChannelRolePermissions(ctx context.Context, channelID string, roleID string, opts GetChannelRolePermissionsQuery) (map[string]any, error) {
+	path := "/channels/" + url.PathEscape(channelID) + "/permissions/role/" + url.PathEscape(roleID)
+	params := url.Values{}
+	if opts.Implicit != nil {
+		params.Set("implicit", fmt.Sprint(*opts.Implicit))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// UpdateVoiceChannelStatus calls PUT /channels/{channel_id}/voice-status.
+func (c *Client) UpdateVoiceChannelStatus(ctx context.Context, channelID string, payload map[string]any) error {
+	return c.DoJSON(ctx, http.MethodPut, "/channels/"+url.PathEscape(channelID)+"/voice-status", payload, nil)
+}
+
+// GetGateway calls GET /gateway.
+func (c *Client) GetGateway(ctx context.Context) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/gateway", nil, &data)
+	return data, err
+}
+
+// GetBotGateway calls GET /gateway/bot.
+func (c *Client) GetBotGateway(ctx context.Context) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/gateway/bot", nil, &data)
+	return data, err
+}
+
+// CreateGuildChannel calls POST /guilds/{guild_id}/channels.
+func (c *Client) CreateGuildChannel(ctx context.Context, guildID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/guilds/"+url.PathEscape(guildID)+"/channels", payload, &data)
+	return data, err
+}
+
+// UpdateGuildIncidentActions calls PUT /guilds/{guild_id}/incident-actions.
+func (c *Client) UpdateGuildIncidentActions(ctx context.Context, guildID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPut, "/guilds/"+url.PathEscape(guildID)+"/incident-actions", payload, &data)
+	return data, err
+}
+
+// ListGuildInvites calls GET /guilds/{guild_id}/invites.
+func (c *Client) ListGuildInvites(ctx context.Context, guildID string) ([]map[string]any, error) {
+	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/invites", nil, &data)
+	return data, err
+}
+
+// GetGuildMemberPermissions calls GET /guilds/{guild_id}/permissions/member/{user_id}.
+func (c *Client) GetGuildMemberPermissions(ctx context.Context, guildID string, userID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/permissions/member/"+url.PathEscape(userID), nil, &data)
+	return data, err
+}
+
+// GetGuildRolePermissions calls GET /guilds/{guild_id}/permissions/role/{role_id}.
+func (c *Client) GetGuildRolePermissions(ctx context.Context, guildID string, roleID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/permissions/role/"+url.PathEscape(roleID), nil, &data)
+	return data, err
+}
+
+// GetGuildJoinRequestsQuery holds query parameters for GetGuildJoinRequests. Nil fields are omitted.
+type GetGuildJoinRequestsQuery struct {
+	Status *string
+	Limit  *uint64
+	Before *string
+	After  *string
+}
+
+// GetGuildJoinRequests calls GET /guilds/{guild_id}/requests.
+func (c *Client) GetGuildJoinRequests(ctx context.Context, guildID string, opts GetGuildJoinRequestsQuery) (map[string]any, error) {
+	path := "/guilds/" + url.PathEscape(guildID) + "/requests"
+	params := url.Values{}
+	if opts.Status != nil {
+		params.Set("status", fmt.Sprint(*opts.Status))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if opts.Before != nil {
+		params.Set("before", fmt.Sprint(*opts.Before))
+	}
+	if opts.After != nil {
+		params.Set("after", fmt.Sprint(*opts.After))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// ActionGuildJoinRequest calls PATCH /guilds/{guild_id}/requests/{request_id}.
+func (c *Client) ActionGuildJoinRequest(ctx context.Context, guildID string, requestID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/guilds/"+url.PathEscape(guildID)+"/requests/"+url.PathEscape(requestID), payload, &data)
+	return data, err
+}
+
+// GuildRoleMemberCounts calls GET /guilds/{guild_id}/roles/member-counts.
+func (c *Client) GuildRoleMemberCounts(ctx context.Context, guildID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/roles/member-counts", nil, &data)
+	return data, err
+}
+
+// CreateScheduledEventException calls POST /guilds/{guild_id}/scheduled-events/{event_id}/exceptions.
+func (c *Client) CreateScheduledEventException(ctx context.Context, guildID string, eventID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/guilds/"+url.PathEscape(guildID)+"/scheduled-events/"+url.PathEscape(eventID)+"/exceptions", payload, &data)
+	return data, err
+}
+
+// DeleteScheduledEventException calls DELETE /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}.
+func (c *Client) DeleteScheduledEventException(ctx context.Context, guildID string, eventID string, exceptionID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/guilds/"+url.PathEscape(guildID)+"/scheduled-events/"+url.PathEscape(eventID)+"/exceptions/"+url.PathEscape(exceptionID), nil, nil)
+}
+
+// UpdateScheduledEventException calls PATCH /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}.
+func (c *Client) UpdateScheduledEventException(ctx context.Context, guildID string, eventID string, exceptionID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/guilds/"+url.PathEscape(guildID)+"/scheduled-events/"+url.PathEscape(eventID)+"/exceptions/"+url.PathEscape(exceptionID), payload, &data)
+	return data, err
+}
+
+// ListScheduledEventExceptionUsersQuery holds query parameters for ListScheduledEventExceptionUsers. Nil fields are omitted.
+type ListScheduledEventExceptionUsersQuery struct {
+	WithMember *bool
+	Limit      *uint64
+	Before     *string
+	After      *string
+}
+
+// ListScheduledEventExceptionUsers calls GET /guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users.
+func (c *Client) ListScheduledEventExceptionUsers(ctx context.Context, guildID string, eventID string, exceptionID string, opts ListScheduledEventExceptionUsersQuery) ([]map[string]any, error) {
+	path := "/guilds/" + url.PathEscape(guildID) + "/scheduled-events/" + url.PathEscape(eventID) + "/" + url.PathEscape(exceptionID) + "/users"
+	params := url.Values{}
+	if opts.WithMember != nil {
+		params.Set("with_member", fmt.Sprint(*opts.WithMember))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if opts.Before != nil {
+		params.Set("before", fmt.Sprint(*opts.Before))
+	}
+	if opts.After != nil {
+		params.Set("after", fmt.Sprint(*opts.After))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// ListGuildTemplates calls GET /guilds/{guild_id}/templates.
+func (c *Client) ListGuildTemplates(ctx context.Context, guildID string) ([]map[string]any, error) {
+	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/templates", nil, &data)
+	return data, err
+}
+
+// CreateGuildTemplate calls POST /guilds/{guild_id}/templates.
+func (c *Client) CreateGuildTemplate(ctx context.Context, guildID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/guilds/"+url.PathEscape(guildID)+"/templates", payload, &data)
+	return data, err
+}
+
+// CreateOrJoinLobby calls PUT /lobbies.
+func (c *Client) CreateOrJoinLobby(ctx context.Context, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPut, "/lobbies", payload, &data)
+	return data, err
+}
+
+// CreateLobby calls POST /lobbies.
+func (c *Client) CreateLobby(ctx context.Context, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/lobbies", payload, &data)
+	return data, err
+}
+
+// GetLobby calls GET /lobbies/{lobby_id}.
+func (c *Client) GetLobby(ctx context.Context, lobbyID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/lobbies/"+url.PathEscape(lobbyID), nil, &data)
+	return data, err
+}
+
+// DeleteLobby calls DELETE /lobbies/{lobby_id}.
+func (c *Client) DeleteLobby(ctx context.Context, lobbyID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/lobbies/"+url.PathEscape(lobbyID), nil, nil)
+}
+
+// EditLobby calls PATCH /lobbies/{lobby_id}.
+func (c *Client) EditLobby(ctx context.Context, lobbyID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/lobbies/"+url.PathEscape(lobbyID), payload, &data)
+	return data, err
+}
+
+// EditLobbyChannelLink calls PATCH /lobbies/{lobby_id}/channel-linking.
+func (c *Client) EditLobbyChannelLink(ctx context.Context, lobbyID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/lobbies/"+url.PathEscape(lobbyID)+"/channel-linking", payload, &data)
+	return data, err
+}
+
+// LeaveLobby calls DELETE /lobbies/{lobby_id}/members/@me.
+func (c *Client) LeaveLobby(ctx context.Context, lobbyID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/lobbies/"+url.PathEscape(lobbyID)+"/members/@me", nil, nil)
+}
+
+// CreateLinkedLobbyGuildInviteForSelf calls POST /lobbies/{lobby_id}/members/@me/invites.
+func (c *Client) CreateLinkedLobbyGuildInviteForSelf(ctx context.Context, lobbyID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/lobbies/"+url.PathEscape(lobbyID)+"/members/@me/invites", nil, &data)
+	return data, err
+}
+
+// AddLobbyMember calls PUT /lobbies/{lobby_id}/members/{user_id}.
+func (c *Client) AddLobbyMember(ctx context.Context, lobbyID string, userID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPut, "/lobbies/"+url.PathEscape(lobbyID)+"/members/"+url.PathEscape(userID), payload, &data)
+	return data, err
+}
+
+// DeleteLobbyMember calls DELETE /lobbies/{lobby_id}/members/{user_id}.
+func (c *Client) DeleteLobbyMember(ctx context.Context, lobbyID string, userID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/lobbies/"+url.PathEscape(lobbyID)+"/members/"+url.PathEscape(userID), nil, nil)
+}
+
+// CreateLinkedLobbyGuildInviteForUser calls POST /lobbies/{lobby_id}/members/{user_id}/invites.
+func (c *Client) CreateLinkedLobbyGuildInviteForUser(ctx context.Context, lobbyID string, userID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/lobbies/"+url.PathEscape(lobbyID)+"/members/"+url.PathEscape(userID)+"/invites", nil, &data)
+	return data, err
+}
+
+// GetLobbyMessagesQuery holds query parameters for GetLobbyMessages. Nil fields are omitted.
+type GetLobbyMessagesQuery struct {
+	Limit *uint64
+}
+
+// GetLobbyMessages calls GET /lobbies/{lobby_id}/messages.
+func (c *Client) GetLobbyMessages(ctx context.Context, lobbyID string, opts GetLobbyMessagesQuery) ([]map[string]any, error) {
+	path := "/lobbies/" + url.PathEscape(lobbyID) + "/messages"
+	params := url.Values{}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// CreateLobbyMessage calls POST /lobbies/{lobby_id}/messages.
+func (c *Client) CreateLobbyMessage(ctx context.Context, lobbyID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/lobbies/"+url.PathEscape(lobbyID)+"/messages", payload, &data)
+	return data, err
+}
+
+// UpdateLobbyMessageExternalModerationMetadata calls PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata.
+func (c *Client) UpdateLobbyMessageExternalModerationMetadata(ctx context.Context, lobbyID string, messageID string, payload map[string]any) error {
+	return c.DoJSON(ctx, http.MethodPut, "/lobbies/"+url.PathEscape(lobbyID)+"/messages/"+url.PathEscape(messageID)+"/moderation-metadata", payload, nil)
+}

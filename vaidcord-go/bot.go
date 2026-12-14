@@ -114,7 +114,24 @@ func (b *Bot) Run(ctx context.Context) error {
 // second return value is false when the payload could not be decoded.
 func ParseDispatch(dispatch GatewayDispatch) (Event, bool) {
 	event := Event{Type: EventType(dispatch.Type), Raw: dispatch.Data}
+	// Keep raw dispatches usable if a newly introduced payload cannot be decoded.
 	switch event.Type {
+	case EventReactionAdd, EventReactionRemove:
+		event.Reaction = decodeUpdate[Reaction](dispatch.Data)
+	case EventReactionRemoveAll, EventReactionRemoveEmoji:
+		event.ReactionClear = decodeUpdate[ReactionClear](dispatch.Data)
+	case EventPollVoteAdd, EventPollVoteRemove:
+		event.PollVote = decodeUpdate[PollVote](dispatch.Data)
+	case EventVoiceStateUpdate:
+		event.VoiceState = decodeUpdate[VoiceStateUpdate](dispatch.Data)
+	case EventVoiceServerUpdate:
+		event.VoiceServer = decodeUpdate[VoiceServerUpdate](dispatch.Data)
+	case EventVoiceChannelEffect:
+		event.VoiceEffect = decodeUpdate[VoiceChannelEffect](dispatch.Data)
+	case EventTypingStart:
+		event.Typing = decodeUpdate[TypingStart](dispatch.Data)
+	case EventMessageDeleteBulk:
+		event.BulkDeleted = decodeUpdate[BulkDeletedMessages](dispatch.Data)
 	case EventReady:
 		var ready ReadyEvent
 		if err := json.Unmarshal(dispatch.Data, &ready); err != nil {
@@ -155,4 +172,12 @@ func ParseDispatch(dispatch GatewayDispatch) (Event, bool) {
 		event.Interaction = &interaction
 	}
 	return event, true
+}
+
+func decodeUpdate[T any](data json.RawMessage) *T {
+	var value *T
+	if json.Unmarshal(data, &value) != nil {
+		return nil
+	}
+	return value
 }

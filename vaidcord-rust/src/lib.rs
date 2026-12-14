@@ -43,7 +43,7 @@ pub use config::Config;
 pub use dispatcher::Dispatcher;
 pub use error::{DiscordApiErrorBody, Error};
 mod updates;
-pub use updates::{MessagePatch, TypingStart, VoiceChannelEffect, VoiceServerUpdate, VoiceStateUpdate};
+pub use updates::{MessagePatch, PollVote, TypingStart, VoiceChannelEffect, VoiceServerUpdate, VoiceStateUpdate};
 pub use models::BulkDeletedMessages;
 mod reactions;
 pub use reactions::{Reaction, ReactionClear, ReactionEmoji, ReactionFilter, ReactionQuery};

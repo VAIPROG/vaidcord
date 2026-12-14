@@ -110,3 +110,38 @@ search_guild_members GET /guilds/{guild_id}/members/search - list query:str! lim
 get_thread_member GET /channels/{channel_id}/thread-members/{user_id} - object with_member:bool
 list_thread_members GET /channels/{channel_id}/thread-members - list with_member:bool after:id limit:uint
 get_scheduled_event_users GET /guilds/{guild_id}/scheduled-events/{event_id}/users - list limit:uint with_member:bool before:id after:id
+get_application GET /applications/{application_id} - object
+update_application PATCH /applications/{application_id} body object
+get_channel_member_permissions GET /channels/{channel_id}/permissions/member/{user_id} - object implicit:bool
+get_channel_role_permissions GET /channels/{channel_id}/permissions/role/{role_id} - object implicit:bool
+update_voice_channel_status PUT /channels/{channel_id}/voice-status body empty
+get_gateway GET /gateway - object
+get_bot_gateway GET /gateway/bot - object
+create_guild_channel POST /guilds/{guild_id}/channels body object
+update_guild_incident_actions PUT /guilds/{guild_id}/incident-actions body object
+list_guild_invites GET /guilds/{guild_id}/invites - list
+get_guild_member_permissions GET /guilds/{guild_id}/permissions/member/{user_id} - object
+get_guild_role_permissions GET /guilds/{guild_id}/permissions/role/{role_id} - object
+get_guild_join_requests GET /guilds/{guild_id}/requests - object status:str limit:uint before:id after:id
+action_guild_join_request PATCH /guilds/{guild_id}/requests/{request_id} body object
+guild_role_member_counts GET /guilds/{guild_id}/roles/member-counts - object
+create_scheduled_event_exception POST /guilds/{guild_id}/scheduled-events/{event_id}/exceptions body object
+delete_scheduled_event_exception DELETE /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id} - empty
+update_scheduled_event_exception PATCH /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id} body object
+list_scheduled_event_exception_users GET /guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users - list with_member:bool limit:uint before:id after:id
+list_guild_templates GET /guilds/{guild_id}/templates - list
+create_guild_template POST /guilds/{guild_id}/templates body object
+create_or_join_lobby PUT /lobbies body object
+create_lobby POST /lobbies body object
+get_lobby GET /lobbies/{lobby_id} - object
+delete_lobby DELETE /lobbies/{lobby_id} - empty
+edit_lobby PATCH /lobbies/{lobby_id} body object
+edit_lobby_channel_link PATCH /lobbies/{lobby_id}/channel-linking body object
+leave_lobby DELETE /lobbies/{lobby_id}/members/@me - empty
+create_linked_lobby_guild_invite_for_self POST /lobbies/{lobby_id}/members/@me/invites - object
+add_lobby_member PUT /lobbies/{lobby_id}/members/{user_id} body object
+delete_lobby_member DELETE /lobbies/{lobby_id}/members/{user_id} - empty
+create_linked_lobby_guild_invite_for_user POST /lobbies/{lobby_id}/members/{user_id}/invites - object
+get_lobby_messages GET /lobbies/{lobby_id}/messages - list limit:uint
+create_lobby_message POST /lobbies/{lobby_id}/messages body object
+update_lobby_message_external_moderation_metadata PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata body empty

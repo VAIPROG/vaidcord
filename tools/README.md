@@ -9,6 +9,29 @@ It generates Go and Rust clients, Rust test calls, Python adapters and
 mock responses, and the [typed endpoint reference](RESOURCES.md). SDK users can use the checked-in files
 without installing the generator.
 
+## Measure API coverage
+
+[The report](COVERAGE.md) lists one REST method per SDK for each operation
+in a pinned Discord API v10 snapshot. The first line of [the inventory](discord-v10.txt)
+is the upstream commit. Subsequent rows contain a verb, a path and three
+manual method names in Python, Rust and Go order. A dash leaves a slot
+empty. A matching shared route fills all three slots at generation time.
+For example, the SKU list is implemented but absent from the snapshot,
+so it does not increase the score.
+
+When updating the snapshot, compare the method and path pairs in
+`specs/openapi.json` from [discord-api-spec](https://github.com/discord/discord-api-spec)
+with the first two columns. Preserve reviewed manual bindings on unchanged
+paths. Check the HTTP verb and URL in each client before adding a binding.
+The generator verifies that named methods exist. It does not infer their
+behavior. The three SDK contract suites check shared routes with mock requests.
+
+[Gateway dispatch names](gateway-events.txt) come from the Discord
+[Receive Events table](https://docs.discord.com/developers/events/gateway-events#receive-events).
+Refresh this list independently of REST. The report scans Python event
+constants, Rust parser arms and Go dispatch cases. It excludes raw fallback
+handlers from the Rust and Go model counts.
+
 ## Regenerate and check a change
 
 Run these commands from the repository root. Use stable Rust with the
@@ -63,6 +86,11 @@ search_guild_members GET /guilds/{guild_id}/members/search - list query:str! lim
 create_scheduled_event POST /guilds/{guild_id}/scheduled-events body object
 trigger_typing POST /channels/{channel_id}/typing - empty
 ```
+
+For Python, the generator supplies JSON methods in `routes_gen.py` for rows
+without an explicit async method on `APIClient`. Handwritten methods take
+precedence for multipart uploads and other specialized calls. Keep the
+method name and indentation consistent with existing APIClient methods.
 
 Path placeholders are snowflakes ending in `_id`. Use `body` for a JSON
 object and `-` for no body. Responses can be `object`, `list` or `empty`.

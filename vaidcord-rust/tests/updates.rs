@@ -100,3 +100,18 @@ fn effects_accept_default_and_custom_sound_ids() {
     );
     assert_eq!(bulk.kind(), EventKind::MessageDeleteBulk);
 }
+
+#[test]
+fn poll_votes_are_scoped_to_a_message_and_can_be_removed() {
+    let data = json!({"channel_id":"1","message_id":"2","user_id":"3","answer_id":4});
+    let Event::PollVoteAdd(vote) = Event::parse("MESSAGE_POLL_VOTE_ADD", data.clone()) else {
+        panic!()
+    };
+    assert_eq!(vote.answer_id, 4);
+    assert_eq!(vote.message_id, "2");
+    assert_eq!(vote.guild_id, None);
+    assert_eq!(
+        Event::parse("MESSAGE_POLL_VOTE_REMOVE", data).kind(),
+        EventKind::PollVoteRemove
+    );
+}

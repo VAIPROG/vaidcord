@@ -22,12 +22,20 @@ const (
 )
 
 type Event struct {
-	Type        EventType
-	Ready       *ReadyEvent
-	Message     *Message
-	Deleted     *DeletedMessage
-	Guild       *Guild
-	Interaction *Interaction
+	Reaction      *Reaction
+	ReactionClear *ReactionClear
+	PollVote      *PollVote
+	VoiceState    *VoiceStateUpdate
+	VoiceServer   *VoiceServerUpdate
+	VoiceEffect   *VoiceChannelEffect
+	Typing        *TypingStart
+	BulkDeleted   *BulkDeletedMessages
+	Type          EventType
+	Ready         *ReadyEvent
+	Message       *Message
+	Deleted       *DeletedMessage
+	Guild         *Guild
+	Interaction   *Interaction
 	// Raw is the untouched dispatch payload — the escape hatch for events
 	// without a typed model (Raw is populated for every event).
 	Raw json.RawMessage

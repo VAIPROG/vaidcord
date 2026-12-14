@@ -1,3 +1,4 @@
+mod coverage;
 mod emit;
 mod models;
 mod openapi;
@@ -173,6 +174,14 @@ fn run() -> Result<(), String> {
     }
     // Finish every formatter before replacing any tracked file.
     let mut outputs = Vec::new();
+    let client = root.join("vaidcord-py/src/vaidcord/api_client.py");
+    if matches!(target.as_str(), "python" | "all") && client.exists() {
+        let source = fs::read_to_string(&client).map_err(|e| e.to_string())?;
+        outputs.push((
+            "vaidcord-py/src/vaidcord/routes_gen.py",
+            emit::python_routes(&routes, &source),
+        ));
+    }
     if !models.is_empty() && matches!(target.as_str(), "python" | "all") {
         outputs.push((
             "vaidcord-py/src/vaidcord/resources_gen.py",
@@ -201,6 +210,12 @@ fn run() -> Result<(), String> {
             "vaidcord-rust/src/resource_calls.in",
             emit::rust_tests(&routes),
         ));
+    }
+    if target == "all"
+        && source == root.join("tools/routes.txt")
+        && root.join("tools/discord-v10.txt").exists()
+    {
+        outputs.push(("tools/COVERAGE.md", coverage::report(&root, &routes)?));
     }
     let mut changed = Vec::new();
     for (file, contents) in outputs {

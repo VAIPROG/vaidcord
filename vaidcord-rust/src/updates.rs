@@ -97,3 +97,13 @@ impl MessagePatch {
         self.fields.contains_key(name)
     }
 }
+
+/// A vote inside a Discord poll. Answer IDs are scoped to the message.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PollVote {
+    pub guild_id: Option<String>,
+    pub channel_id: String,
+    pub message_id: String,
+    pub user_id: String,
+    pub answer_id: u32,
+}

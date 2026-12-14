@@ -58,3 +58,24 @@ Try [Python's simulated vote](../vaidcord-py/examples/local_reactions.py)
 or [Rust's reaction router](reactions.md). The [generator](../tools/README.md)
 maintains the shared REST routes. Language-specific event filters, voice
 backends and convenience methods can still differ.
+
+## Find a method by Discord endpoint
+
+Search [API coverage](../tools/COVERAGE.md) by path, for example
+`/channels/{channel_id}/voice-status`. The client can set a channel status
+without joining a call. Check the bot's permissions before updating it.
+
+```python
+await api.update_voice_channel_status(channel_id, {"status": "Sound check"})
+```
+
+```rust
+client.update_voice_channel_status(channel_id, &serde_json::json!({"status": "Sound check"})).await?;
+```
+
+```go
+err := client.UpdateVoiceChannelStatus(ctx, channelID, map[string]any{"status": "Sound check"})
+```
+
+Pass a JSON null for `status` to clear it. Some lobby and application
+operations require additional access from Discord.

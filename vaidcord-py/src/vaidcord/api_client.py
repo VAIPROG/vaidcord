@@ -10,10 +10,11 @@ from aiohttp import ClientSession
 
 from vaidcord.http import HTTPClient, HTTPConfig
 from vaidcord.resources_gen import TypedResources
+from vaidcord.routes_gen import GeneratedRoutes
 from vaidcord.types.resources import AttachmentFile, Entitlement
 
 
-class APIClient:
+class APIClient(GeneratedRoutes):
     """Discord REST API facade with endpoint helpers on top of HTTPClient."""
 
     def __init__(
