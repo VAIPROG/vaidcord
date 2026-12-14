@@ -127,6 +127,10 @@ pub async fn serve(listener: TcpListener) {
             h[0] |= 0x20;
             let mut reply = h.to_vec();
             reply.extend(cipher.seal(&h, &payload, 99));
+            // Tampering must be counted and discarded before DAVE sees this frame.
+            let mut bad = reply.clone();
+            bad[12] ^= 1;
+            udp.send_to(&bad, addr).await.unwrap();
             udp.send_to(&reply, addr).await.unwrap();
         }
     }

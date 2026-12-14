@@ -58,3 +58,7 @@ pub use call::VoiceCall;
 mod pcm;
 #[cfg(feature = "opus")]
 pub use pcm::PcmSource;
+#[cfg(feature = "voice")]
+mod input;
+#[cfg(feature = "voice")]
+pub use input::{PcmFrame, ReceiveStats, VoiceInput};

@@ -1,9 +1,14 @@
 //! One guild call. A background task processes key changes even between tracks.
+use super::input::Counters;
 use super::{dave, *};
 use crate::{Error, GatewayConnection, GatewayEvent, GatewayHandle};
 use davey::{DaveSession, MediaType};
 use serde_json::{Value, json};
-use std::{num::NonZeroU16, time::Duration};
+use std::{
+    num::NonZeroU16,
+    sync::{Arc, atomic::Ordering},
+    time::Duration,
+};
 use tokio::{
     sync::{mpsc, oneshot},
     time::timeout,
@@ -125,7 +130,8 @@ impl Drop for Speaking {
 pub struct VoiceCall {
     membership: Membership,
     commands: mpsc::Sender<Command>,
-    incoming: Option<mpsc::Receiver<ReceivedFrame>>,
+    incoming: Option<VoiceInput>,
+    counters: Arc<Counters>,
     task: Option<tokio::task::JoinHandle<Result<(), Error>>>,
     mode: String,
 }
@@ -174,6 +180,8 @@ impl VoiceCall {
         let (commands, mut rx) = mpsc::channel(8);
         let (tx, incoming) = mpsc::channel(50);
         let mut rtp = RtpSession::new(ready.ssrc);
+        let counters = Arc::new(Counters::default());
+        let stats = counters.clone();
         let task = tokio::spawn(async move {
             let mut waiting: Option<(Vec<u8>, oneshot::Sender<()>)> = None;
             loop {
@@ -186,21 +194,36 @@ impl VoiceCall {
                     let _ = done.send(());
                 }
                 tokio::select! {
-                    _=tx.closed(), if listen => return Ok(()),
+
                     event=next(&mut ws)=>control(&ws,&mut receiver,&mut session,event?).await?,
                     cmd=rx.recv(), if waiting.is_none()=>match cmd {
                         Some(Command::Packet(frame,done))=>waiting=Some((frame,done)),
                         Some(Command::Speaking(on))=>ws.set_speaking(ready.ssrc,u32::from(on)).await?,
                         None=>return Ok(()),
                     },
-                    packet=udp.recv(), if listen=>{
-                        let Ok(Some(mut frame))=receiver.process(&packet?) else {continue};
-                        if frame.opus!=SILENCE_FRAME {
-                            let Some(uid)=frame.user_id else {continue};
-                            let Ok(opus)=session.decrypt(uid,MediaType::AUDIO,&frame.opus) else {continue};
-                            frame.opus=opus;
+                    packet = udp.recv(), if listen && !tx.is_closed() => {
+                        let mut frame = match receiver.process(&packet?) {
+                            Ok(Some(frame)) => frame,
+                            Ok(None) => continue,
+                            Err(_) => {
+                                stats.invalid_transport.fetch_add(1,Ordering::Relaxed);
+                                continue;
+                            }
+                        };
+                        if frame.opus != SILENCE_FRAME {
+                            let Some(uid) = frame.user_id else {
+                                stats.unknown_speaker.fetch_add(1,Ordering::Relaxed);
+                                continue;
+                            };
+                            let Ok(opus) = session.decrypt(uid,MediaType::AUDIO,&frame.opus) else {
+                                stats.invalid_dave.fetch_add(1,Ordering::Relaxed);
+                                continue;
+                            };
+                            frame.opus = opus;
                         }
-                        let _=tx.try_send(frame);
+                        if let Err(mpsc::error::TrySendError::Full(_)) = tx.try_send(frame) {
+                            stats.queue_full.fetch_add(1,Ordering::Relaxed);
+                        }
                     }
                 }
             }
@@ -208,7 +231,8 @@ impl VoiceCall {
         Ok(Self {
             membership,
             commands,
-            incoming: listen.then_some(incoming),
+            incoming: listen.then(|| VoiceInput::new(incoming, counters.clone())),
+            counters,
             task: Some(task),
             mode: mode.into(),
         })
@@ -269,12 +293,39 @@ impl VoiceCall {
         }
         Ok(count)
     }
+    /// Move receive access to a separate task while retaining playback here.
+    pub fn take_input(&mut self) -> Option<VoiceInput> {
+        self.incoming.take()
+    }
+
+    pub fn receive_stats(&self) -> ReceiveStats {
+        self.counters.snapshot()
+    }
+
+    /// Play raw signed little-endian 48 kHz stereo PCM.
+    pub async fn play_pcm(
+        &mut self,
+        reader: impl tokio::io::AsyncRead + Unpin + Send,
+    ) -> Result<usize, Error> {
+        self.play(&mut PcmSource::new(reader)?).await
+    }
+
+    /// Play pre-encoded 20 ms packets.
+    pub async fn play_opus<I>(&mut self, packets: I) -> Result<usize, Error>
+    where
+        I: IntoIterator<Item = Vec<u8>>,
+        I::IntoIter: Send,
+    {
+        self.play(&mut OpusFrameSource::new(packets.into_iter()))
+            .await
+    }
+
     /// Read one authenticated Opus packet. The bounded queue drops overflow.
     pub async fn recv(&mut self) -> Result<ReceivedFrame, Error> {
         let rx = self
             .incoming
             .as_mut()
-            .ok_or_else(|| error("listening disabled"))?;
+            .ok_or_else(|| error("listening disabled or input already taken"))?;
         match rx.recv().await {
             Some(frame) => Ok(frame),
             None => Err(self.stopped().await),
