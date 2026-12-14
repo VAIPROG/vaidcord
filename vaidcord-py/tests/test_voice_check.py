@@ -82,3 +82,25 @@ async def test_gateway_proxy_is_opt_in(enabled):
         assert session.trust_env is enabled
     finally:
         await bot._close_session()
+
+
+@pytest.mark.parametrize("received", [False, True])
+async def test_receive_probe_only_reports_counts(received, capsys):
+    call = MagicMock()
+    call.stop_listening = AsyncMock()
+
+    def listen(sink):
+        if received:
+            sink.write(check.VoiceFrame(1, 23456, 1, 1, b"packet", b"private"))
+        return Mock(dropped_packets=0)
+
+    call.listen.side_effect = listen
+    if received:
+        await check.check_inbound(call, seconds=0)
+    else:
+        with pytest.raises(RuntimeError, match="No audio decoded"):
+            await check.check_inbound(call, seconds=0)
+    call.stop_listening.assert_awaited_once()
+    output = capsys.readouterr().out
+    assert f"Decoded {int(received)} incoming frames" in output
+    assert "private" not in output and "23456" not in output

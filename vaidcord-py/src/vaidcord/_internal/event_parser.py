@@ -152,6 +152,10 @@ class EventParser:
                 guild_id=int(data["guild_id"]) if data.get("guild_id") else None,
                 member=data.get("member"),
                 emoji=data.get("emoji", {}),
+                type=data.get("type"),
+                burst=bool(data.get("burst")),
+                burst_colors=tuple(data.get("burst_colors") or ()),
+                message_author_id=int(data["message_author_id"]) if data.get("message_author_id") else None,
                 raw_data=self.raw(data),
             )
             event.reaction = reaction

@@ -10,7 +10,15 @@ import wave
 from pathlib import Path
 
 from vaidcord import Bot, GatewayIntent
-from vaidcord.voice import VoiceGatewayConfig, create_voice_box, iter_opus_frames, opus
+from vaidcord.voice import (
+    CallbackSink,
+    VoiceConnection,
+    VoiceFrame,
+    VoiceGatewayConfig,
+    create_voice_box,
+    iter_opus_frames,
+    opus,
+)
 
 
 def write_chime(path: Path) -> None:
@@ -73,7 +81,31 @@ def target_id(key: str) -> int:
     return int(value)
 
 
-async def live_check(path: Path) -> None:
+async def check_inbound(call: VoiceConnection, seconds: float = 5) -> None:
+    """Count decoded frames without retaining audio or identifying speakers."""
+    decoded = 0
+
+    def count(frame: VoiceFrame) -> None:
+        nonlocal decoded
+        if frame.pcm:
+            decoded += 1
+
+    print(f"Listening for {seconds:g} seconds. Make a short sound now.", flush=True)
+    receiver = call.listen(CallbackSink(count))
+    try:
+        await asyncio.sleep(seconds)
+    finally:
+        await call.stop_listening()
+    print(
+        f"Decoded {decoded} incoming frames. Dropped {receiver.dropped_packets} packets."
+    )
+    if not decoded:
+        raise RuntimeError(
+            "No audio decoded. Check participant input, mute and network settings."
+        )
+
+
+async def live_check(path: Path, *, receive: bool = False) -> None:
     guild = target_id("VAIDCORD_VOICE_GUILD_ID")
     channel = target_id("VAIDCORD_VOICE_CHANNEL_ID")
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
@@ -100,7 +132,7 @@ async def live_check(path: Path) -> None:
                 raise ValueError(
                     "Expected a regular voice channel in the configured guild"
                 )
-            async with bot.voice_channel(guild, channel, self_deaf=True) as call:
+            async with bot.voice_channel(guild, channel, self_deaf=not receive) as call:
                 session = call.session_description
                 if session is None:
                     raise RuntimeError("No voice session description")
@@ -113,12 +145,14 @@ async def live_check(path: Path) -> None:
                 print(
                     "Sent 40 frames. Ask the listener whether both notes were audible."
                 )
+                if receive:
+                    await check_inbound(call)
             print("Voice disconnected locally.")
         finally:
             await bot.stop()
 
 
-async def main(live: bool = False) -> None:
+async def main(live: bool = False, *, receive: bool = False) -> None:
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "chime.wav"
         write_chime(path)
@@ -127,7 +161,7 @@ async def main(live: bool = False) -> None:
         if live:
             async with asyncio.timeout(90):
                 try:
-                    await live_check(path)
+                    await live_check(path, receive=receive)
                 except* ConnectionRefusedError as errors:
                     raise SystemExit(
                         "Connection refused. Check the network path to Discord. "
@@ -142,4 +176,12 @@ if __name__ == "__main__":
     parser.add_argument(
         "--live", action="store_true", help="Join the configured voice channel once"
     )
-    asyncio.run(main(parser.parse_args().live))
+    parser.add_argument(
+        "--receive",
+        action="store_true",
+        help="Count decoded frames for five seconds with participants' consent",
+    )
+    args = parser.parse_args()
+    if args.receive and not args.live:
+        parser.error("--receive requires --live")
+    asyncio.run(main(args.live, receive=args.receive))

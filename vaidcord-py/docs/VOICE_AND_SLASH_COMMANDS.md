@@ -80,6 +80,22 @@ Record a pass only when a listener hears both notes in order and sees the
 bot leave. A frame count confirms local sends. This test does not record
 participants or verify inbound audio.
 
+### Verify inbound audio without saving a recording
+
+Use a private channel where everyone has agreed to the check. Run this
+instead of the playback-only command.
+
+```bash
+uv run --locked --extra voice python examples/voice_check.py --live --receive
+```
+
+The bot joins with self-deafen off. After the chime, make a short sound
+when the terminal says `Listening`. The receiver counts decoded PCM frames
+for five seconds and reports dropped packets. It keeps no recording,
+transcript or speaker list. A positive count confirms decoding. It cannot
+tell you whether the sound was intelligible. If the count is zero, check
+the speaker's microphone, voice activation and mute state.
+
 ### When the bot appears in the channel but stays silent
 
 Discord uses HTTPS for REST and WSS for the two gateways. Voice discovery

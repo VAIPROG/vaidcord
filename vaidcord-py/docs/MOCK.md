@@ -52,3 +52,46 @@ runner.
 Unrelated to the network server, `vaidcord.mock` also ships
 `MockHTTPClient`, `MockGateway`, `MockBot`, and payload builders for fast
 unit tests — see `tests/test_mock.py` for usage patterns.
+
+## Test normal and super reactions
+
+The mock starts with a bot (user 1), a second user (2) and channel 123.
+This example puts both kinds of reaction on the same emoji.
+
+```python
+import asyncio
+
+from vaidcord import Bot
+from vaidcord.mock import MockDiscordServer
+
+
+async def main():
+    server = MockDiscordServer(port=0)
+    await server.start()
+    bot = Bot(token="local", base_url=server.base_url)
+    try:
+        message = await bot.send_message(123, "Pick a color")
+        mid = int(message["id"])
+        await bot.add_reaction(123, mid, "💜")
+        await server.inject_reaction(mid, "💜", user_id=2, burst=True, colors=("#9966ff",))
+        result = await bot.fetch_message(123, mid)
+        assert result.reactions[0]["count_details"] == {"normal": 1, "burst": 1}
+        assert [u.id for u in await bot.list_reactions(123, mid, "💜", type=1)] == [2]
+        await bot.clear_reactions(123, mid)
+    finally:
+        await bot.stop()
+        await server.stop()
+
+
+asyncio.run(main())
+```
+
+Omit `type` or use `type=0` to list ordinary reactions. Use `after` and
+`limit` to page through users by ID. Repeating a reaction from the same
+profile leaves the count unchanged. Use `remove=True` with the same
+`burst` value to simulate removal.
+
+Gateway handlers can inspect `event.reaction.is_super`, `burst_colors` and
+`message_author_id` even when raw payload storage is disabled. Removal events
+can omit the author and colors. Only the mock can inject a super reaction
+on behalf of another profile.

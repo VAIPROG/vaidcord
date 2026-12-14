@@ -56,6 +56,13 @@ def _copy_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return dict(payload)
 
 
+def _emoji_payload(key: str) -> dict[str, Any]:
+    name, _, identifier = key.rpartition(":")
+    if name and identifier.isdecimal():
+        return {"id": identifier, "name": name}
+    return {"id": None, "name": key}
+
+
 def _utc_now_iso() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
@@ -134,6 +141,7 @@ class MockDiscordServer:
     channels: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
     guilds: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
     denied_channels: set[str] = field(default_factory=set, init=False)
+    _reaction_rows: dict[str, list[dict[str, Any]]] = field(default_factory=dict, init=False)
     _messages_by_id: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
     _current_user: dict[str, Any] = field(default_factory=dict, init=False)
     _requests_by_id: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
@@ -214,6 +222,12 @@ class MockDiscordServer:
             "/api/v10/channels/{channel_id}/messages/{message_id}",
             self._delete_message,
         )
+        reactions = "/api/v10/channels/{channel_id}/messages/{message_id}/reactions"
+        router.add_put(reactions + "/{emoji}/@me", self._reaction)
+        router.add_get(reactions + "/{emoji}", self._reaction)
+        router.add_delete(reactions + "/{emoji}/{user_id}", self._reaction)
+        router.add_delete(reactions + "/{emoji}", self._reaction)
+        router.add_delete(reactions, self._reaction)
         router.add_post("/api/v10/channels/{channel_id}/typing", self._trigger_typing)
 
     # ------------------------------------------------------------------ #
@@ -225,6 +239,7 @@ class MockDiscordServer:
         self.messages = []
         self.typing_events = []
         self._messages_by_id = {}
+        self._reaction_rows.clear()
         self._requests_by_id = {}
         self.denied_channels = set()
         self.gateway_events.clear()
@@ -707,6 +722,8 @@ class MockDiscordServer:
             "timestamp": _utc_now_iso(),
             "edited_timestamp": None,
             "author": _copy_payload(author),
+            "type": 0, "flags": 0, "pinned": False, "mention_everyone": False,
+            "mentions": [], "mention_roles": [], "components": [], "attachments": [], "embeds": [],
         }
         if guild_id is not None:
             message["guild_id"] = guild_id
@@ -817,9 +834,15 @@ class MockDiscordServer:
             author=author,
             guild_id=str(guild_id) if guild_id is not None else None,
         )
+        for key in ("sticker_items", "attachments", "embeds", "components", "nonce"):
+            if key in payload:
+                message[key] = payload[key]
         self.messages.append(message)
         self._messages_by_id[message["id"]] = message
-        await self._dispatch("MESSAGE_CREATE", message)
+        event = dict(message, channel_type=self.channels[channel_id].get("type", 0))
+        if "guild_id" in message:
+            event["member"] = {"roles": []}
+        await self._dispatch("MESSAGE_CREATE", event)
         return message
 
     async def _mock_message(self, request: web.Request) -> web.Response:
@@ -864,6 +887,8 @@ class MockDiscordServer:
         if user is None:
             raise web.HTTPNotFound(text='{"message":"Unknown User","code":10013}')
         self._current_user = user
+        for mid in self._reaction_rows.keys() & self._messages_by_id.keys():
+            self._sync_reactions(self._messages_by_id[mid])
         return web.json_response(user)
 
     # ------------------------------------------------------------------ #
@@ -979,6 +1004,7 @@ class MockDiscordServer:
         return web.json_response(
             {
                 "version": 1,
+                "reaction_rows": self._reaction_rows,
                 "exported_at": _utc_now_iso(),
                 "current_user": self._current_user,
                 "users": list(self.users.values()),
@@ -1002,6 +1028,16 @@ class MockDiscordServer:
             guilds = {str(guild["id"]): dict(guild) for guild in payload.get("guilds", [])}
             messages = [dict(message) for message in payload.get("messages", [])]
             typing_events = [dict(event) for event in payload.get("typing_events", [])]
+            reaction_rows = payload.get("reaction_rows", {})
+            if not isinstance(reaction_rows, dict) or any(
+                not isinstance(rows, list) or any(
+                    not isinstance(r, dict) or not isinstance(r.get("emoji"), str)
+                    or r.get("user_id") not in users or not str(r["user_id"]).isdecimal()
+                    or not isinstance(r.get("burst"), bool) or not isinstance(r.get("colors"), list)
+                    for r in rows
+                ) for rows in reaction_rows.values()
+            ):
+                raise TypeError
             messages_by_id = {str(message["id"]): message for message in messages}
         except (TypeError, KeyError):
             return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
@@ -1018,9 +1054,12 @@ class MockDiscordServer:
         self.messages = messages
         self.typing_events = typing_events
         self._messages_by_id = messages_by_id
+        self._reaction_rows = {k: v for k, v in reaction_rows.items() if k in messages_by_id}
         current = payload.get("current_user") or {}
         current_id = str(current.get("id", ""))
         self._current_user = self.users.get(current_id) or next(iter(self.users.values()))
+        for mid in self._reaction_rows.keys() & self._messages_by_id.keys():
+            self._sync_reactions(self._messages_by_id[mid])
         self._sync_guild_member_counts()
         return web.json_response(
             {
@@ -1294,6 +1333,7 @@ class MockDiscordServer:
         ]
         for message_id in removed_ids:
             self._messages_by_id.pop(message_id, None)
+            self._reaction_rows.pop(message_id, None)
         await self._dispatch("CHANNEL_DELETE", dict(channel))
         return web.json_response(channel)
 
@@ -1332,6 +1372,153 @@ class MockDiscordServer:
         )
         return web.json_response(list(islice(older, limit)))
 
+    async def inject_reaction(
+        self,
+        message_id: int | str,
+        emoji: str,
+        *,
+        user_id: int | str = 2,
+        burst: bool = False,
+        colors: tuple[str, ...] = (),
+        remove: bool = False,
+    ) -> None:
+        """Simulate a normal or super reaction from a mock profile."""
+        mid, uid = str(message_id), str(user_id)
+        if not uid.isdecimal() or not emoji:
+            raise ValueError("Expected a numeric user ID and a non-empty emoji")
+        message = self._messages_by_id[mid]
+        user = self.users[uid]
+        rows = self._reaction_rows.setdefault(mid, [])
+        previous = next(
+            (
+                r
+                for r in rows
+                if r["emoji"] == emoji and r["user_id"] == uid and r["burst"] == burst
+            ),
+            None,
+        )
+        if remove:
+            if previous is None:
+                return
+            rows.remove(previous)
+        elif previous is not None:
+            return
+        else:
+            rows.append(
+                {
+                    "user_id": uid,
+                    "emoji": emoji,
+                    "burst": burst,
+                    "colors": list(colors) if burst else [],
+                }
+            )
+        self._sync_reactions(message)
+        data = self._reaction_target(message)
+        data.update(
+            user_id=uid, emoji=_emoji_payload(emoji), burst=burst, type=int(burst)
+        )
+        if not remove:
+            data["message_author_id"] = message["author"]["id"]
+            if "guild_id" in data:
+                data["member"] = {"user": dict(user), "roles": []}
+            if burst:
+                data["burst_colors"] = list(colors)
+        await self._dispatch(
+            "MESSAGE_REACTION_REMOVE" if remove else "MESSAGE_REACTION_ADD", data
+        )
+
+    @staticmethod
+    def _reaction_target(message: dict[str, Any]) -> dict[str, Any]:
+        target = {"channel_id": message["channel_id"], "message_id": message["id"]}
+        if "guild_id" in message:
+            target["guild_id"] = message["guild_id"]
+        return target
+
+    def _sync_reactions(self, message: dict[str, Any]) -> None:
+        groups: dict[str, dict[str, Any]] = {}
+        for row in self._reaction_rows.get(message["id"], []):
+            key = row["emoji"]
+            if key not in groups:
+                groups[key] = {
+                    "emoji": _emoji_payload(key),
+                    "count": 0,
+                    "burst_count": 0,
+                    "count_details": {"normal": 0, "burst": 0},
+                    "me": False,
+                    "me_burst": False,
+                    "burst_me": False,
+                    "burst_colors": [],
+                }
+            entry = groups[key]
+            mine = row["user_id"] == self._current_user["id"]
+            entry["count"] += 1
+            entry["count_details"]["burst" if row["burst"] else "normal"] += 1
+            if row["burst"]:
+                entry["burst_count"] += 1
+                entry["burst_colors"] = row["colors"]
+                if mine:
+                    entry["me_burst"] = entry["burst_me"] = True
+            elif mine:
+                entry["me"] = True
+        if groups:
+            message["reactions"] = list(groups.values())
+        else:
+            message.pop("reactions", None)
+
+    async def _reaction(self, request: web.Request) -> web.Response:
+        self._record_request(request)
+        path = request.match_info
+        mid = path["message_id"]
+        message = self._messages_by_id.get(mid)
+        if message is None or message["channel_id"] != path["channel_id"]:
+            return _discord_error(404, "Unknown Message", 10008)
+        emoji = path.get("emoji")
+        uid = path.get("user_id")
+        rows = self._reaction_rows.get(mid, [])
+        if request.method in {"GET", "HEAD"}:
+            try:
+                limit = int(request.query.get("limit", "25"))
+                after = int(request.query.get("after", "0"))
+                kind = int(request.query.get("type", "0"))
+            except ValueError:
+                return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
+            if not 1 <= limit <= 100 or kind not in (0, 1) or after < 0:
+                return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
+            ids = sorted(
+                (
+                    r["user_id"]
+                    for r in rows
+                    if r["emoji"] == emoji
+                    and r["burst"] == bool(kind)
+                    and int(r["user_id"]) > after
+                ),
+                key=int,
+            )
+            return web.json_response([self.users[i] for i in ids[:limit]])
+        if request.method == "PUT":
+            assert emoji is not None
+            await self.inject_reaction(mid, emoji, user_id=self._current_user["id"])
+        elif uid is not None and emoji is not None:
+            if uid == "@me":
+                uid = self._current_user["id"]
+            if uid in self.users:
+                await self.inject_reaction(mid, emoji, user_id=uid, remove=True)
+        else:
+            target = self._reaction_target(message)
+            if emoji is not None:
+                target["emoji"] = _emoji_payload(emoji)
+            remaining = [r for r in rows if emoji is not None and r["emoji"] != emoji]
+            if len(remaining) != len(rows):
+                self._reaction_rows[mid] = remaining
+                self._sync_reactions(message)
+                await self._dispatch(
+                    "MESSAGE_REACTION_REMOVE_EMOJI"
+                    if emoji
+                    else "MESSAGE_REACTION_REMOVE_ALL",
+                    target,
+                )
+        return web.Response(status=204)
+
     async def _get_message(self, request: web.Request) -> web.Response:
         self._record_request(request)
         channel_id = request.match_info["channel_id"]
@@ -1365,7 +1552,10 @@ class MockDiscordServer:
                 message[key] = payload[key]
         self.messages.append(message)
         self._messages_by_id[message["id"]] = message
-        await self._dispatch("MESSAGE_CREATE", message)
+        event = dict(message, channel_type=self.channels[channel_id].get("type", 0))
+        if "guild_id" in message:
+            event["member"] = {"roles": []}
+        await self._dispatch("MESSAGE_CREATE", event)
         return web.json_response(message)
 
     async def _edit_message(self, request: web.Request) -> web.Response:
@@ -1394,6 +1584,7 @@ class MockDiscordServer:
             raise web.HTTPNotFound(text='{"message":"Unknown Message","code":10008}')
         self.messages = [item for item in self.messages if item["id"] != message_id]
         self._messages_by_id.pop(message_id, None)
+        self._reaction_rows.pop(message_id, None)
         await self._dispatch(
             "MESSAGE_DELETE",
             {
