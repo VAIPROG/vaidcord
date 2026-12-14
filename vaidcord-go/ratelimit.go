@@ -36,6 +36,7 @@ func newRateLimiter() *rateLimiter {
 // stay in the key; every other snowflake collapses to ":id" so e.g. all
 // message deletes in one channel share a bucket.
 func routeBucketKey(method, path string) string {
+	path, _, _ = strings.Cut(path, "?")
 	segments := strings.Split(strings.Trim(path, "/"), "/")
 	var builder strings.Builder
 	builder.WriteString(method)

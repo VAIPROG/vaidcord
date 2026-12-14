@@ -1,5 +1,5 @@
 //! Real HTTP requests to a loopback peer, one per resource method.
-use crate::{Client, Config};
+use crate::{Client, Config, resources::*};
 use serde_json::json;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -25,6 +25,22 @@ async fn resource_contracts() {
                 let end = path.find('}').unwrap();
                 path.replace_range(open..=end, &id.to_string());
                 id += 1;
+            }
+            if fields.len() > 5 {
+                let mut params = Vec::new();
+                for spec in &fields[5..] {
+                    let (name, kind) = spec.split_once(':').unwrap();
+                    let value = match kind.trim_end_matches('!') {
+                        "id" => "42",
+                        "bool" => "false",
+                        "uint" => "7",
+                        "str" => "%D0%AF+%2B%26%E7%8C%AB",
+                        _ => panic!("unknown query type"),
+                    };
+                    params.push(format!("{name}={value}"));
+                }
+                path.push('?');
+                path.push_str(&params.join("&"));
             }
             let mut request = String::new();
             reader.read_line(&mut request).unwrap();

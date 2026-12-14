@@ -18,7 +18,7 @@ ROUTES = (
 @pytest.mark.asyncio
 @pytest.mark.parametrize("row", ROUTES, ids=lambda row: row.split()[0])
 async def test_resource_contract(row):
-    name, method, path, body, shape = row.split()
+    name, method, path, body, shape, *query = row.split()
     bot = Bot(token="test")
     client = bot.api_client
     ids = {key: n for n, key in enumerate(re.findall(r"{(\w+)}", path), 101)}
@@ -46,6 +46,15 @@ async def test_resource_contract(row):
     request = AsyncMock(return_value=result)
     client._http.request = request
     expected = {} if payload is None else {"json": payload}
+    if query:
+        samples = {"id": "42", "str": "Я +&猫", "uint": 7, "bool": True}
+        params = {}
+        for field in query:
+            key, kind = field.split(":")
+            value = samples[kind.rstrip("!")]
+            kwargs[key] = value
+            params[key] = "true" if value is True else value
+        expected["params"] = params
     assert await getattr(client, name)(**kwargs) == result
     request.assert_awaited_once_with(method, path.format(**ids), **expected)
     facade = getattr(bot, name, None)
@@ -87,3 +96,29 @@ def test_shared_rest_floor():
     assert len(shared) == len(ROUTES)
     assert shared <= endpoints
     assert len(shared) / len(endpoints) >= 0.30
+
+
+@pytest.mark.asyncio
+async def test_query_params_reach_http_without_changing_input():
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    from vaidcord.api_client import APIClient
+
+    async def echo(request):
+        return web.json_response(dict(request.query))
+
+    app = web.Application()
+    app.router.add_get("/v10/guilds/10/scheduled-events", echo)
+    app.router.add_get("/v10/guilds/10/members/search", echo)
+    async with TestServer(app) as server:
+        client = APIClient("test", base_url=str(server.make_url("/")).rstrip("/"))
+        try:
+            params = {"with_user_count": False}
+            result = await client.get("guilds/10/scheduled-events", params=params)
+            assert result == {"with_user_count": "false"}
+            assert params["with_user_count"] is False
+            result = await client.search_guild_members(10, "Я +&猫", limit=7)
+            assert result == {"query": "Я +&猫", "limit": "7"}
+        finally:
+            await client.close()

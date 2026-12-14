@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"reflect"
 	"regexp"
@@ -30,11 +31,15 @@ func TestResourceContracts(t *testing.T) {
 			if fields[3] == "body" {
 				args = append(args, reflect.ValueOf(map[string]any{"name": "test"}))
 			}
+			expected := url.Values{}
 			calls := 0
 			transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				calls++
 				if r.Method != fields[1] || r.URL.Path != "/api/v10"+path {
 					t.Fatalf("unexpected %s %s", r.Method, r.URL)
+				}
+				if r.URL.RawQuery != expected.Encode() {
+					t.Fatalf("query %q, want %q", r.URL.RawQuery, expected.Encode())
 				}
 				if fields[3] == "body" {
 					body, err := io.ReadAll(r.Body)
@@ -67,6 +72,33 @@ func TestResourceContracts(t *testing.T) {
 			if !method.IsValid() {
 				t.Fatalf("missing %s", name)
 			}
+			if len(fields) > 5 {
+				opts := reflect.New(method.Type().In(len(args))).Elem()
+				for i, field := range fields[5:] {
+					key, kind, _ := strings.Cut(field, ":")
+					var sample any
+					switch strings.TrimSuffix(kind, "!") {
+					case "uint":
+						sample = uint64(7)
+					case "id":
+						sample = "42"
+					case "str":
+						sample = "Я +&猫"
+					case "bool":
+						sample = false
+					default:
+						t.Fatalf("unknown field %q", field)
+					}
+					expected.Set(key, fmt.Sprint(sample))
+					dest := opts.Field(i)
+					if !strings.HasSuffix(kind, "!") {
+						dest.Set(reflect.New(dest.Type().Elem()))
+						dest = dest.Elem()
+					}
+					dest.Set(reflect.ValueOf(sample))
+				}
+				args = append(args, opts)
+			}
 			result := method.Call(args)
 			if calls != 1 || !result[len(result)-1].IsNil() {
 				t.Fatalf("calls=%d, err=%v", calls, result[len(result)-1].Interface())
@@ -81,5 +113,25 @@ func TestResourceContracts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestQueryOmissionAndBucket(t *testing.T) {
+	queries := []string{"", "with_member=false", "limit=0"}
+	index := 0
+	client := NewClient(Config{Token: "test"}, &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.RawQuery != queries[index] || r.URL.ForceQuery {
+			t.Fatalf("unexpected URL: %s", r.URL)
+		}
+		index++
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("[]"))}, nil
+	})})
+	for _, opts := range []ListThreadMembersQuery{{}, {WithMember: QueryParam(false)}, {Limit: QueryParam(uint64(0))}} {
+		if _, err := client.ListThreadMembers(context.Background(), "42", opts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if index != 3 || routeBucketKey("GET", "/guilds/42/bans") != routeBucketKey("GET", "/guilds/42/bans?after=3") {
+		t.Fatal("query changed route bucket")
 	}
 }

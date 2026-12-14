@@ -81,6 +81,13 @@ class APIClient:
 
     async def request(self, method: str, endpoint: str, **kwargs: Any) -> dict[str, Any]:
         endpoint = self._normalize_endpoint(endpoint)
+        # aiohttp rejects Python bools in query strings. Discord expects lowercase literals.
+        params = kwargs.get("params")
+        if isinstance(params, dict) and any(isinstance(v, bool) for v in params.values()):
+            kwargs["params"] = {
+                key: str(value).lower() if isinstance(value, bool) else value
+                for key, value in params.items()
+            }
         return await self._http.request(method, endpoint, **kwargs)
 
     async def get(self, endpoint: str, **kwargs: Any) -> dict[str, Any]:

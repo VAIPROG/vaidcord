@@ -53,6 +53,7 @@ pub fn parse_rate_limit_headers(headers: &reqwest::header::HeaderMap) -> RateLim
 /// key; every other snowflake-looking segment is replaced with `:id` so all
 /// e.g. message ids in one channel share a bucket, matching Discord's model.
 pub fn route_bucket_key(method: &str, path: &str) -> String {
+    let path = path.split_once('?').map_or(path, |(route, _)| route);
     let mut out = String::with_capacity(path.len() + method.len() + 1);
     out.push_str(method);
     out.push(':');
@@ -156,6 +157,13 @@ impl RateLimiter {
 mod tests {
     use super::*;
     use reqwest::header::{HeaderMap, HeaderValue};
+
+    #[test]
+    fn pagination_shares_one_route_bucket() {
+        let key = route_bucket_key("GET", "/guilds/42/bans");
+        assert_eq!(key, route_bucket_key("GET", "/guilds/42/bans?after=3"));
+        assert_ne!(key, route_bucket_key("GET", "/guilds/43/bans?after=3"));
+    }
 
     fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
         let mut map = HeaderMap::new();

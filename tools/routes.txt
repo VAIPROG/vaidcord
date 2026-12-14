@@ -95,3 +95,18 @@ get_current_user_voice_state GET /guilds/{guild_id}/voice-states/@me - object
 get_user_voice_state GET /guilds/{guild_id}/voice-states/{user_id} - object
 modify_current_user_voice_state PATCH /guilds/{guild_id}/voice-states/@me body empty
 modify_user_voice_state PATCH /guilds/{guild_id}/voice-states/{user_id} body empty
+get_channel_pins GET /channels/{channel_id}/messages/pins - object before:str limit:uint
+list_public_archived_threads GET /channels/{channel_id}/threads/archived/public - object before:str limit:uint
+list_private_archived_threads GET /channels/{channel_id}/threads/archived/private - object before:str limit:uint
+list_joined_private_archived_threads GET /channels/{channel_id}/users/@me/threads/archived/private - object before:id limit:uint
+list_guild_bans GET /guilds/{guild_id}/bans - list before:id after:id limit:uint
+list_scheduled_events GET /guilds/{guild_id}/scheduled-events - list with_user_count:bool
+fetch_scheduled_event GET /guilds/{guild_id}/scheduled-events/{event_id} - object with_user_count:bool
+list_entitlements GET /applications/{application_id}/entitlements - list user_id:id sku_ids:str before:id after:id limit:uint guild_id:id exclude_ended:bool exclude_deleted:bool
+list_sku_subscriptions GET /skus/{sku_id}/subscriptions - list before:id after:id limit:uint user_id:id
+get_guild_prune_count GET /guilds/{guild_id}/prune - object days:uint include_roles:str
+get_guild_audit_log GET /guilds/{guild_id}/audit-logs - object user_id:id action_type:uint before:id after:id limit:uint
+search_guild_members GET /guilds/{guild_id}/members/search - list query:str! limit:uint
+get_thread_member GET /channels/{channel_id}/thread-members/{user_id} - object with_member:bool
+list_thread_members GET /channels/{channel_id}/thread-members - list with_member:bool after:id limit:uint
+get_scheduled_event_users GET /guilds/{guild_id}/scheduled-events/{event_id}/users - list limit:uint with_member:bool before:id after:id

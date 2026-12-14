@@ -96,4 +96,19 @@
     assert_eq!(client.get_user_voice_state(101, 102).await.unwrap()["id"], "42");
     client.modify_current_user_voice_state(101, &payload).await.unwrap();
     client.modify_user_voice_state(101, 102, &payload).await.unwrap();
+    assert_eq!(client.get_channel_pins(101, &GetChannelPinsQuery { before: Some("Я +&猫".into()), limit: Some(7), }).await.unwrap()["id"], "42");
+    assert_eq!(client.list_public_archived_threads(101, &ListPublicArchivedThreadsQuery { before: Some("Я +&猫".into()), limit: Some(7), }).await.unwrap()["id"], "42");
+    assert_eq!(client.list_private_archived_threads(101, &ListPrivateArchivedThreadsQuery { before: Some("Я +&猫".into()), limit: Some(7), }).await.unwrap()["id"], "42");
+    assert_eq!(client.list_joined_private_archived_threads(101, &ListJoinedPrivateArchivedThreadsQuery { before: Some(42), limit: Some(7), }).await.unwrap()["id"], "42");
+    assert_eq!(client.list_guild_bans(101, &ListGuildBansQuery { before: Some(42), after: Some(42), limit: Some(7), }).await.unwrap()[0]["id"], "42");
+    assert_eq!(client.list_scheduled_events(101, &ListScheduledEventsQuery { with_user_count: Some(false), }).await.unwrap()[0]["id"], "42");
+    assert_eq!(client.fetch_scheduled_event(101, 102, &FetchScheduledEventQuery { with_user_count: Some(false), }).await.unwrap()["id"], "42");
+    assert_eq!(client.list_entitlements(101, &ListEntitlementsQuery { user_id: Some(42), sku_ids: Some("Я +&猫".into()), before: Some(42), after: Some(42), limit: Some(7), guild_id: Some(42), exclude_ended: Some(false), exclude_deleted: Some(false), }).await.unwrap()[0]["id"], "42");
+    assert_eq!(client.list_sku_subscriptions(101, &ListSKUSubscriptionsQuery { before: Some(42), after: Some(42), limit: Some(7), user_id: Some(42), }).await.unwrap()[0]["id"], "42");
+    assert_eq!(client.get_guild_prune_count(101, &GetGuildPruneCountQuery { days: Some(7), include_roles: Some("Я +&猫".into()), }).await.unwrap()["id"], "42");
+    assert_eq!(client.get_guild_audit_log(101, &GetGuildAuditLogQuery { user_id: Some(42), action_type: Some(7), before: Some(42), after: Some(42), limit: Some(7), }).await.unwrap()["id"], "42");
+    assert_eq!(client.search_guild_members(101, &SearchGuildMembersQuery { query: "Я +&猫".into(), limit: Some(7), }).await.unwrap()[0]["id"], "42");
+    assert_eq!(client.get_thread_member(101, 102, &GetThreadMemberQuery { with_member: Some(false), }).await.unwrap()["id"], "42");
+    assert_eq!(client.list_thread_members(101, &ListThreadMembersQuery { with_member: Some(false), after: Some(42), limit: Some(7), }).await.unwrap()[0]["id"], "42");
+    assert_eq!(client.get_scheduled_event_users(101, 102, &GetScheduledEventUsersQuery { limit: Some(7), with_member: Some(false), before: Some(42), after: Some(42), }).await.unwrap()[0]["id"], "42");
 }

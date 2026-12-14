@@ -1,55 +1,115 @@
-# Shared Discord REST routes
+# Generate Discord REST clients
 
-`routes.txt` lists the JSON routes shared by the Python, Go and Rust contract
-tests. Each line gives the Python method name, HTTP verb, path template,
-request shape (`body` or `-`) and response shape (`object`, `list` or `empty`).
-Use one placeholder per snowflake, in argument order.
+The Rust CLI reads [routes.txt](routes.txt) and writes the Go and Rust
+clients plus the Rust test calls. SDK users can use the checked-in files
+without installing the generator.
 
-Run `python3 tools/generate_routes.py` from the repository root after editing
-the table. The script uses Python 3.12, gofmt and rustfmt. Commit both
-generated clients and the Rust test calls with the table. SDK users do not
-need the generator.
+## Regenerate and check a change
 
-## Call a method
+Run these commands from the repository root. Use stable Rust with the
+2024 edition, rustfmt and gofmt. Each target needs only its own formatter.
 
-In Go, pass snowflakes as strings. A method that expects a JSON body takes
-a final `map[string]any`. Empty responses return only an error.
+```sh
+cd tools/routegen
+cargo run --locked -- --validate
+cargo run --locked
+cargo run --locked -- --check
+cargo test --locked
+```
+
+The generator validates the whole table and runs the selected formatters
+in memory before writing. It replaces each changed file with a rename
+and leaves identical files alone. Commit the table and generated files together.
+
+| Option | Effect |
+| --- | --- |
+| `--check` | Exit with an error and list stale or missing files. Write nothing. |
+| `--validate` | Check names, verbs, path templates, duplicate routes, parameters and shapes. |
+| `--list` | Print method names, verbs and paths. |
+| `--compare FILE` | Report changed or removed operations relative to an older table. New operations pass. |
+| `--openapi` | Print the shared REST contract as OpenAPI 3.1 JSON. |
+| `--target go` or `--target rust` | Generate or check just one client. The default is both. |
+| `--root DIR` | Read and write in a different repository checkout. |
+| `--schema FILE` | Read a different table. Use with `--validate` to try a draft. |
+
+To inspect a change without writing generated files, run the following
+from the repository root. Choose a baseline commit that includes the table.
+
+```sh
+git show HEAD:tools/routes.txt > /tmp/previous-routes.txt
+cargo run --quiet --locked --manifest-path tools/routegen/Cargo.toml -- --compare /tmp/previous-routes.txt
+cargo run --quiet --locked --manifest-path tools/routegen/Cargo.toml -- --openapi > /tmp/vaidcord.json
+```
+
+Comparison ignores row order but flags any edit to an existing definition,
+including new optional fields. It compares the contract only. OpenAPI
+describes the HTTP paths, required fields and query types. Request bodies
+and responses use generic JSON objects because the table does not define
+each Discord resource's properties.
+
+## Add a route
+
+Use one operation per line. Each row starts with the Python APIClient
+method name, HTTP verb, path, request shape and response shape. Append
+query fields in declaration order.
+
+```text
+search_guild_members GET /guilds/{guild_id}/members/search - list query:str! limit:uint
+create_scheduled_event POST /guilds/{guild_id}/scheduled-events body object
+trigger_typing POST /channels/{channel_id}/typing - empty
+```
+
+Path placeholders are snowflakes ending in `_id`. Use `body` for a JSON
+object and `-` for no body. Responses can be `object`, `list` or `empty`.
+Query fields use `str`, `uint`, `id` or `bool`. Append `!` to make a field
+non-optional. Callers must provide a meaningful value for a required string.
+Go still allows a struct with zero values.
+
+## Search for members
+
+Go takes snowflakes as strings. Use `QueryParam` for optional values,
+including an explicit false or zero. Nil fields stay out of the URL.
 
 ```go
-event, err := client.CreateScheduledEvent(ctx, guildID, payload)
-regions, err := client.ListGuildVoiceRegions(ctx, guildID)
-err = client.TriggerTyping(ctx, channelID)
+members, err := client.SearchGuildMembers(ctx, guildID, vaidcord.SearchGuildMembersQuery{
+    Query: "Alice & Bob",
+    Limit: vaidcord.QueryParam(uint64(10)),
+})
 ```
 
-In Rust, pass snowflakes as `u64` and JSON bodies as `&serde_json::Value`.
-Responses contain a JSON value, a vector of values or the unit type.
+Rust takes snowflakes as `u64`. Optional fields use `Option`. A query
+struct with no required fields implements `Default`.
 
 ```rust
-let event = client.create_scheduled_event(guild_id, &payload).await?;
-let regions = client.list_guild_voice_regions(guild_id).await?;
-client.trigger_typing(channel_id).await?;
+use vaidcord::resources::{ListThreadMembersQuery, SearchGuildMembersQuery};
+
+let members = client.search_guild_members(guild_id, &SearchGuildMembersQuery {
+    query: "Alice & Bob".into(),
+    limit: Some(10),
+}).await?;
+
+let page = client.list_thread_members(channel_id, &ListThreadMembersQuery {
+    after: Some(last_user_id),
+    ..Default::default()
+}).await?;
 ```
 
-Both clients use the same HTTP transport and rate limiter as their existing
-methods. Supply Discord's wire fields in the body. For example, the
-soundboard endpoint takes a string `sound_id` and an optional
-`source_guild_id`. The generated methods do not add optional audit reasons
-or validate resource-specific fields.
+Both clients encode the query string and share rate limits across pages
+of the same route. For JSON bodies use `map[string]any` in Go and
+`&serde_json::Value` in Rust. The caller supplies Discord's JSON fields.
+Generated methods do not set optional audit reasons.
 
-## What the checks measure
+## What the tests measure
 
-The shared route count is a lower bound. Each listed method must exist on
-Python's APIClient and send the expected request. Go checks its HTTP
-transport with a test RoundTripper. Rust sends requests to a loopback HTTP
-server. The tests check paths, bodies and response shapes offline. They
-cannot verify Discord permissions or whether Discord accepts a payload.
+Python checks each row against its existing APIClient. Go inspects the HTTP
+request with a test RoundTripper. Rust sends requests to a loopback server.
+These checks cover verbs, paths, bodies, query encoding and response shapes.
+They cannot verify Discord permissions or whether Discord accepts a payload.
 
-The denominator is the number of public async APIClient endpoint helpers.
-It excludes request, get, post, put, patch, delete and close. The Python
-suite requires the shared table to cover at least 30% of those helpers.
-Handwritten Go and Rust methods outside the table are additional.
-The percentage measures REST methods only. Voice, Gateway, middleware,
-storage and other subsystems need their own tests.
+The shared percentage counts public async APIClient endpoint helpers,
+excluding request, get, post, put, patch, delete and close. The table must
+cover at least 30% of them. Handwritten Go and Rust methods outside the
+table are additional. This metric covers REST only.
 
 Run the suites from their respective SDK directories.
 
