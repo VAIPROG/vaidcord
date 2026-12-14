@@ -602,3 +602,44 @@ async def test_verbose_decoder_does_not_block_on_stderr(monkeypatch):
         with pytest.raises(audio.AudioBackendError, match="bad input") as error:
             await anext(audio.iter_pcm_s16le_frames("invalid"))
     assert len(str(error.value)) < 8300
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("deadline", [None, 10.0])
+async def test_udp_socket_error_wakes_pending_readers(deadline):
+    from unittest.mock import Mock
+
+    from vaidcord.voice.udp import VoiceUDPClient, _VoiceDatagramProtocol
+
+    client = VoiceUDPClient("127.0.0.1", 1234)
+    client._transport = Mock()
+    client._transport.is_closing.return_value = False
+    protocol = client._protocol = _VoiceDatagramProtocol()
+    readers = [asyncio.create_task(client.receive(wait_timeout=deadline)) for _ in range(2)]
+    await asyncio.sleep(0)
+    exc = ConnectionRefusedError(111, "refused")
+    protocol.error_received(exc)
+    protocol.connection_lost(None)
+    async with asyncio.timeout(1):
+        assert await asyncio.gather(*readers, return_exceptions=True) == [exc, exc]
+    with pytest.raises(ConnectionRefusedError):
+        await client.receive()
+    await client.close()
+
+
+@pytest.mark.asyncio
+async def test_udp_close_wakes_waiter():
+    from unittest.mock import Mock
+
+    from vaidcord.voice.udp import VoiceUDPClient, _VoiceDatagramProtocol
+
+    client = VoiceUDPClient("127.0.0.1", 1234)
+    client._transport = Mock()
+    client._transport.is_closing.return_value = False
+    protocol = client._protocol = _VoiceDatagramProtocol()
+    pending = asyncio.create_task(client.receive())
+    await asyncio.sleep(0)
+    protocol.connection_lost(None)
+    with pytest.raises(ConnectionError, match="closed"):
+        await asyncio.wait_for(pending, 1)
+    await client.close()

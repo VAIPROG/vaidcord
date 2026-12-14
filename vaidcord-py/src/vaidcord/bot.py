@@ -135,6 +135,8 @@ class BotConfig:
     Reduces inbound gateway bandwidth substantially for large bots. The
     payloads are transparently decompressed before dispatch.
     """
+    trust_env: bool = False
+    """Let aiohttp read proxy and netrc settings for REST and gateway connections."""
 
 
 class Bot(Router):
@@ -256,7 +258,7 @@ class Bot(Router):
                 "User-Agent": build_user_agent(),
                 "X-VaidCord-Version": __version__,
             }
-            self._session = aiohttp.ClientSession(headers=headers)
+            self._session = aiohttp.ClientSession(headers=headers, trust_env=self.config.trust_env)
         return self._session
 
     async def _close_session(self) -> None:

@@ -80,6 +80,22 @@ Record a pass only when a listener hears both notes in order and sees the
 bot leave. A frame count confirms local sends. This test does not record
 participants or verify inbound audio.
 
+### When the bot appears in the channel but stays silent
+
+Discord uses HTTPS for REST and WSS for the two gateways. Voice discovery
+and media use a separate UDP socket. A bot can appear in the participant
+list before the first UDP reply arrives.
+
+If your network requires a trusted HTTP proxy, set `HTTPS_PROXY` for REST,
+`WSS_PROXY` for WebSockets and `VAIDCORD_TRUST_ENV=1` for the example.
+In your own code, pass `trust_env=True` to `Bot`. This enables aiohttp's
+environment and netrc settings. The default is off.
+
+These proxy settings do not carry UDP. If discovery reports
+`ConnectionRefusedError`, check whether the host permits outbound UDP and
+replies from the voice endpoint. Compare with the same command on a machine
+with direct UDP access. Changing audio codecs cannot fix discovery.
+
 ## Voice transport
 
 - voice join coordination (`VOICE_STATE_UPDATE` + `VOICE_SERVER_UPDATE`)

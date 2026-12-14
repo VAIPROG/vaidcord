@@ -83,6 +83,7 @@ async def live_check(path: Path) -> None:
         token=token,
         intents=GatewayIntent.GUILDS | GatewayIntent.GUILD_VOICE_STATES,
         auto_sync_commands=False,
+        trust_env=os.getenv("VAIDCORD_TRUST_ENV") == "1",
     )
     async with asyncio.TaskGroup() as tasks:
         tasks.create_task(bot.start())
@@ -125,7 +126,13 @@ async def main(live: bool = False) -> None:
             await preflight(path)
         if live:
             async with asyncio.timeout(90):
-                await live_check(path)
+                try:
+                    await live_check(path)
+                except* ConnectionRefusedError as errors:
+                    raise SystemExit(
+                        "Connection refused. Check the network path to Discord. "
+                        "Voice needs outbound UDP even when HTTPS and WSS work."
+                    ) from errors
         else:
             print("Offline check complete. No Discord connection.")
 

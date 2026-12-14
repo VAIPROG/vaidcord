@@ -34,7 +34,7 @@ class _VoiceDatagramProtocol(asyncio.DatagramProtocol):
     def __init__(self) -> None:
         self.ready = asyncio.Event()
         self.closed = asyncio.Event()
-        self.queue: asyncio.Queue[VoiceDatagram] = asyncio.Queue()
+        self.queue: asyncio.Queue[VoiceDatagram | None] = asyncio.Queue()
         self.error: Exception | None = None
         self.transport: asyncio.DatagramTransport | None = None
 
@@ -46,12 +46,13 @@ class _VoiceDatagramProtocol(asyncio.DatagramProtocol):
         self.queue.put_nowait(VoiceDatagram(data=data, address=addr))
 
     def error_received(self, exc: Exception) -> None:
-        self.error = exc
-        self.closed.set()
+        if not self.closed.is_set():
+            self.error = exc
+            self.closed.set()
+            self.queue.put_nowait(None)
 
     def connection_lost(self, exc: Exception | None) -> None:
-        self.error = exc
-        self.closed.set()
+        self.error_received(exc or ConnectionError("Voice UDP transport closed"))
 
 
 class VoiceUDPClient:
@@ -87,11 +88,18 @@ class VoiceUDPClient:
         await self.connect()
         if self._protocol is None:
             raise RuntimeError("Voice UDP transport is not connected")
-        if self._protocol.error is not None:
-            raise self._protocol.error
+        protocol = self._protocol
+        if protocol.error is not None:
+            raise protocol.error
         if wait_timeout is None:
-            return await self._protocol.queue.get()
-        return await asyncio.wait_for(self._protocol.queue.get(), timeout=wait_timeout)
+            packet = await protocol.queue.get()
+        else:
+            packet = await asyncio.wait_for(protocol.queue.get(), timeout=wait_timeout)
+        if packet is None:
+            # Wake any other concurrent readers and preserve the original socket error.
+            protocol.queue.put_nowait(None)
+            raise protocol.error or ConnectionError("Voice UDP transport closed")
+        return packet
 
     async def packets(self) -> AsyncIterator[VoiceDatagram]:
         while self.is_connected:

@@ -72,3 +72,13 @@ async def test_live_check_with_fake_bot(monkeypatch, tmp_path, scenario):
         bot.voice_channel.assert_called_once_with(42, 73, self_deaf=True)
         context.__aexit__.assert_awaited_once()
     bot.stop.assert_awaited_once()
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_gateway_proxy_is_opt_in(enabled):
+    bot = check.Bot(token="unused", trust_env=enabled)
+    try:
+        session = await bot._create_session()
+        assert session.trust_env is enabled
+    finally:
+        await bot._close_session()
