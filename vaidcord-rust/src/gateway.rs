@@ -344,6 +344,13 @@ impl GatewayHandle {
         self.send(request_guild_members_payload(request)).await
     }
 
+    #[cfg(feature = "voice")]
+    pub(crate) fn try_leave(&self, guild: u64) {
+        let _ = self.commands.try_send(GatewayCommand::Send(
+            json!({"op":4,"d":{"guild_id":guild.to_string(),"channel_id":null,"self_mute":false,"self_deaf":false}})
+        ));
+    }
+
     /// Cleanly close the connection and stop the reconnect loop.
     pub async fn shutdown(&self) {
         let _ = self.commands.send(GatewayCommand::Shutdown).await;
@@ -353,7 +360,9 @@ impl GatewayHandle {
 /// A running gateway connection: an event stream plus a command handle.
 #[derive(Debug)]
 pub struct GatewayConnection {
-    events: mpsc::Receiver<GatewayEvent>,
+    #[cfg(feature = "voice")]
+    pub(crate) pending: std::collections::VecDeque<GatewayEvent>,
+    pub(crate) events: mpsc::Receiver<GatewayEvent>,
     handle: GatewayHandle,
 }
 
@@ -361,6 +370,10 @@ impl GatewayConnection {
     /// Receive the next lifecycle/dispatch event (`None` when the runner has
     /// stopped for good).
     pub async fn next_event(&mut self) -> Option<GatewayEvent> {
+        #[cfg(feature = "voice")]
+        if let Some(event) = self.pending.pop_front() {
+            return Some(event);
+        }
         self.events.recv().await
     }
 
@@ -413,6 +426,8 @@ impl GatewayClient {
         };
         tokio::spawn(runner.run());
         Ok(GatewayConnection {
+            #[cfg(feature = "voice")]
+            pending: Default::default(),
             events: events_rx,
             handle: GatewayHandle {
                 commands: commands_tx,
@@ -523,7 +538,7 @@ impl GatewayRunner {
     async fn run_connection(&mut self, resume: bool) -> Result<ConnectionEnd, Error> {
         let can_resume = resume && self.session.session_id.is_some();
         let url = self.gateway_url(can_resume).await?;
-        let (stream, _) = tokio_tungstenite::connect_async(url).await?;
+        let stream = crate::socket::connect(url).await?;
         let (mut sink, mut stream) = stream.split();
 
         let (outbound_tx, mut outbound_rx) = mpsc::channel::<OutboundMessage>(64);

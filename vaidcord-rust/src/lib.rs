@@ -24,6 +24,7 @@ pub mod events;
 pub mod extract;
 pub mod filters;
 pub mod formatter;
+mod socket;
 pub mod gateway;
 pub mod http;
 /// Typed parameters for generated REST methods.
@@ -53,7 +54,8 @@ pub use filters::{
 };
 pub use formatter::{
     bold, code_block, escape_markdown, inline_code, italic, mention_channel, mention_role,
-    mention_user,
+    mention_user, message_link, quote, relative_time, snowflake_time_ms, spoiler, strikethrough,
+    underline,
 };
 pub use gateway::{
     GatewayClient, GatewayCloseAction, GatewayConnection, GatewayDispatch, GatewayEvent,

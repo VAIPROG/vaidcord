@@ -83,6 +83,14 @@ pub trait VoiceBox: Send + Sync {
         let (ciphertext, nonce4) = packet.payload.split_at(packet.payload.len() - 4);
         let nonce4: [u8; 4] = nonce4.try_into().expect("split_at guarantees 4 bytes");
         let plaintext = self.open(&packet.header, ciphertext, nonce4)?;
+        let mut plaintext = plaintext;
+        if packet.padding {
+            let count = plaintext.last().copied().unwrap_or_default() as usize;
+            if count == 0 || count > plaintext.len() {
+                return Err(Error::Voice("invalid RTP padding".into()));
+            }
+            plaintext.truncate(plaintext.len() - count);
+        }
         let media = strip_header_extension(&packet, &plaintext).to_vec();
         Ok((packet, media))
     }
@@ -229,6 +237,20 @@ mod tests {
 
     fn key() -> Vec<u8> {
         (0u8..32).collect()
+    }
+
+    #[test]
+    fn authenticated_padding_is_validated_before_audio_decode() {
+        let cipher = create_voice_box(MODE_AES256_GCM, &key()).unwrap();
+        let mut header = make_test_rtp_header(1, 960, 7, false);
+        header[0] |= 0x20;
+        for (nonce, payload) in [vec![0], vec![3, 4], vec![0, 2]].iter().enumerate() {
+            let mut packet = header.clone();
+            packet.extend(cipher.seal(&header, payload, nonce as u32));
+            let result = cipher.open_packet(&packet);
+            if nonce == 2 { assert!(result.unwrap().1.is_empty()); }
+            else { assert!(result.is_err()); }
+        }
     }
 
     #[test]
