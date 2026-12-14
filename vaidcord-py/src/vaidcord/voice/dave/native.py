@@ -9,7 +9,7 @@ from typing import Any
 import davey
 
 from .controller import DaveProtocolController
-from .errors import DavePayloadError
+from .errors import DaveCryptoError, DavePayloadError, DaveUnencryptedFrameError
 from .models import DaveOutboundPayload
 from .opcodes import DaveOpcode
 
@@ -141,4 +141,10 @@ class NativeDaveController(DaveProtocolController):
         user_id = self.lookup(ssrc)
         if user_id is None or self.session is None:
             raise DavePayloadError("Unknown DAVE speaker")
-        return self.session.decrypt(user_id, davey.MediaType.audio, frame)
+        try:
+            return self.session.decrypt(user_id, davey.MediaType.audio, frame)
+        except ValueError as exc:
+            # davey 0.2 exposes these distinct failures as the same Python exception.
+            if "UnencryptedWhenPassthroughDisabled" in str(exc):
+                raise DaveUnencryptedFrameError("Unprotected DAVE audio frame") from exc
+            raise DaveCryptoError("DAVE audio decryption failed") from exc

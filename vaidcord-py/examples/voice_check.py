@@ -99,6 +99,12 @@ async def check_inbound(call: VoiceConnection, seconds: float = 5) -> None:
     print(
         f"Decoded {decoded} incoming frames. Dropped {receiver.dropped_packets} packets."
     )
+    if receiver.padded_packets:
+        print(
+            f"RTP padding: {receiver.padded_packets} packets, {receiver.padding_only_packets} padding-only."
+        )
+    if receiver.dropped_packets:
+        print("Drop reasons:", dict(receiver.drop_reasons))
     if not decoded:
         raise RuntimeError(
             "No audio decoded. Check participant input, mute and network settings."

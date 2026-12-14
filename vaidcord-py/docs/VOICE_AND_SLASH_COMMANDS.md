@@ -96,6 +96,25 @@ transcript or speaker list. A positive count confirms decoding. It cannot
 tell you whether the sound was intelligible. If the count is zero, check
 the speaker's microphone, voice activation and mute state.
 
+### Read the receiver counters
+
+`Decoded` counts frames delivered to the PCM callback. `Dropped` counts
+packets rejected by the receiver. Neither number measures network loss.
+The check reports nonzero counters without printing audio or sender IDs.
+
+| Counter | Meaning |
+| --- | --- |
+| `RTP padding` | Authenticated packets with the RTP padding bit. The receiver removes the trailing padding before DAVE. |
+| `padding-only` | A subset of padded packets with no media. These do not count as drops. |
+| `dave_unencrypted` | DAVE rejected a frame without end-to-end protection. The receiver discards it and keeps listening. |
+| `dave_crypto` | Another DAVE decryption failure. |
+| `dave_payload` | A DAVE payload or speaker mapping was unavailable or invalid. |
+| `transport` | Transport authentication or decrypted RTP framing failed. |
+| `unexpected` | An unexpected receive or sink error. Check the exception log. |
+
+When troubleshooting, compare the counters with a listener's report of the
+two notes. Decoding incoming audio cannot confirm outbound playback.
+
 ### When the bot appears in the channel but stays silent
 
 Discord uses HTTPS for REST and WSS for the two gateways. Voice discovery

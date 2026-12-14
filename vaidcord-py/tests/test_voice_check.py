@@ -92,7 +92,12 @@ async def test_receive_probe_only_reports_counts(received, capsys):
     def listen(sink):
         if received:
             sink.write(check.VoiceFrame(1, 23456, 1, 1, b"packet", b"private"))
-        return Mock(dropped_packets=0)
+        return Mock(
+            dropped_packets=3,
+            drop_reasons={"dave_unencrypted": 3},
+            padded_packets=2,
+            padding_only_packets=1,
+        )
 
     call.listen.side_effect = listen
     if received:
@@ -103,4 +108,6 @@ async def test_receive_probe_only_reports_counts(received, capsys):
     call.stop_listening.assert_awaited_once()
     output = capsys.readouterr().out
     assert f"Decoded {int(received)} incoming frames" in output
+    assert "2 packets, 1 padding-only" in output
+    assert "dave_unencrypted" in output and "Dropped 3 packets" in output
     assert "private" not in output and "23456" not in output

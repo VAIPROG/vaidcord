@@ -801,3 +801,18 @@ async def test_voice_rejoin_uses_new_endpoint_and_session():
     assert connection.server == server and connection.state == state
     assert connection.udp is None
     connection._reconnect_transport.assert_awaited_with(resume=False, wait_timeout=30)
+
+
+@pytest.mark.parametrize("mode", ["aead_aes256_gcm_rtpsize", "aead_xchacha20_poly1305_rtpsize"])
+def test_rtp_padding_after_extension_and_invalid_lengths(mode):
+    box = create_voice_box(mode, bytes(range(32)))
+    header = bytes([0xB0]) + make_rtp_header(extension=True)[1:]
+    for nonce, malformed in enumerate((b"abc", b"WORD", b"WORD\x00", b"WORD\x02")):
+        with pytest.raises(VoiceDecryptionError, match="framing"):
+            box.open_packet(header + box.seal(header, malformed, nonce))
+    packet, data = box.open_packet(header + box.seal(header, b"WORDopus\x00\x02", 4))
+    assert packet.extension and packet.padding
+    assert data == b"opus"
+    # A final byte resembling a padding length has no significance without P.
+    plain = make_rtp_header()
+    assert box.open_packet(plain + box.seal(plain, b"opus\x02", 5))[1] == b"opus\x02"

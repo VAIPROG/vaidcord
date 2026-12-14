@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import wave
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import opus
 from .crypto import VoiceDecryptionError
+from .dave.errors import DaveCryptoError, DavePayloadError, DaveUnencryptedFrameError
 from .rtp import is_rtcp_packet
 
 if TYPE_CHECKING:
@@ -141,6 +143,15 @@ class VoiceReceiver:
         self._decoders: dict[int, opus.Decoder] = {}
         self.received_frames = 0
         self.dropped_packets = 0
+        self.drop_reasons: Counter[str] = Counter()
+        self.padded_packets = 0
+        self.padding_only_packets = 0
+
+    def _drop(self, reason: str) -> None:
+        self.dropped_packets += 1
+        self.drop_reasons[reason] += 1
+        if self.drop_reasons[reason] == 1:
+            logger.debug("Dropped inbound voice packet (%s)", reason)
 
     def start(self) -> None:
         if self._task is not None:
@@ -176,10 +187,15 @@ class VoiceReceiver:
             try:
                 self._handle_datagram(datagram.data)
             except VoiceDecryptionError:
-                self.dropped_packets += 1
-                logger.debug("Dropped undecryptable voice packet")
+                self._drop("transport")
+            except DaveUnencryptedFrameError:
+                self._drop("dave_unencrypted")
+            except DaveCryptoError:
+                self._drop("dave_crypto")
+            except DavePayloadError:
+                self._drop("dave_payload")
             except Exception:
-                self.dropped_packets += 1
+                self._drop("unexpected")
                 logger.exception("Error handling inbound voice packet")
 
     def _handle_datagram(self, data: bytes) -> None:
@@ -189,6 +205,10 @@ class VoiceReceiver:
         if box is None:
             return
         packet, payload = box.open_packet(data)
+        if packet.padding:
+            self.padded_packets += 1
+            if not payload:
+                self.padding_only_packets += 1
         if not payload:
             return
         payload = self.connection.dave.decrypt_frame(ssrc=packet.ssrc, frame=payload)

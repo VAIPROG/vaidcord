@@ -194,14 +194,27 @@ async def test_call_from_command(tmp_path, monkeypatch, mode):
         async with bot.voice_channel(10, 20) as call:
             mapped = asyncio.Event()
             call.on_speaking(lambda *_: mapped.set())
-            call.listen(CallbackSink(received.put_nowait))
+            receiver = call.listen(CallbackSink(received.put_nowait))
             address = await remote
             if call.ssrc_to_user(77) is None:
                 await mapped.wait()
-            header = struct.pack(">BBHII", 128, 120, 1, 960, 77)
-            audio = peer.encrypt_opus(opus.Encoder().encode(pcm[:3840]))
-            await loop.sock_sendto(sock, header + box.seal(header, audio, 15), address)
+            # Transport-authenticated audio without DAVE must still be rejected.
+            raw = opus.Encoder().encode(pcm[:3840])
+            audio = peer.encrypt_opus(raw)
+            padding = bytes(15) + b"\x10"
+            for seq, (flags, payload) in enumerate(
+                [(0x80, raw), (0xA0, padding), (0xA0, audio + padding), (0x80, peer.encrypt_opus(raw))],
+                start=1,
+            ):
+                header = struct.pack(">BBHII", flags, 120, seq, seq * 960, 77)
+                await loop.sock_sendto(sock, header + box.seal(header, payload, seq + 10), address)
             frame = await received.get()
+            assert frame.sequence == 3
+            assert (await received.get()).sequence == 4
+            assert receiver.dropped_packets == 1
+            assert receiver.drop_reasons == {"dave_unencrypted": 1}
+            assert receiver.padded_packets == 2
+            assert receiver.padding_only_packets == 1
             assert frame.user_id == 31 and len(frame.pcm) == 3840 and any(frame.pcm)
             assert await call.play_file(str(tone)) == 2
 

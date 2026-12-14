@@ -29,6 +29,10 @@ class DaveCryptoError(DaveError, RuntimeError):
     """Raised when a low-level cryptographic operation fails (HKDF, AEAD, ratchet)."""
 
 
+class DaveUnencryptedFrameError(DaveCryptoError):
+    """DAVE rejected a frame without end-to-end protection."""
+
+
 class DaveMLSError(DaveError, RuntimeError):
     """Raised when the MLS provider rejects a key-package, welcome, or commit."""
 
@@ -40,4 +44,5 @@ __all__ = [
     "DaveBackendError",
     "DaveCryptoError",
     "DaveMLSError",
+    "DaveUnencryptedFrameError",
 ]
