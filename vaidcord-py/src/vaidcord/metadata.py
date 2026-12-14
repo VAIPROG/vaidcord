@@ -14,7 +14,7 @@ def _package_version() -> str:
     try:
         return metadata.version(LIBRARY_NAME)
     except metadata.PackageNotFoundError:
-        return "0.2.0"
+        return "0.3.0"
 
 
 __version__ = _package_version()

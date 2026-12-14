@@ -1,6 +1,5 @@
-Complete voice protocol — bots join, play (files & live streams) and listen
-Full Discord API v10 REST coverage: 89 new methods, file uploads, 26 typed models
-Gateway: RESUME, zlib-stream compression, presence & guild-members ops
-Mock Discord with a real websocket gateway, rate-limit & chaos simulation
-Bundled ctypes libopus binding — no third-party Opus wrapper needed
-Per-user voice recording with WaveSink and SSRC demultiplexing
+Play audio in DAVE calls and record selected speakers to separate WAV files
+Handle normal and super reactions with emoji filters
+Read typed REST responses and iterate through entitlement pages
+Test reactions, stickers and response overrides on a local mock server
+Diagnose UDP failures and inspect voice packet drops by reason
