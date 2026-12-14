@@ -12,7 +12,7 @@ look for another way to solve the original problem.
 
 ## From a checkout to a PR
 
-1. Branch from current main. Pick one problem and describe what a user sees.
+1. Branch from `dev` and target `dev` in your PR. Releases come from `main`. Pick one problem and describe what a user sees.
 2. For a bug, add the smallest failing case you can. Use the [local server](docs/local.md)
    where possible. You do not need a production bot or access to our guild.
 3. Compare [the SDK names](docs/sdk.md). Preserve existing calls when adding

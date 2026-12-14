@@ -27,7 +27,7 @@ mock server, reads a stage, tests an empty region list and shuts down.
 | --- | --- | --- |
 | [Python](vaidcord-py/README.md) | [Examples](vaidcord-py/examples) and the [mock server](docs/local.md) | Playback, receive and a DAVE adapter |
 | [Go](vaidcord-go/) | [Examples](vaidcord-go/examples) | RTP transport and playback helpers |
-| [Rust](vaidcord-rust/) | [Examples](vaidcord-rust/examples) | DAVE v1, PCM/Opus playback and receive on this branch |
+| [Rust](vaidcord-rust/) | [Examples](vaidcord-rust/examples) | [DAVE v1 and full-duplex PCM/Opus](docs/voice.md) |
 
 Go and Rust still need separate DAVE support for encrypted calls.
 The local stage example reads metadata over HTTP. It never joins a call.

@@ -57,10 +57,52 @@ audio use `OpusFrameSource` with one 20 ms packet per iterator item.
 The worker handles speaking state, DAVE key changes and the silence tail.
 Keep draining the main Gateway during long tracks. For receiving, get
 everyone's permission first, join with `true`, and call `recv().await`.
-Keep one Opus decoder per speaker. The queue holds 50 packets and drops
-overflow. The current API borrows the call mutably for playback. It cannot
-drain receive frames concurrently through the same handle. Rejoin after a
+
+## Send and receive at the same time in Rust
+
+Use `play_pcm(reader)` for raw samples or `play_opus(packets)` for an iterator
+of encoded packets. Take the input once before starting playback. This
+example counts frames in memory and stops listening when the track ends.
+
+```rust
+let mut input = call.take_input().expect("join with listening enabled");
+let listener = tokio::spawn(async move {
+    let mut count = 0u64;
+    while let Some(frame) = input.recv_pcm().await? {
+        if frame.user_id.is_some() {
+            count += 1;
+        }
+    }
+    Ok::<_, vaidcord::Error>(count)
+});
+let playback = call.play_pcm(reader).await;
+call.disconnect().await?;
+let received = listener.await??;
+println!("{} sent, {received} received", playback?);
+```
+
+`recv_pcm` decodes each SSRC separately in arrival order. Use `input.recv()`
+for encoded Opus. The input queue holds 50 packets. Check `input.stats()` or
+`call.receive_stats()` for transport errors, unknown speakers, DAVE errors and
+queue overflow. These counters cannot measure packets lost before reaching
+the socket. Dropping the input leaves playback running. Rejoin after a
 socket failure or a server move.
+
+## Can a bot broadcast video?
+
+Discord's documented bot API does not provide a way to start a camera
+broadcast or Go Live stream. [Update Voice State](https://docs.discord.com/developers/events/gateway-events#update-voice-state)
+accepts guild, channel, mute and deaf settings. The [voice state object](https://docs.discord.com/developers/resources/voice#voice-state-object)
+reports other users' camera and Go Live status. The [STREAM permission](https://docs.discord.com/developers/topics/permissions#permissions-bitwise-permission-flags)
+alone does not add a bot command. [Voice connections](https://docs.discord.com/developers/topics/voice-connections)
+describes DAVE for audio and video, but encryption support alone cannot
+start a broadcast.
+
+Use [voice state events](updates.md) to show who is streaming. If Discord
+publishes bot video support, check eligibility and signaling first. Then
+implement the specified codec and RTP packetization, keyframes, bandwidth
+feedback, DAVE video encryption and audio sync. Verify screen sharing and
+camera separately with an official client before exposing a public method.
 
 ## Confirm live playback
 

@@ -4,8 +4,8 @@
 
 # Handle Discord reactions in Rust
 
-Use this branch for the examples below. The reaction routes are newer than
-the published Rust crate 0.3.0.
+The examples use the Rust SDK in this repository. The published 0.3.0 crate
+predates reaction routing.
 
 ## Check the REST client without a bot token
 

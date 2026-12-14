@@ -4,8 +4,7 @@
 
 # Switch between SDKs
 
-These names describe the current checkout. Some helpers are newer than
-0.3.0. Python and Rust use snake_case. Go exports the same words in
+Python and Rust use snake_case. Go exports the same words in
 PascalCase and takes a context as the first argument for network calls.
 
 ## Render a message without connecting

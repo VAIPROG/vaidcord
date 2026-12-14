@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
@@ -106,7 +106,9 @@ jobs:
 
       - name: Verify voice and shared formatting without Discord
         run: |
+          cargo test --locked --features voice --lib voice::input
           cargo clippy --locked --all-features --all-targets -- -D warnings
+          cargo run --locked --example gateway_updates
           cargo run --locked --features voice-test --example local_voice
           cargo run --locked --features opus --example pcm_stream
           cargo run --locked --example message_card | diff -u ../tools/message-card.txt -

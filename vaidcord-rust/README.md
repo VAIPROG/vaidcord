@@ -9,11 +9,11 @@ Rust SDK for VaidCord. Status: **alpha** — the core layers described in
 dispatcher, rate-limited REST client, typed models, and voice transport
 foundations that are wire-compatible with the Python SDK.
 
-## Reactions on this branch
+## Reactions
 
 [Run the local example](../docs/reactions.md) to add and remove Unicode
 and custom emoji. The guide also shows how to split normal and super
-reactions before middleware runs. These helpers require the source checkout.
+reactions before middleware runs. See the [Gateway guide](../docs/updates.md) for voice, typing and message edits.
 
 ## Shared REST methods
 
@@ -155,6 +155,7 @@ opus packets in and receive opus packets out.
 | `examples/voice_transport.rs` | no-network voice packet seal/open + IP discovery |
 | [message_card](examples/message_card.rs) | Format the same message as Python and Go |
 | [embed_preview](examples/embed_preview.rs) | Inspect an embed as JSON |
+| [gateway_updates](examples/gateway_updates.rs) | Voice state, soundboard effects and partial message edits |
 | [reaction_router](examples/reaction_router.rs) | Route normal, super and removed votes offline |
 | [local_messages](examples/local_messages.rs) | Post, edit, read and delete with the [Python mock](../docs/local.md) |
 | [local_reactions](examples/local_reactions.rs) | Page through voters on the same mock |
