@@ -147,6 +147,9 @@ class APIClient:
     async def fetch_message(self, channel_id: int, message_id: int) -> dict[str, Any]:
         return await self.get(f"/channels/{channel_id}/messages/{message_id}")
 
+    get_message = fetch_message
+    get_messages = list_messages
+
     async def edit_message(
         self,
         channel_id: int,
@@ -176,6 +179,8 @@ class APIClient:
         return await self.put(
             f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(emoji, safe='')}/@me"
         )
+
+    create_reaction = add_reaction
 
     async def delete_own_reaction(
         self,
@@ -222,6 +227,9 @@ class APIClient:
         return await self.delete(
             f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(emoji, safe='')}"
         )
+
+    clear_emoji = clear_reaction
+    delete_all_reactions = clear_reactions
 
     async def bulk_delete_messages(self, channel_id: int, message_ids: list[int]) -> dict[str, Any]:
         return await self.post(

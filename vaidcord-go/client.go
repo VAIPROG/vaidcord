@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -404,4 +405,40 @@ func (c *Client) BulkOverwriteGuildCommands(
 	var payload []map[string]any
 	err := c.DoJSON(ctx, http.MethodPut, "/applications/"+applicationID+"/guilds/"+guildID+"/commands", commands, &payload)
 	return payload, err
+}
+
+// ReactionQuery selects one page. A zero limit uses Discord's default of 25.
+type ReactionQuery struct {
+	Limit     int
+	After     uint64
+	SuperOnly bool
+}
+
+func (c *Client) ListReactions(ctx context.Context, channelID, messageID, emoji string, q ReactionQuery) ([]User, error) {
+	if q.Limit < 0 || q.Limit > 100 {
+		return nil, errors.New("reaction limit must be 1..100 or zero for default")
+	}
+	params := url.Values{"type": {"0"}}
+	if q.SuperOnly {
+		params.Set("type", "1")
+	}
+	if q.After != 0 {
+		params.Set("after", strconv.FormatUint(q.After, 10))
+	}
+	if q.Limit != 0 {
+		params.Set("limit", strconv.Itoa(q.Limit))
+	}
+	var users []User
+	err := c.DoJSON(ctx, http.MethodGet, reactionPath(channelID, messageID, emoji)+"?"+params.Encode(), nil, &users)
+	return users, err
+}
+
+// ClearEmoji removes all votes for one emoji. Requires Manage Messages.
+func (c *Client) ClearEmoji(ctx context.Context, channelID, messageID, emoji string) error {
+	return c.DoJSON(ctx, http.MethodDelete, reactionPath(channelID, messageID, emoji), nil, nil)
+}
+
+// GetMessages uses the same name as the Python and Rust history helpers.
+func (c *Client) GetMessages(ctx context.Context, channelID string, limit int) ([]Message, error) {
+	return c.GetChannelMessages(ctx, channelID, limit)
 }

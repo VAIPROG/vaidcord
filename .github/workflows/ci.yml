@@ -60,6 +60,11 @@ jobs:
       - name: Sync dependencies
         run: uv sync --extra dev --extra voice
 
+      - name: Run offline Python examples
+        run: |
+          uv run --no-sync python examples/message_card.py | diff -u ../tools/message-card.txt -
+          uv run --no-sync python examples/local_reactions.py
+
       - name: Lint (ruff)
         run: uv run --no-sync ruff check src tests
 
@@ -99,6 +104,13 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo clippy --all-targets --features opus -- -D warnings
 
+      - name: Verify voice and shared formatting without Discord
+        run: |
+          cargo clippy --locked --all-features --all-targets -- -D warnings
+          cargo run --locked --features voice-test --example local_voice
+          cargo run --locked --features opus --example pcm_stream
+          cargo run --locked --example message_card | diff -u ../tools/message-card.txt -
+
       - name: Build examples
         run: cargo build --examples
 
@@ -127,6 +139,9 @@ jobs:
           if [ -n "$UNFORMATTED" ]; then
             echo "Files need gofmt:"; echo "$UNFORMATTED"; exit 1
           fi
+
+      - name: Compare Go formatting with the other SDKs
+        run: go run ./examples/message-card | diff -u ../tools/message-card.txt -
 
       - name: go vet
         run: go vet ./...
