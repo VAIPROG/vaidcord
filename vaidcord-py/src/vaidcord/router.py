@@ -559,6 +559,42 @@ class Router:
     def on_delete_message_many(self, *filters: Filter, priority: int = 0) -> HandlerDecorator:
         return self.on_message_delete_bulk(*filters, priority=priority)
 
+    def reaction(
+        self, *emojis: str | int, burst: bool | None = None, removed: bool = False,
+        priority: int = 0, filters: list[Filter] | None = None,
+    ) -> HandlerDecorator:
+        """Match Unicode emoji or custom emoji IDs. No selectors matches any emoji."""
+        names: set[str] = set()
+        ids: set[str] = set()
+        for emoji in emojis:
+            if isinstance(emoji, str) and emoji.strip():
+                names.add(emoji)
+            elif isinstance(emoji, int) and not isinstance(emoji, bool) and emoji > 0:
+                ids.add(str(emoji))
+            else:
+                raise ValueError("Expected a Unicode emoji or a positive custom emoji ID")
+
+        async def matches(event: Event) -> bool:
+            reaction = event.reaction
+            if reaction is None or (burst is not None and reaction.is_super != burst):
+                return False
+            if not emojis:
+                return True
+            custom_id = reaction.emoji.get("id")
+            if custom_id is not None:
+                return str(custom_id) in ids
+            return reaction.emoji.get("name") in names
+
+        register = self.on_message_reaction_remove if removed else self.on_message_reaction_add
+        return register(matches, *(filters or []), priority=priority)
+
+    def super_reaction(
+        self, *emojis: str | int, removed: bool = False, priority: int = 0,
+        filters: list[Filter] | None = None,
+    ) -> HandlerDecorator:
+        """Handle only super reactions, including removals when requested."""
+        return self.reaction(*emojis, burst=True, removed=removed, priority=priority, filters=filters)
+
     def on_reaction(self, *filters: Filter, priority: int = 0) -> HandlerDecorator:
         return self.on_message_reaction_add(*filters, priority=priority)
 
@@ -645,6 +681,21 @@ class Router:
 
     def on_webhook_game_direct_message_delete(self, *filters: Filter, priority: int = 0) -> HandlerDecorator:
         return self._event_shortcut(WebhookEventType.GAME_DIRECT_MESSAGE_DELETE, *filters, priority=priority)
+
+    def command(
+        self, *names: str, prefixes: tuple[str, ...] = ("/", "!", "."),
+        ignore_case: bool = True, priority: int = 0, filters: list[Filter] | None = None,
+    ) -> HandlerDecorator:
+        """Match text aliases and inject the parsed CommandObject as command."""
+        if not names:
+            raise ValueError("command requires at least one name")
+        matcher = CommandFilter(names, prefixes=prefixes, ignore_case=ignore_case)
+
+        async def extract(event: Event) -> bool | dict[str, Any]:
+            parsed = matcher.parse(event)
+            return {"command": parsed} if parsed is not None else False
+
+        return self.on_message(extract, *(filters or []), priority=priority)
 
     def on_command(
         self,

@@ -548,6 +548,14 @@ class Reaction:
     member: dict[str, Any] | None = None
     emoji: dict[str, Any] = field(default_factory=dict)
     raw_data: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+    type: int | None = None
+    burst: bool = False
+    burst_colors: tuple[str, ...] = ()
+    message_author_id: int | None = None
+
+    @property
+    def is_super(self) -> bool:
+        return self.burst or self.type == 1
 
 
 @dataclass(frozen=True, slots=True)

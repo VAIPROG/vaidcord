@@ -555,7 +555,8 @@ async def test_pcm_partial_frame_and_cancellation(monkeypatch, cancel):
     from vaidcord.voice import audio
 
     reader = asyncio.StreamReader()
-    process = Mock(stdout=reader, returncode=None, wait=AsyncMock())
+    process = Mock(stdout=reader, stderr=None, returncode=None, wait=AsyncMock())
+    process.terminate.side_effect = reader.feed_eof
     monkeypatch.setattr(audio, "check_voice_dependencies", lambda: Mock(ffmpeg=True))
     monkeypatch.setattr(asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
     frames = audio.iter_pcm_s16le_frames("test", channels=1, sample_rate=1000, frame_duration_ms=2)
@@ -569,9 +570,76 @@ async def test_pcm_partial_frame_and_cancellation(monkeypatch, cancel):
             await pending
         process.terminate.assert_called_once()
     else:
+        process.returncode = 0
         reader.feed_data(b"cdef")
         reader.feed_eof()
         assert await pending == b"abcd"
         assert [frame async for frame in frames] == [b"ef\x00\x00"]
         process.terminate.assert_not_called()
     process.wait.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_verbose_decoder_does_not_block_on_stderr(monkeypatch):
+    import sys
+
+    from vaidcord.voice import audio
+
+    spawn = asyncio.create_subprocess_exec
+
+    async def noisy_decoder(*args, **kwargs):
+        return await spawn(
+            sys.executable, "-c",
+            "import sys; sys.stderr.write('x' * 1000000 + 'bad input'); sys.exit(1)",
+            **kwargs,
+        )
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", noisy_decoder)
+    monkeypatch.setattr(audio, "check_voice_dependencies", lambda: audio.AudioBackendStatus(
+        ffmpeg=True, opuslib=False, pynacl=False, cryptography=False,
+    ))
+    async with asyncio.timeout(5):
+        with pytest.raises(audio.AudioBackendError, match="bad input") as error:
+            await anext(audio.iter_pcm_s16le_frames("invalid"))
+    assert len(str(error.value)) < 8300
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("deadline", [None, 10.0])
+async def test_udp_socket_error_wakes_pending_readers(deadline):
+    from unittest.mock import Mock
+
+    from vaidcord.voice.udp import VoiceUDPClient, _VoiceDatagramProtocol
+
+    client = VoiceUDPClient("127.0.0.1", 1234)
+    client._transport = Mock()
+    client._transport.is_closing.return_value = False
+    protocol = client._protocol = _VoiceDatagramProtocol()
+    readers = [asyncio.create_task(client.receive(wait_timeout=deadline)) for _ in range(2)]
+    await asyncio.sleep(0)
+    exc = ConnectionRefusedError(111, "refused")
+    protocol.error_received(exc)
+    protocol.connection_lost(None)
+    async with asyncio.timeout(1):
+        assert await asyncio.gather(*readers, return_exceptions=True) == [exc, exc]
+    with pytest.raises(ConnectionRefusedError):
+        await client.receive()
+    await client.close()
+
+
+@pytest.mark.asyncio
+async def test_udp_close_wakes_waiter():
+    from unittest.mock import Mock
+
+    from vaidcord.voice.udp import VoiceUDPClient, _VoiceDatagramProtocol
+
+    client = VoiceUDPClient("127.0.0.1", 1234)
+    client._transport = Mock()
+    client._transport.is_closing.return_value = False
+    protocol = client._protocol = _VoiceDatagramProtocol()
+    pending = asyncio.create_task(client.receive())
+    await asyncio.sleep(0)
+    protocol.connection_lost(None)
+    with pytest.raises(ConnectionError, match="closed"):
+        await asyncio.wait_for(pending, 1)
+    await client.close()

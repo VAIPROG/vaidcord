@@ -10,6 +10,7 @@ use crate::error::Error;
 
 use super::crypto::VoiceBox;
 use super::rtp::{OPUS_PAYLOAD_TYPE, RtpPacket, build_rtp_header, is_rtcp_packet};
+use super::udp::VoiceUdpSocket;
 
 /// Samples per 20 ms Opus frame at 48 kHz.
 pub const SAMPLES_PER_FRAME: u32 = 960;
@@ -80,6 +81,40 @@ impl RtpSession {
         packet.extend_from_slice(&sealed);
         self.advance(SAMPLES_PER_FRAME);
         packet
+    }
+
+    /// Send a transport-encrypted 20 ms packet. Apply DAVE first when negotiated.
+    pub async fn send_opus(
+        &mut self,
+        udp: &VoiceUdpSocket,
+        voice_box: &dyn VoiceBox,
+        packet: &[u8],
+    ) -> Result<(), Error> {
+        udp.send(&self.seal_frame(voice_box, packet)).await
+    }
+
+    /// Pace a source and send five silence packets at EOF. The caller owns
+    /// gateway speaking state and any negotiated DAVE encoding.
+    pub async fn play(
+        &mut self,
+        udp: &VoiceUdpSocket,
+        voice_box: &dyn VoiceBox,
+        source: &mut impl AudioSource,
+    ) -> Result<usize, Error> {
+        let mut pacer = FramePacer::new();
+        let mut sent = 0;
+        while let Some(frame) = source.next_frame().await? {
+            pacer.tick().await;
+            self.send_opus(udp, voice_box, &frame).await?;
+            sent += 1;
+        }
+        if sent > 0 {
+            for _ in 0..5 {
+                pacer.tick().await;
+                self.send_opus(udp, voice_box, &SILENCE_FRAME).await?;
+            }
+        }
+        Ok(sent)
     }
 
     fn advance(&mut self, timestamp_step: u32) {
@@ -287,6 +322,41 @@ mod tests {
         assert_eq!(parsed1.ssrc, 321);
         assert_eq!(parsed2.sequence, parsed1.sequence + 1);
         assert_eq!(parsed2.timestamp, parsed1.timestamp + SAMPLES_PER_FRAME);
+    }
+
+    #[tokio::test]
+    async fn play_sends_audio_then_silence_over_udp() {
+        let peer = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let udp = VoiceUdpSocket::connect("127.0.0.1", peer.local_addr().unwrap().port())
+            .await
+            .unwrap();
+        let cipher = create_voice_box(MODE_AES256_GCM, &key()).unwrap();
+        let mut session = RtpSession::new(123);
+        let mut source = OpusFrameSource::new([vec![1], vec![2]].into_iter());
+        assert_eq!(
+            session
+                .play(&udp, cipher.as_ref(), &mut source)
+                .await
+                .unwrap(),
+            2
+        );
+        let mut buf = [0; 512];
+        for i in 0..7 {
+            let n = tokio::time::timeout(Duration::from_secs(1), peer.recv(&mut buf))
+                .await
+                .unwrap()
+                .unwrap();
+            let (header, audio) = cipher.open_packet(&buf[..n]).unwrap();
+            assert_eq!(header.timestamp, i * SAMPLES_PER_FRAME);
+            assert_eq!(
+                audio,
+                if i < 2 {
+                    vec![i as u8 + 1]
+                } else {
+                    SILENCE_FRAME.to_vec()
+                }
+            );
+        }
     }
 
     #[test]

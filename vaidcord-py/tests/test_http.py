@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from typing import Any
 
 import aiohttp
@@ -94,6 +93,8 @@ async def test_http_request_locks_only_matching_routes(monkeypatch: pytest.Monke
 
     client = HTTPClient(HTTPConfig(token="token"))
     calls: list[str] = []
+    both_routes = asyncio.Event()
+    release = asyncio.Event()
 
     async def slow_request(
         method: str,
@@ -102,20 +103,19 @@ async def test_http_request_locks_only_matching_routes(monkeypatch: pytest.Monke
         **kwargs: Any,
     ) -> HTTPResponseData:
         calls.append(endpoint)
-        await asyncio.sleep(0.05)
+        if len(set(calls)) == 2:
+            both_routes.set()
+        await release.wait()
         return HTTPResponseData(status=204, headers={}, body=b"")
 
     monkeypatch.setattr(client, "_request_with_retry", slow_request)
-
-    started = time.perf_counter()
-    await asyncio.gather(
-        client.request("GET", "/channels/1"),
-        client.request("GET", "/channels/2"),
-    )
-    elapsed = time.perf_counter() - started
-
-    assert calls == ["/channels/1", "/channels/2"]
-    assert elapsed < 0.09
+    async with asyncio.timeout(5), asyncio.TaskGroup() as group:
+        for route in ("/channels/1", "/channels/1", "/channels/2"):
+            group.create_task(client.request("GET", route))
+        await both_routes.wait()
+        assert sorted(calls) == ["/channels/1", "/channels/2"]
+        release.set()
+    assert calls[-1] == "/channels/1" and len(calls) == 3
 
 
 @pytest.mark.asyncio

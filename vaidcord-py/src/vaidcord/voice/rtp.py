@@ -90,7 +90,19 @@ def strip_header_extension(packet: RTPPacket, plaintext: bytes) -> bytes:
     clear (as part of :attr:`RTPPacket.header`) while the extension words
     themselves are encrypted at the start of the payload.
     """
-    if not packet.extension:
-        return plaintext
-    ext_words = struct.unpack_from(">H", packet.header, len(packet.header) - 2)[0]
-    return plaintext[ext_words * 4 :]
+    if packet.extension:
+        size = struct.unpack_from(">H", packet.header, len(packet.header) - 2)[0] * 4
+        if size > len(plaintext):
+            raise ValueError("Truncated RTP extension")
+        plaintext = plaintext[size:]
+    return plaintext
+
+
+def media_payload(packet: RTPPacket, plaintext: bytes) -> bytes:
+    """Remove RTP framing after transport authentication and before DAVE."""
+    payload = strip_header_extension(packet, plaintext)
+    if not packet.padding:
+        return payload
+    if not payload or not 0 < payload[-1] <= len(payload):
+        raise ValueError("Invalid RTP padding length")
+    return payload[:-payload[-1]]

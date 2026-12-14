@@ -544,7 +544,7 @@ async def test_connection_resumed_event_sets_on_op9() -> None:
 
 
 @pytest.mark.asyncio
-async def test_session_description_builds_voice_box_lazily() -> None:
+async def test_session_description_builds_voice_box() -> None:
     connection = make_connection()
     await connection._handle_ws_payload(
         {
@@ -720,3 +720,135 @@ async def test_manager_registers_and_forgets_connections() -> None:
     await manager.disconnect(10)
     assert manager.get(10) is None
     assert bot.runtime.payloads[-1]["d"]["channel_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_voice_resume_requires_new_ack_and_keeps_udp():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import aiohttp
+
+    connection = make_connection()
+    connection.ready = VoiceReady(ssrc=32, ip="127.0.0.1", port=1234, modes=())
+    connection._last_sequence = 17
+    previous = AsyncMock()
+    previous.closed = False
+    connection._ws = previous
+    udp = connection.udp = AsyncMock()
+    frames = asyncio.Queue()
+
+    class Socket:
+        closed = False
+        send_json = AsyncMock()
+        close = AsyncMock()
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            return await frames.get()
+
+    ws = Socket()
+    session = SimpleNamespace(ws_connect=AsyncMock(return_value=ws))
+    connection.bot._create_session = AsyncMock(return_value=session)
+    connection._resumed_event.set()
+    task = asyncio.create_task(connection.reconnect(wait_timeout=2))
+    await asyncio.sleep(0)
+    assert not task.done()
+    frames.put_nowait(aiohttp.WSMessage(aiohttp.WSMsgType.BINARY, b"\x00\x12\x0c", ""))
+    frames.put_nowait(
+        aiohttp.WSMessage(aiohttp.WSMsgType.TEXT, '{"op":9,"seq":19}', "")
+    )
+    await task
+    previous.close.assert_awaited_once()
+    ws.send_json.assert_awaited_once_with(
+        {
+            "op": 7,
+            "d": {
+                "session_id": "session",
+                "server_id": "10",
+                "token": "token",
+                "seq_ack": 17,
+            },
+        }
+    )
+    assert connection._resumed_event.is_set() and connection._last_sequence == 19
+    assert connection.udp is udp
+    udp.close.assert_not_awaited()
+    await connection.close()
+    udp.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_voice_rejoin_uses_new_endpoint_and_session():
+    from unittest.mock import AsyncMock, call
+
+    connection = make_connection()
+    connection._reconnect_transport = AsyncMock(side_effect=[TimeoutError, None, None])
+    await connection._attempt_reconnect(VoiceCloseAction.RESUME)
+    assert connection._reconnect_transport.await_args_list == [
+        call(resume=True),
+        call(resume=False),
+    ]
+    server = VoiceServerUpdate(guild_id=10, token="renewed", endpoint="new.example")
+    state = VoiceState(guild_id=10, channel_id=20, user_id=30, session_id="new")
+    connection.bot.voice = AsyncMock()
+    connection.bot.voice.request_join.return_value = (state, server)
+    old = connection.udp = AsyncMock()
+    await connection._attempt_reconnect(VoiceCloseAction.REJOIN)
+    old.close.assert_awaited_once()
+    assert connection.server == server and connection.state == state
+    assert connection.udp is None
+    connection._reconnect_transport.assert_awaited_with(resume=False, wait_timeout=30)
+
+
+@pytest.mark.parametrize("mode", ["aead_aes256_gcm_rtpsize", "aead_xchacha20_poly1305_rtpsize"])
+def test_rtp_padding_after_extension_and_invalid_lengths(mode):
+    box = create_voice_box(mode, bytes(range(32)))
+    header = bytes([0xB0]) + make_rtp_header(extension=True)[1:]
+    for nonce, malformed in enumerate((b"abc", b"WORD", b"WORD\x00", b"WORD\x02")):
+        with pytest.raises(VoiceDecryptionError, match="framing"):
+            box.open_packet(header + box.seal(header, malformed, nonce))
+    packet, data = box.open_packet(header + box.seal(header, b"WORDopus\x00\x02", 4))
+    assert packet.extension and packet.padding
+    assert data == b"opus"
+    # A final byte resembling a padding length has no significance without P.
+    plain = make_rtp_header()
+    assert box.open_packet(plain + box.seal(plain, b"opus\x02", 5))[1] == b"opus\x02"
+
+
+@requires_libopus
+@pytest.mark.asyncio
+async def test_record_wav_only_selected_speakers(tmp_path) -> None:
+    call = make_connection()
+    box = create_voice_box("aead_aes256_gcm_rtpsize", bytes(range(32)))
+    call._voice_box = box
+    call._ssrc_map.update({1: 42, 2: 43})
+    encoder = opus.Encoder()
+    packets = [
+        build_encrypted_packet(box, ssrc=i, sequence=i, opus_payload=encoder.encode(sine_pcm_frame()))
+        for i in (1, 2, 3)
+    ]
+    call.udp = FakeUDPSource(packets)  # type: ignore[assignment]
+    paths = await call.record_wav(tmp_path, user_ids=[42], seconds=0.05)
+    assert [path.name for path in paths] == ["user-42.wav"]
+    assert not call.is_listening
+    with wave.open(str(paths[0]), "rb") as recording:
+        assert recording.getframerate() == 48000
+        assert recording.getnchannels() == 2
+        assert recording.getnframes() == 960
+        assert any(recording.readframes(960))
+    other = await call.record_wav(tmp_path, user_ids=[42], seconds=0.05)
+    assert other[0].parent != paths[0].parent
+    assert len(list(tmp_path.rglob("*.wav"))) == 2
+
+
+@pytest.mark.asyncio
+async def test_record_wav_rejects_bad_targets(tmp_path) -> None:
+    call = make_connection()
+    for users, seconds in [([], 1), ([0], 1), ([42], float("nan")), ([42], 0)]:
+        with pytest.raises(ValueError):
+            await call.record_wav(tmp_path, user_ids=users, seconds=seconds)
+    with pytest.raises(RuntimeError, match="UDP"):
+        await call.record_wav(tmp_path, user_ids=[42])

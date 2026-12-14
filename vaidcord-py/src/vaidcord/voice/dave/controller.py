@@ -112,6 +112,9 @@ class DaveProtocolController:
 
         return True
 
+    async def wait_for_keys(self) -> None:
+        """Backends with asynchronous key negotiation override this hook."""
+
     def encrypt_frame(self, *, ssrc: int, frame: bytes) -> bytes:
         if not self.state.enabled:
             return frame

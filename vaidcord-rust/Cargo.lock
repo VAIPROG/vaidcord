@@ -1350,12 +1350,13 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 
 [[package]]
 name = "vaidcord"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aes-gcm",
  "audiopus",
  "chacha20poly1305",
  "crypto_secretbox",
+ "form_urlencoded",
  "futures-util",
  "reqwest",
  "serde",

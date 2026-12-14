@@ -52,3 +52,90 @@ runner.
 Unrelated to the network server, `vaidcord.mock` also ships
 `MockHTTPClient`, `MockGateway`, `MockBot`, and payload builders for fast
 unit tests — see `tests/test_mock.py` for usage patterns.
+
+## Test normal and super reactions
+
+The mock starts with a bot (user 1), a second user (2) and channel 123.
+This example puts both kinds of reaction on the same emoji.
+
+```python
+import asyncio
+
+from vaidcord import Bot
+from vaidcord.mock import MockDiscordServer
+
+
+async def main():
+    server = MockDiscordServer(port=0)
+    await server.start()
+    bot = Bot(token="local", base_url=server.base_url)
+    try:
+        message = await bot.send_message(123, "Pick a color")
+        mid = int(message["id"])
+        await bot.add_reaction(123, mid, "💜")
+        await server.inject_reaction(mid, "💜", user_id=2, burst=True, colors=("#9966ff",))
+        result = await bot.fetch_message(123, mid)
+        assert result.reactions[0]["count_details"] == {"normal": 1, "burst": 1}
+        assert [u.id for u in await bot.list_reactions(123, mid, "💜", type=1)] == [2]
+        await bot.clear_reactions(123, mid)
+    finally:
+        await bot.stop()
+        await server.stop()
+
+
+asyncio.run(main())
+```
+
+Omit `type` or use `type=0` to list ordinary reactions. Use `after` and
+`limit` to page through users by ID. Repeating a reaction from the same
+profile leaves the count unchanged. Use `remove=True` with the same
+`burst` value to simulate removal.
+
+Gateway handlers can inspect `event.reaction.is_super`, `burst_colors` and
+`message_author_id` even when raw payload storage is disabled. Removal events
+can omit the author and colors. Only the mock can inject a super reaction
+on behalf of another profile.
+
+## Catch reactions in a router
+
+Enable the reaction intent before connecting the bot. Include the router
+before starting the gateway.
+
+```python
+import os
+from vaidcord import Bot, GatewayIntent, Reaction, Router
+
+bot = Bot(
+    token=os.environ["DISCORD_BOT_TOKEN"],
+    intents=GatewayIntent.default() | GatewayIntent.GUILD_MESSAGE_REACTIONS,
+)
+router = Router()
+
+
+@router.reaction("💜", "🧪", burst=False)
+async def on_normal(reaction: Reaction):
+    print("Ordinary reaction on", reaction.message_id)
+
+
+@router.super_reaction("💜")
+async def on_super(reaction: Reaction):
+    print("Palette", reaction.burst_colors)
+
+
+@router.reaction(removed=True)
+async def on_remove(reaction: Reaction):
+    print("Removed", reaction.emoji.get("name"))
+
+
+bot.include_router(router)
+```
+
+Use `@router.reaction()` for any addition, including super reactions.
+For a custom emoji, supply its numeric ID, for example
+`@router.super_reaction(123456789012345678)`. Multiple selectors match
+any one of them. For DMs, add `GatewayIntent.DIRECT_MESSAGE_REACTIONS`.
+The default bot intents do not subscribe to reaction events.
+
+To get the first page of people who sent a super reaction, use
+`await bot.list_super_reactions(channel_id, message_id, "💜")`.
+The next page accepts `after=users[-1].id` when the previous page was nonempty.

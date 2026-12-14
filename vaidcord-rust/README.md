@@ -5,6 +5,11 @@ Rust SDK for VaidCord. Status: **alpha** — the core layers described in
 dispatcher, rate-limited REST client, typed models, and voice transport
 foundations that are wire-compatible with the Python SDK.
 
+## Shared REST methods
+
+See the [route list](../tools/routes.txt) and [request examples](../tools/README.md)
+for scheduled events, soundboard, voice states, threads, emoji and moderation.
+
 ## Feature overview
 
 ### Bot facade
@@ -113,6 +118,12 @@ implementation):
   and a `VoiceReceiver` that decrypts inbound RTP into `(user_id, opus)`
   frames.
 - DAVE opcode/close-code constants and `DaveIdentifyConfig` carrier.
+
+Use `session.send_opus(&udp, cipher.as_ref(), &packet).await?` for one packet
+or `session.play(&udp, cipher.as_ref(), &mut source).await?` to pace a whole
+source and append five silence packets. Set speaking on the voice gateway
+before playback and clear it afterwards. These helpers handle RTP transport.
+Channels that require DAVE still need an external MLS implementation.
 
 Opus encode/decode is optional:
 

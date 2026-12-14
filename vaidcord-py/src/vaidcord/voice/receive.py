@@ -13,13 +13,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import wave
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from . import opus
 from .crypto import VoiceDecryptionError
+from .dave.errors import DaveCryptoError, DavePayloadError, DaveUnencryptedFrameError
 from .rtp import is_rtcp_packet
 
 if TYPE_CHECKING:
@@ -101,7 +103,8 @@ class CallbackSink(AudioSink):
 class WaveSink(AudioSink):
     """Writes one 48 kHz stereo ``.wav`` file per speaking user."""
 
-    def __init__(self, directory: str | Path) -> None:
+    def __init__(self, directory: str | Path, *, user_ids: Iterable[int] | None = None) -> None:
+        self.user_ids = None if user_ids is None else frozenset(user_ids)
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         self._files: dict[int | None, wave.Wave_write] = {}
@@ -120,7 +123,9 @@ class WaveSink(AudioSink):
     def write(self, frame: VoiceFrame) -> None:
         if frame.pcm is None:
             return
-        self._file_for(frame.user_id).writeframes(frame.pcm)
+        if self.user_ids is not None and frame.user_id not in self.user_ids:
+            return
+        self._file_for(frame.user_id).writeframesraw(frame.pcm)
 
     def cleanup(self) -> None:
         for writer in self._files.values():
@@ -141,6 +146,15 @@ class VoiceReceiver:
         self._decoders: dict[int, opus.Decoder] = {}
         self.received_frames = 0
         self.dropped_packets = 0
+        self.drop_reasons: Counter[str] = Counter()
+        self.padded_packets = 0
+        self.padding_only_packets = 0
+
+    def _drop(self, reason: str) -> None:
+        self.dropped_packets += 1
+        self.drop_reasons[reason] += 1
+        if self.drop_reasons[reason] == 1:
+            logger.debug("Dropped inbound voice packet (%s)", reason)
 
     def start(self) -> None:
         if self._task is not None:
@@ -176,10 +190,15 @@ class VoiceReceiver:
             try:
                 self._handle_datagram(datagram.data)
             except VoiceDecryptionError:
-                self.dropped_packets += 1
-                logger.debug("Dropped undecryptable voice packet")
+                self._drop("transport")
+            except DaveUnencryptedFrameError:
+                self._drop("dave_unencrypted")
+            except DaveCryptoError:
+                self._drop("dave_crypto")
+            except DavePayloadError:
+                self._drop("dave_payload")
             except Exception:
-                self.dropped_packets += 1
+                self._drop("unexpected")
                 logger.exception("Error handling inbound voice packet")
 
     def _handle_datagram(self, data: bytes) -> None:
@@ -189,6 +208,10 @@ class VoiceReceiver:
         if box is None:
             return
         packet, payload = box.open_packet(data)
+        if packet.padding:
+            self.padded_packets += 1
+            if not payload:
+                self.padding_only_packets += 1
         if not payload:
             return
         payload = self.connection.dave.decrypt_frame(ssrc=packet.ssrc, frame=payload)

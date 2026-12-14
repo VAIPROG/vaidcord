@@ -715,6 +715,23 @@ func (v *VoiceConnection) SendOpusFrame(opus []byte) error {
 	return udp.Send(packet)
 }
 
+// PlayFile decodes a file with FFmpeg and plays it on this connection.
+func (v *VoiceConnection) PlayFile(ctx context.Context, path string, options ...FFmpegOption) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	source, err := NewFFmpegOpusSource(ctx, path, options...)
+	if err != nil {
+		return err
+	}
+	return v.Play(ctx, source)
+}
+
+// PlayOpus plays a sequence of pre-encoded 20 ms packets and flushes the decoder.
+func (v *VoiceConnection) PlayOpus(ctx context.Context, packets ...[]byte) error {
+	return v.Play(ctx, NewOpusPacketSource(packets...))
+}
+
 // Play streams an AudioSource with drift-corrected 20 ms pacing: frames are
 // scheduled against absolute deadlines, so a slow frame shortens the next
 // sleep instead of accumulating drift. It sends the speaking payload before

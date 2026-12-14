@@ -39,6 +39,11 @@ Feature surface:
   `MemoryFSMStorage`) with user/channel/guild/member/custom scopes,
   mirroring the Python `fsm` package concepts.
 
+## Shared REST methods
+
+See the [route list](../tools/routes.txt) and [request examples](../tools/README.md)
+for scheduled events, soundboard, voice states, threads, emoji and moderation.
+
 ## Quick start
 
 ```go
@@ -97,8 +102,8 @@ conn := vaidcord.NewVoiceConnection(vaidcord.VoiceServerInfo{
 if err := conn.Connect(ctx); err != nil { ... }
 
 // Play: ffmpeg decodes/encodes, Go demuxes Ogg pages and paces 20ms frames.
-source, _ := vaidcord.NewFFmpegOpusSource(ctx, "song.mp3")
-_ = conn.Play(ctx, source)
+if err := conn.PlayFile(ctx, "song.mp3"); err != nil { return err }
+// For pre-encoded 20 ms packets, use conn.PlayOpus(ctx, packets...).
 
 // Listen: decrypted inbound RTP as (userID, opus).
 _ = conn.Listen(ctx, func(frame vaidcord.VoiceFrame) {

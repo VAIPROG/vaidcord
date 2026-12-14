@@ -14,6 +14,7 @@ from .base import (
 from .builtin import (
     CommandFilter,
     CommandHelpFilter,
+    CommandObject,
     CommandSettingsFilter,
     CommandStartFilter,
     CustomFilter,
@@ -33,6 +34,7 @@ __all__ = [
     "run_filter",
     "run_filter_with_data",
     "CommandFilter",
+    "CommandObject",
     "CommandHelpFilter",
     "CommandSettingsFilter",
     "CommandStartFilter",

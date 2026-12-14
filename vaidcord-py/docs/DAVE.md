@@ -1,11 +1,19 @@
-# DAVE / MLS voice protocol
+# DAVE and MLS in voice calls
 
-The `vaidcord.voice.dave` subpackage implements the Discord
-[DAVE protocol](https://github.com/discord/dave-protocol/blob/main/protocol.md)
-state machine, frame ratchet, and AEAD pipeline. It is laid out so that it
-can be lifted into a standalone library — the package has no imports from
-the rest of vaidcord and a single optional dependency on
-[`cryptography`](https://pypi.org/project/cryptography/).
+Install `vaidcord[voice]` to use [davey](https://github.com/Snazzah/davey).
+The Python voice connection advertises the supported DAVE version during
+Identify. When Discord selects DAVE, the bot sends its MLS key package.
+It waits up to ten seconds for the sending key before transmitting audio.
+A timeout raises `TimeoutError`. When receiving audio, the bot uses the
+speaker's SSRC to find their Discord user ID and decrypt their Opus packets.
+
+If Discord closes the connection with code 4017, check that the interpreter
+running your bot can import `davey`. A custom `VoiceGatewayConfig.dave_backend`
+takes precedence over the native adapter.
+
+The [DAVE protocol](https://github.com/discord/dave-protocol/blob/main/protocol.md)
+defines the transition messages. The adapter handles the binary gateway
+framing in `native.py`. The reference backend below is for local experiments.
 
 ## Public surface
 
@@ -18,6 +26,7 @@ vaidcord.voice.dave
 │                   DaveCommit, DaveSenderInfo
 ├── state.py        DaveProtocolState (.snapshot() for diagnostics)
 ├── backend.py      DaveCryptoBackend Protocol, UnsupportedDaveBackend
+├── native.py       NativeDaveController for davey
 ├── controller.py   DaveProtocolController (gateway-facing state machine)
 ├── crypto/
 │   ├── kdf.py      HKDF Extract/Expand/Expand-Label (SHA-256)
@@ -62,7 +71,7 @@ assert plain == b"hello"
 The example at `examples/voice_dave_reference.py` runs the full opcode
 flow end-to-end with annotated output.
 
-## Wiring a real MLS backend
+## Writing a custom backend
 
 The DAVE controller talks only to the `DaveCryptoBackend` protocol. To
 plug in a multi-party MLS implementation, implement that protocol —

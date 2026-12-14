@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+import shlex
+from dataclasses import dataclass, field
 
 from vaidcord.types import Event
 
@@ -16,6 +17,21 @@ class CustomFilter(BaseFilter):
         return await run_filter(self.callback, event)
 
 
+@dataclass(frozen=True, slots=True)
+class CommandObject:
+    """A matched text command. The original spelling and raw arguments are preserved."""
+
+    prefix: str
+    command: str
+    args: str | None
+    mention: str | None = None
+
+    @property
+    def argv(self) -> list[str]:
+        """Split quoted arguments on demand. Unbalanced quotes raise ValueError."""
+        return shlex.split(self.args or "")
+
+
 @dataclass(frozen=True)
 class CommandFilter(BaseFilter):
     commands: tuple[str, ...]
@@ -23,18 +39,32 @@ class CommandFilter(BaseFilter):
     ignore_case: bool = True
     path: str = 'message.content'
 
+    _names: frozenset[str] = field(init=False, repr=False)
+    _prefixes: tuple[str, ...] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        names = frozenset(c.casefold() if self.ignore_case else c for c in self.commands)
+        object.__setattr__(self, "_names", names)
+        object.__setattr__(self, "_prefixes", tuple(sorted(self.prefixes, key=len, reverse=True)))
+
+    def parse(self, event: Event) -> CommandObject | None:
+        text = _resolve_path(event, self.path, "")
+        if not isinstance(text, str):
+            return None
+        parts = text.split(maxsplit=1)
+        if not parts:
+            return None
+        token = parts[0]
+        for prefix in self._prefixes:
+            if token.startswith(prefix):
+                name, _, mention = token[len(prefix):].partition("@")
+                if (name.casefold() if self.ignore_case else name) in self._names:
+                    args = parts[1] if len(parts) == 2 else None
+                    return CommandObject(prefix, name, args, mention or None)
+        return None
+
     async def __call__(self, event: Event) -> bool:
-        text = _resolve_path(event, self.path, '')
-        if not isinstance(text, str) or not text:
-            return False
-        token = text.strip().split(' ', 1)[0]
-        cmd_set = {c.lower() for c in self.commands} if self.ignore_case else set(self.commands)
-        for p in self.prefixes:
-            if token.startswith(p):
-                name = token[len(p):].split('@', 1)[0]
-                name = name.lower() if self.ignore_case else name
-                return name in cmd_set
-        return False
+        return self.parse(event) is not None
 
 
 class CommandStartFilter(CommandFilter):

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from .rtp import RTPPacket, parse_rtp_packet, strip_header_extension
+from .rtp import RTPPacket, media_payload, parse_rtp_packet
 
 __all__ = [
     "VoiceBox",
@@ -78,7 +78,7 @@ class VoiceBox(ABC):
         """Parse and decrypt a full inbound RTP datagram.
 
         Returns the parsed packet and the decrypted media payload with any
-        header-extension words already stripped.
+        header-extension words and RTP padding already stripped.
         """
         packet = parse_rtp_packet(data)
         if len(packet.payload) < 4:
@@ -86,7 +86,10 @@ class VoiceBox(ABC):
         ciphertext = packet.payload[:-4]
         nonce4 = packet.payload[-4:]
         plaintext = self._open(packet.header, ciphertext, nonce4)
-        return packet, strip_header_extension(packet, plaintext)
+        try:
+            return packet, media_payload(packet, plaintext)
+        except ValueError as exc:
+            raise VoiceDecryptionError("Invalid decrypted RTP framing") from exc
 
 
 class AeadAes256GcmRtpsize(VoiceBox):

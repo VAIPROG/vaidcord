@@ -1,3 +1,5 @@
+![VaidCord heroine, robot and project logo](docs/assets/vaidcord.png)
+
 # VaidCord Community SDK
 
 [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
@@ -6,34 +8,29 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/VAIPROG/vaidcord/vaidcord-go.svg)](https://pkg.go.dev/github.com/VAIPROG/vaidcord/vaidcord-go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-VaidCord is a community-driven Discord SDK initiative designed to provide a clean, modern developer experience across multiple languages.
+Build Discord bots in Python, Go or Rust. Start with a local HTTP request.
+You can run the example without a Discord account or bot token.
 
-## Repository layout
+```sh
+cd vaidcord-py
+uv run --locked python examples/local_stage.py
+```
 
-- `vaidcord-py/` — production Python SDK (`import vaidcord`): full
-  Discord API v10 REST coverage, resilient gateway (RESUME, zlib-stream
-  compression), complete voice protocol (playback **and** receive, all
-  encryption modes, bundled libopus binding), FSM, and a mock Discord
-  server with a real websocket gateway and browser ops console.
-- `vaidcord-go/` — Go SDK: Bot facade, resilient gateway, rate-limited
-  REST client, full voice transport (wire-compatible with Python), FSM.
-- `vaidcord-rust/` — Rust SDK: middleware + dispatcher, `Bot::builder()`
-  runner, resilient gateway, rate-limited REST client, full voice
-  transport (wire-compatible with Python, optional `opus` feature).
+You should see `42 Sound check` and `['US West']`. The example starts a
+mock server, reads a stage, tests an empty region list and shuts down.
 
-## Vision
+[Run all three clients locally](docs/local.md) · [Typed REST methods](tools/RESOURCES.md) · [Generate clients](tools/README.md)
 
-- **Developer-first architecture** inspired by mature bot frameworks.
-- **Composable routing** with filter-driven handler dispatch.
-- **Stateful workflows** with FSM middleware and pluggable storage.
-- **Voice as a first-class citizen** — bots can join, play (files or live
-  streams), and listen, with an identical wire format across languages.
-- **Testability by default** with first-class mock components, including
-  a self-hosted mock Discord (REST + gateway websocket + chaos tools).
+## Choose an SDK
 
-The Python SDK is the most complete; the Rust and Go SDKs share the same
-router / filter / dispatcher contract and the same voice wire format,
-verified by cross-language known-answer tests.
+| SDK | Start here | Voice support |
+| --- | --- | --- |
+| [Python](vaidcord-py/README.md) | [Examples](vaidcord-py/examples) and the [mock server](docs/local.md) | Playback, receive and a DAVE adapter |
+| [Go](vaidcord-go/) | [Examples](vaidcord-go/examples) | RTP transport and playback helpers |
+| [Rust](vaidcord-rust/) | [Examples](vaidcord-rust/examples) | RTP transport and optional Opus support |
+
+Go and Rust still need separate DAVE support for encrypted calls.
+The local stage example reads metadata over HTTP. It never joins a call.
 
 ## Documentation
 
@@ -50,8 +47,8 @@ verified by cross-language known-answer tests.
 
 ```bash
 cd vaidcord-py
-uv sync
-uv run python -m pytest -q
+uv sync --locked --extra dev --extra voice
+uv run --no-sync python -m pytest -q
 uv run python examples/mock_server_ui.py   # then open http://127.0.0.1:18080
 ```
 

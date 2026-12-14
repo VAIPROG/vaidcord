@@ -348,3 +348,77 @@ async def test_real_bot_connects_end_to_end(server: MockDiscordServer) -> None:
         with contextlib.suppress(asyncio.CancelledError):
             await run_task
         await bot.api_client.close()
+
+
+async def test_normal_and_super_reactions(server: MockDiscordServer) -> None:
+    from vaidcord import Bot
+    from vaidcord.types import EventType
+
+    bot = Bot(token="test", base_url=server.base_url, keep_raw_data=False)
+    try:
+        async with (
+            aiohttp.ClientSession() as session,
+            session.ws_connect(server.ws_url) as ws,
+        ):
+            await _recv(ws)
+            await _identify(ws, intents=1537)
+            mid = int((await bot.send_message(123, "test"))["id"])
+            created = await _recv(ws)
+            assert created["d"]["channel_type"] == 0
+            assert created["d"]["attachments"] == []
+            await bot.add_reaction(123, mid, "🧪")
+            await bot.add_reaction(123, mid, "🧪")
+            normal = await _recv(ws)
+            assert normal["d"]["type"] == 0 and not normal["d"]["burst"]
+            await server.inject_reaction(mid, "🧪", burst=True, colors=("#aa33ff",))
+            frame = await _recv(ws)
+            assert frame["t"] == "MESSAGE_REACTION_ADD"
+            event = await bot.parser.parse_event(
+                EventType.MESSAGE_REACTION_ADD, frame["d"]
+            )
+            assert event.reaction.is_super
+            assert event.reaction.message_author_id == 1
+            assert event.reaction.burst_colors == ("#aa33ff",)
+            assert event.reaction.raw_data == {}
+            summary = (await bot.fetch_message(123, mid)).reactions[0]
+            assert summary["count"] == 2
+            assert summary["count_details"] == {"normal": 1, "burst": 1}
+            assert summary["me"] and not summary["me_burst"]
+            assert [u.id for u in await bot.list_reactions(123, mid, "🧪")] == [1]
+            assert [u.id for u in await bot.list_super_reactions(123, mid, "🧪")] == [
+                2
+            ]
+            assert await bot.list_reactions(123, mid, "🧪", type=1, after=2) == []
+            await bot.delete_own_reaction(123, mid, "🧪")
+            removed = await _recv(ws)
+            assert removed["t"] == "MESSAGE_REACTION_REMOVE"
+            assert "member" not in removed["d"]
+            await bot.clear_reaction(123, mid, "🧪")
+            assert (await _recv(ws))["t"] == "MESSAGE_REACTION_REMOVE_EMOJI"
+            await bot.add_reaction(123, mid, "wave:987")
+            assert (await _recv(ws))["d"]["emoji"] == {"id": "987", "name": "wave"}
+            await bot.clear_reactions(123, mid)
+            assert (await _recv(ws))["t"] == "MESSAGE_REACTION_REMOVE_ALL"
+            assert (await bot.fetch_message(123, mid)).reactions == []
+    finally:
+        await bot.stop()
+
+
+async def test_sticker_and_reaction_snapshot(server: MockDiscordServer) -> None:
+    async with aiohttp.ClientSession() as session:
+        root = server.local_url + "api/mock/"
+        stickers = [{"id": "42", "name": "Wave", "format_type": 1}]
+        response = await session.post(
+            root + "messages", json={"sticker_items": stickers}
+        )
+        msg = await response.json()
+        assert msg["sticker_items"] == stickers
+        mid = msg["id"]
+        await server.inject_reaction(mid, "💜", burst=True)
+        state = await (await session.get(root + "state/export")).json()
+        await session.post(root + "reset")
+        assert (await session.post(root + "state/import", json=state)).status == 200
+        await session.patch(root + "current-user", json={"user_id": "2"})
+        assert server.messages[0]["reactions"][0]["me_burst"]
+        await server.inject_reaction(mid, "💜", burst=True, remove=True)
+        assert "reactions" not in server.messages[0]

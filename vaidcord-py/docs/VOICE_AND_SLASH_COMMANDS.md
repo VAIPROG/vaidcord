@@ -1,16 +1,162 @@
-# Voice API and Slash Commands
+# Voice and slash commands
 
-This guide covers:
+## Play a sound
 
-1. What the new Voice API provides
-2. How to stream/play audio
-3. How slash commands work
-4. Difference between slash commands and `on_message`
-5. What `command_dev_guild_id` is and when to use it
+Install `vaidcord[voice]`, FFmpeg and libopus. Give the bot View Channel,
+Connect and Speak in the target voice channel. If you set your own intents,
+include `GatewayIntent.GUILD_VOICE_STATES`.
 
-## Voice API: what is implemented
+After the bot receives READY, play a file and leave in one call.
 
-VaidCord includes a complete voice protocol implementation:
+```python
+frames = await bot.play_sound(guild_id, channel_id, "chime.wav")
+```
+
+To stay connected between tracks, use a context manager.
+
+```python
+async with bot.voice_channel(guild_id, channel_id) as call:
+    frames = await call.play_files("intro.wav", "episode.mp3")
+```
+
+Both helpers leave the channel if playback fails. They refuse to replace an
+existing call. Use `bot.voice.get(guild_id)` to find that call, or
+`await bot.leave_voice_channel(guild_id)` to end it. Frame counts exclude
+the five silence packets that follow each track.
+
+## Check audio locally
+
+Run this from `vaidcord-py` with FFmpeg and libopus installed.
+
+```bash
+uv run --locked --extra voice python examples/voice_check.py
+```
+
+The default run stays offline even if a bot token is present. It creates
+a quiet 0.8-second WAV, encodes 40 Opus frames and passes them through
+AES-GCM and XChaCha20-Poly1305 with temporary keys. The decoder checks
+for two rising notes near 523 Hz and 659 Hz. Expect two lines ending in
+`both notes verified`. The DAVE version printed here comes from the
+installed library. No remote participant has exchanged keys yet.
+
+For the local two-participant protocol test, run
+`uv run --locked --extra dev --extra voice pytest -q tests/test_voice_call.py`.
+It uses loopback WebSocket and UDP connections.
+
+## Check a live call
+
+Use a dedicated bot in a private test guild. Stop any other copy of that
+bot first. Give it View Channel, Connect and Speak in one ordinary voice
+channel. Have a listener join with headphones at a comfortable volume.
+
+Set these environment variables in the process running the check.
+
+| Variable | Value |
+| --- | --- |
+| `DISCORD_BOT_TOKEN` | Test bot token from a secret store. Keep it out of shell history and logs. |
+| `VAIDCORD_VOICE_GUILD_ID` | Server ID copied with Discord Developer Mode enabled |
+| `VAIDCORD_VOICE_CHANNEL_ID` | Voice channel ID in that server |
+
+Only the following command contacts Discord.
+
+```bash
+uv run --locked --extra voice python examples/voice_check.py --live
+```
+
+The script repeats the offline check first. It disables command sync, requests
+only guild and voice state events, and checks the channel type and guild
+before joining self-deafened. Stage channels need a separate speaker flow.
+The script attempts one playback and leaves. The live phase has a 90-second
+timeout, with up to 30 seconds for READY.
+
+| Last observation | What to check |
+| --- | --- |
+| No gateway READY | Check the bot token and gateway connectivity. |
+| READY but no join | Verify both IDs, channel type, permissions and outbound UDP access. |
+| Joined but no frame count | Save the transport mode, negotiated DAVE version and exception name. Never share keys or tokens. |
+| 40 frames sent but no sound | Check server mute, listener output and per-user volume. Repeat once with another listener. |
+
+Record a pass only when a listener hears both notes in order and sees the
+bot leave. A frame count confirms local sends. This test does not record
+participants or verify inbound audio.
+
+### Verify inbound audio without saving a recording
+
+Use a private channel where everyone has agreed to the check. Run this
+instead of the playback-only command.
+
+```bash
+uv run --locked --extra voice python examples/voice_check.py --live --receive
+```
+
+The bot joins with self-deafen off. After the chime, make a short sound
+when the terminal says `Listening`. The receiver counts decoded PCM frames
+for five seconds and reports dropped packets. It keeps no recording,
+transcript or speaker list. A positive count confirms decoding. It cannot
+tell you whether the sound was intelligible. If the count is zero, check
+the speaker's microphone, voice activation and mute state.
+
+### Save a short WAV for playback
+
+Use a private channel and get consent from everyone present. Enable
+Developer Mode in Discord and copy your own **user ID** from your profile.
+The channel ID and bot ID will not select your microphone.
+
+```bash
+read -rp "Discord user ID: " SPEAKER
+uv run --no-sync python -u examples/voice_check.py --live \
+  --record "$HOME/vaidcord-recordings" --speaker "$SPEAKER" --seconds 10
+```
+
+Wait for the chime and the recording prompt, then speak. The program
+prints the path to each WAV on the machine running the bot. Use
+`ffplay -nodisp -autoexit /path/to/file.wav` on a computer with audio
+output. If the bot runs on a remote host, copy the file to your computer
+first with `scp`.
+
+Repeat `--speaker USER_ID` for each consenting speaker. Each run creates a
+new private subdirectory. Unselected and unidentified speakers are skipped.
+The CLI accepts 1 to 60 seconds. It writes separate 48 kHz stereo WAV files
+with 16-bit samples. Pauses without received frames are omitted, so tracks
+can be shorter than the capture window and are not time-aligned. Keep these
+files private and delete them when the check is finished.
+
+### Read the receiver counters
+
+`Decoded` counts frames delivered to the PCM callback. `Dropped` counts
+packets rejected by the receiver. Neither number measures network loss.
+The check reports nonzero counters without printing audio or sender IDs.
+
+| Counter | Meaning |
+| --- | --- |
+| `RTP padding` | Authenticated packets with the RTP padding bit. The receiver removes the trailing padding before DAVE. |
+| `padding-only` | A subset of padded packets with no media. These do not count as drops. |
+| `dave_unencrypted` | DAVE rejected a frame without end-to-end protection. The receiver discards it and keeps listening. |
+| `dave_crypto` | Another DAVE decryption failure. |
+| `dave_payload` | A DAVE payload or speaker mapping was unavailable or invalid. |
+| `transport` | Transport authentication or decrypted RTP framing failed. |
+| `unexpected` | An unexpected receive or sink error. Check the exception log. |
+
+When troubleshooting, compare the counters with a listener's report of the
+two notes. Decoding incoming audio cannot confirm outbound playback.
+
+### When the bot appears in the channel but stays silent
+
+Discord uses HTTPS for REST and WSS for the two gateways. Voice discovery
+and media use a separate UDP socket. A bot can appear in the participant
+list before the first UDP reply arrives.
+
+If your network requires a trusted HTTP proxy, set `HTTPS_PROXY` for REST,
+`WSS_PROXY` for WebSockets and `VAIDCORD_TRUST_ENV=1` for the example.
+In your own code, pass `trust_env=True` to `Bot`. This enables aiohttp's
+environment and netrc settings. The default is off.
+
+These proxy settings do not carry UDP. If discovery reports
+`ConnectionRefusedError`, check whether the host permits outbound UDP and
+replies from the voice endpoint. Compare with the same command on a machine
+with direct UDP access. Changing audio codecs cannot fix discovery.
+
+## Voice transport
 
 - voice join coordination (`VOICE_STATE_UPDATE` + `VOICE_SERVER_UPDATE`)
 - voice websocket identify/resume, plus a persistent reader task with an
@@ -50,23 +196,16 @@ Main types:
 - `VoiceUDPClient`, `VoiceGatewayConfig`, `AudioBackendStatus`
 - `DaveProtocolController`, `DaveCryptoBackend`
 
-### Quick start: play a file and record the channel
+### Play a file and record selected speakers
 
 ```python
-from vaidcord.voice import FFmpegPCMAudio, WaveSink
-
-connection = await bot.join_voice_channel(GUILD_ID, CHANNEL_ID)
-
-# Play any format ffmpeg understands (file, URL, or pipe).
-player = connection.play(FFmpegPCMAudio("song.mp3"))
-await player.wait()
-
-# Record every speaker into per-user .wav files.
-connection.listen(WaveSink("./recordings"))
-...
-await connection.stop_listening()
-await connection.disconnect()
+async with bot.voice_channel(GUILD_ID, CHANNEL_ID, self_deaf=False) as call:
+    await call.play_file("chime.wav")
+    paths = await call.record_wav("~/vaidcord-recordings", user_ids=[SPEAKER_ID], seconds=10)
 ```
+
+The helper returns a list of paths, or an empty list if no selected speaker
+sent decodable audio. It stops its own listener even if the task is cancelled.
 
 ## Voice connection flow
 
@@ -92,7 +231,7 @@ Typical flow:
 - `play_file(path: str, ...)`
 - `send_silence_frames(...)`
 
-`play_file(...)` decodes common file formats through `ffmpeg`, encodes PCM into Opus frames with `opuslib`, sends encrypted RTP packets, and returns the number of Opus frames sent. If a file produces zero frames, it raises an explicit audio backend error.
+`play_file(...)` decodes common file formats through `ffmpeg`, encodes PCM into Opus frames with libopus, sends encrypted RTP packets, and returns the number of Opus frames sent. If a file produces zero frames, it raises an explicit audio backend error.
 
 For real playback install voice extras:
 
@@ -120,29 +259,9 @@ status.raise_for_playback()
 print(status)
 ```
 
-## Full example: play file in a voice channel
-
-See runnable example:
-
-- [examples/voice_showcase.py](../examples/voice_showcase.py)
-
-Key pattern:
-
-```python
-connection = await bot.join_voice_channel(guild_id=..., channel_id=...)
-await connection.play_file("examples/assets/Anamanaguchi_Miku-Ft_Hatsune_Miku.mp3", chunk_size=3840, frame_duration_ms=20)
-```
-
-Recommended lifecycle:
-
-- join voice
-- play stream/file
-- optionally send a silence tail (`send_silence_frames`) before stop
-- `await connection.close()`
-
-Included demo asset:
-
-- `examples/assets/Anamanaguchi_Miku-Ft_Hatsune_Miku.mp3`
+For lower-level streaming examples, see [voice_showcase.py](../examples/voice_showcase.py).
+When you manage a connection yourself, use `await connection.disconnect()` to
+leave the channel and close the transports.
 
 ## Slash commands: how they work
 
@@ -261,17 +380,10 @@ Available builders cover message layout/content components (`container`, `sectio
 3. Move stable commands to global scope (or explicit guild scopes)
 4. Keep voice playback logic separated from command handlers (service layer)
 
-## Current limits (important)
+## What the local tests cover
 
-The voice stack now covers the full send **and** receive path: handshake,
-RTP transport, Opus encode/decode (bundled libopus binding), all `_rtpsize`
-transport encryption modes in both directions, drift-corrected playback,
-per-user recording, reconnect/resume/failover, and a DAVE controller that
-can drive a configured `DaveCryptoBackend`. Channels that require Discord
-DAVE/E2EE still need a production MLS/libdave-compatible backend
-implementation; without one, VaidCord detects the DAVE path and fails fast
-with actionable diagnostics instead of silently closing.
-
-System requirements for media: `libopus` (`apt install libopus0`) and
-`ffmpeg` in `PATH` for file/URL sources; `pip install 'vaidcord[voice]'`
-for the encryption extras.
+[The call test](../tests/test_voice_call.py) starts a voice WebSocket and
+a UDP peer on localhost. Two DAVE participants exchange audio in both
+directions. It tests AES-GCM and XChaCha20-Poly1305 separately. Discord
+permissions, server routing and the listener's audio device require a live check.
+See [DAVE](DAVE.md) for key negotiation and custom backends.

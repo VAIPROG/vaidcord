@@ -26,6 +26,11 @@ pub mod filters;
 pub mod formatter;
 pub mod gateway;
 pub mod http;
+/// Typed parameters for generated REST methods.
+#[path = "resources_gen.rs"]
+pub mod resources;
+#[cfg(test)]
+mod resource_tests;
 pub mod middleware;
 pub mod models;
 pub mod router;

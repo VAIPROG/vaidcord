@@ -53,6 +53,7 @@ from vaidcord.errors import (
 from vaidcord.filters import (
     F,
     CommandFilter,
+    CommandObject,
     CommandHelpFilter,
     CommandSettingsFilter,
     CommandStartFilter,

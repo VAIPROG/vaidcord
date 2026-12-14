@@ -136,13 +136,14 @@ class OAuth2Token:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> OAuth2Token:
-        """Create OAuth2Token from dictionary."""
+        """Accept a Discord response or the dictionary returned by to_dict()."""
+        scope = data.get("scope") or []
         return cls(
             access_token=data["access_token"],
             token_type=data["token_type"],
             expires_in=data["expires_in"],
             refresh_token=data.get("refresh_token"),
-            scope=data.get("scope", "").split(),
+            scope=scope.split() if isinstance(scope, str) else list(scope),
             webhook=data.get("webhook"),
             guild=data.get("guild"),
             user=data.get("user"),
@@ -496,13 +497,17 @@ class OAuth2Client:
             headers=headers,
             proxy=self.config.proxy,
         ) as response:
-            if response.status != 200:
+            if response.status not in (200, 204):
                 error_data = await response.json()
                 raise OAuth2Error(
                     status=response.status,
                     code=error_data.get("code", 0),
                     message=error_data.get("message", "Unknown error"),
                 )
+
+            current = self._current_token
+            if current and token in (current.access_token, current.refresh_token):
+                self._current_token = None
 
     async def get_current_authorization(self, access_token: str) -> dict[str, Any]:
         """
@@ -573,7 +578,10 @@ class OAuth2Client:
             if self._current_token is None:
                 return None
 
-            if self._current_token.is_expired and self._current_token.refresh_token:
+            if self._current_token.is_expired:
+                if not self._current_token.refresh_token:
+                    self._current_token = None
+                    return None
                 try:
                     return await self.refresh_access_token(
                         self._current_token.refresh_token

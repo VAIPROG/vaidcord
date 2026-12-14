@@ -1,0 +1,47 @@
+{
+  "Emoji": {
+    "fields": {"id":"id?","name":"str?","roles":"ids?","require_colons":"bool?","managed":"bool?","animated":"bool?","available":"bool?"},
+    "example": {"id":"123456789012345682","name":"wave","roles":[],"animated":false,"available":true},
+    "routes": {"list_guild_emojis":{}, "get_guild_emoji":{"id":"emoji_id"}, "get_application_emoji":{"id":"emoji_id"}}
+  },
+  "GuildScheduledEvent": {
+    "fields": {"id":"id","guild_id":"id","channel_id":"id?","creator_id":"id?","name":"str","description":"str?","scheduled_start_time":"str","scheduled_end_time":"str?","privacy_level":"uint","status":"uint","entity_type":"uint","entity_id":"id?","user_count":"uint?","image":"str?"},
+    "example": {"id":"123456789012345683","guild_id":"999","channel_id":"42","name":"Listening party","scheduled_start_time":"2030-01-01T18:00:00Z","privacy_level":2,"status":1,"entity_type":2,"user_count":0},
+    "routes": {"list_scheduled_events":{"guild_id":"guild_id"}, "fetch_scheduled_event":{"guild_id":"guild_id","id":"event_id"}}
+  },
+  "Entitlement": {
+    "fields": {"id":"id","sku_id":"id","application_id":"id","user_id":"id?","guild_id":"id?","type":"uint","deleted":"bool","consumed":"bool?","starts_at":"str?","ends_at":"str?"},
+    "example": {"id":"123456789012345684","sku_id":"123456789012345681","application_id":"555","user_id":"77","type":8,"deleted":false,"starts_at":null,"ends_at":null},
+    "routes": {"list_entitlements":{"application_id":"application_id"}, "get_entitlement":{"application_id":"application_id","id":"entitlement_id"}}
+  },
+  "Subscription": {
+    "fields": {"id":"id","user_id":"id","sku_ids":"ids","entitlement_ids":"ids","renewal_sku_ids":"ids?","current_period_start":"str","current_period_end":"str","status":"uint","canceled_at":"str?","country":"str?"},
+    "example": {"id":"123456789012345685","user_id":"77","sku_ids":["123456789012345681"],"entitlement_ids":["123456789012345684"],"renewal_sku_ids":null,"current_period_start":"2030-01-01T00:00:00Z","current_period_end":"2030-02-01T00:00:00Z","status":0,"canceled_at":null},
+    "routes": {"list_sku_subscriptions":{}, "get_sku_subscription":{"id":"subscription_id"}}
+  },
+  "VoiceRegion": {
+    "fields": {"id":"str","name":"str","optimal":"bool","deprecated":"bool","custom":"bool"},
+    "example": {"id":"us-west","name":"US West","optimal":true,"deprecated":false,"custom":false},
+    "routes": {"list_voice_regions":{}, "list_guild_voice_regions":{}}
+  },
+  "StageInstance": {
+    "fields": {"id":"id","guild_id":"id","channel_id":"id","topic":"str","privacy_level":"uint","discoverable_disabled":"bool?","guild_scheduled_event_id":"id?"},
+    "example": {"id":"123456789012345678","guild_id":"999","channel_id":"123","topic":"Sound check","privacy_level":2,"discoverable_disabled":false,"guild_scheduled_event_id":null},
+    "routes": {"get_stage_instance":{"channel_id":"channel_id"}}
+  },
+  "SoundboardSound": {
+    "fields": {"sound_id":"id","name":"str","volume":"float","emoji_id":"id?","emoji_name":"str?","guild_id":"id?","available":"bool"},
+    "example": {"sound_id":"123456789012345679","name":"Bell","volume":0.75,"emoji_id":null,"emoji_name":"🔔","available":true},
+    "routes": {"list_default_soundboard_sounds":{}, "get_guild_soundboard_sound":{"guild_id":"guild_id","sound_id":"sound_id"}}
+  },
+  "Sticker": {
+    "fields": {"id":"id","name":"str","description":"str?","tags":"str","type":"uint","format_type":"uint","pack_id":"id?","available":"bool?","guild_id":"id?","sort_value":"uint?"},
+    "example": {"id":"123456789012345680","name":"Wave","description":null,"tags":"👋","type":2,"format_type":1,"available":true,"guild_id":"999"},
+    "routes": {"get_sticker":{"id":"sticker_id"}, "get_guild_sticker":{"guild_id":"guild_id","id":"sticker_id"}, "list_guild_stickers":{"guild_id":"guild_id"}}
+  },
+  "SKU": {
+    "fields": {"id":"id","type":"uint","application_id":"id","name":"str","slug":"str","flags":"uint"},
+    "example": {"id":"123456789012345681","type":5,"application_id":"555","name":"Studio","slug":"studio","flags":4},
+    "routes": {"list_skus":{"application_id":"application_id"}}
+  }
+}

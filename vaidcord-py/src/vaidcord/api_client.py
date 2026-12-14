@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any
 from urllib.parse import quote
 
@@ -9,7 +9,8 @@ import aiohttp
 from aiohttp import ClientSession
 
 from vaidcord.http import HTTPClient, HTTPConfig
-from vaidcord.types.resources import AttachmentFile
+from vaidcord.resources_gen import TypedResources
+from vaidcord.types.resources import AttachmentFile, Entitlement
 
 
 class APIClient:
@@ -24,6 +25,7 @@ class APIClient:
         session_provider: Callable[[], Awaitable[ClientSession]] | None = None,
         session_closer: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        self.typed = TypedResources(self)
         self._http = HTTPClient(
             HTTPConfig(token=token, base_url=base_url, api_version=api_version),
             session_provider=session_provider,
@@ -81,6 +83,13 @@ class APIClient:
 
     async def request(self, method: str, endpoint: str, **kwargs: Any) -> dict[str, Any]:
         endpoint = self._normalize_endpoint(endpoint)
+        # aiohttp rejects Python bools in query strings. Discord expects lowercase literals.
+        params = kwargs.get("params")
+        if isinstance(params, dict) and any(isinstance(v, bool) for v in params.values()):
+            kwargs["params"] = {
+                key: str(value).lower() if isinstance(value, bool) else value
+                for key, value in params.items()
+            }
         return await self._http.request(method, endpoint, **kwargs)
 
     async def get(self, endpoint: str, **kwargs: Any) -> dict[str, Any]:
@@ -903,6 +912,40 @@ class APIClient:
     # ------------------------------------------------------------------ #
     # Entitlements & Monetization                                        #
     # ------------------------------------------------------------------ #
+
+    async def iter_entitlements(
+        self,
+        application_id: int,
+        *,
+        page_size: int = 100,
+        before: int | None = None,
+        user_id: int | None = None,
+        guild_id: int | None = None,
+        sku_ids: Sequence[int] | None = None,
+        exclude_ended: bool | None = None,
+        exclude_deleted: bool | None = None,
+    ) -> AsyncIterator[Entitlement]:
+        """Walk backward through entitlement IDs, fetching one page at a time."""
+        if not 1 <= page_size <= 100:
+            raise ValueError("page_size must be between 1 and 100")
+        if sku_ids is not None and not sku_ids:
+            return
+        skus = ",".join(map(str, sku_ids)) if sku_ids else None
+        while True:
+            page = await self.typed.list_entitlements(
+                application_id, before=before, limit=page_size, user_id=user_id,
+                guild_id=guild_id, sku_ids=skus, exclude_ended=exclude_ended,
+                exclude_deleted=exclude_deleted,
+            )
+            if not page:
+                return
+            if before is not None and any(item.id >= before for item in page):
+                raise RuntimeError("Entitlement page did not respect the before cursor")
+            for item in page:
+                yield item
+            if len(page) < page_size:
+                return
+            before = min(item.id for item in page)
 
     async def list_entitlements(self, application_id: int | str, **params: Any) -> list[dict[str, Any]]:
         """List entitlements. Route: GET /applications/{application_id}/entitlements.

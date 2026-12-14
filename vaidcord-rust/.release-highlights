@@ -1,6 +1,4 @@
-Middleware + standalone Dispatcher with precomposed chains (O(1) hot path)
-Resilient gateway: RESUME, backoff, close-code policy, typed Intents
-Voice transport wire-compatible with vaidcord-py (all 3 cipher modes)
-Rate-limited, retrying REST client with the common endpoint set
-Bot::builder() runner facade wiring gateway dispatch into routers
-Optional `opus` feature for native Opus encode/decode via libopus
+Call 112 generated REST methods with typed query options
+Read typed responses from 18 endpoints without losing snowflake IDs
+Send timed Opus frames with RtpSession playback helpers
+Try a stage request against the local Python mock server
