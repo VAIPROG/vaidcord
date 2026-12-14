@@ -44,8 +44,18 @@ def components_v2_message(
     flags: int = 0,
     allowed_mentions: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if len(components) > 40:
-        raise ValueError("Discord Components V2 messages allow up to 40 total components")
+    # Discord counts rows, nested components and section accessories individually.
+    pending = list(components)
+    count = 0
+    while pending:
+        component = pending.pop()
+        count += 1
+        if count > 40:
+            raise ValueError("Discord Components V2 messages allow up to 40 total components")
+        pending.extend(component.get("components", []))
+        for key in ("accessory", "component"):
+            if component.get(key) is not None:
+                pending.append(component[key])
     payload: dict[str, Any] = {"flags": flags | IS_COMPONENTS_V2, "components": components}
     if allowed_mentions is not None:
         payload["allowed_mentions"] = allowed_mentions

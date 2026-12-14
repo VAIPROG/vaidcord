@@ -720,3 +720,84 @@ async def test_manager_registers_and_forgets_connections() -> None:
     await manager.disconnect(10)
     assert manager.get(10) is None
     assert bot.runtime.payloads[-1]["d"]["channel_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_voice_resume_requires_new_ack_and_keeps_udp():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import aiohttp
+
+    connection = make_connection()
+    connection.ready = VoiceReady(ssrc=32, ip="127.0.0.1", port=1234, modes=())
+    connection._last_sequence = 17
+    previous = AsyncMock()
+    previous.closed = False
+    connection._ws = previous
+    udp = connection.udp = AsyncMock()
+    frames = asyncio.Queue()
+
+    class Socket:
+        closed = False
+        send_json = AsyncMock()
+        close = AsyncMock()
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            return await frames.get()
+
+    ws = Socket()
+    session = SimpleNamespace(ws_connect=AsyncMock(return_value=ws))
+    connection.bot._create_session = AsyncMock(return_value=session)
+    connection._resumed_event.set()
+    task = asyncio.create_task(connection.reconnect(wait_timeout=2))
+    await asyncio.sleep(0)
+    assert not task.done()
+    frames.put_nowait(aiohttp.WSMessage(aiohttp.WSMsgType.BINARY, b"\x00\x12\x0c", ""))
+    frames.put_nowait(
+        aiohttp.WSMessage(aiohttp.WSMsgType.TEXT, '{"op":9,"seq":19}', "")
+    )
+    await task
+    previous.close.assert_awaited_once()
+    ws.send_json.assert_awaited_once_with(
+        {
+            "op": 7,
+            "d": {
+                "session_id": "session",
+                "server_id": "10",
+                "token": "token",
+                "seq_ack": 17,
+            },
+        }
+    )
+    assert connection._resumed_event.is_set() and connection._last_sequence == 19
+    assert connection.udp is udp
+    udp.close.assert_not_awaited()
+    await connection.close()
+    udp.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_voice_rejoin_uses_new_endpoint_and_session():
+    from unittest.mock import AsyncMock, call
+
+    connection = make_connection()
+    connection._reconnect_transport = AsyncMock(side_effect=[TimeoutError, None, None])
+    await connection._attempt_reconnect(VoiceCloseAction.RESUME)
+    assert connection._reconnect_transport.await_args_list == [
+        call(resume=True),
+        call(resume=False),
+    ]
+    server = VoiceServerUpdate(guild_id=10, token="renewed", endpoint="new.example")
+    state = VoiceState(guild_id=10, channel_id=20, user_id=30, session_id="new")
+    connection.bot.voice = AsyncMock()
+    connection.bot.voice.request_join.return_value = (state, server)
+    old = connection.udp = AsyncMock()
+    await connection._attempt_reconnect(VoiceCloseAction.REJOIN)
+    old.close.assert_awaited_once()
+    assert connection.server == server and connection.state == state
+    assert connection.udp is None
+    connection._reconnect_transport.assert_awaited_with(resume=False, wait_timeout=30)

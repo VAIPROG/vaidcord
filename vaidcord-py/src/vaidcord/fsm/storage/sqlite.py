@@ -25,6 +25,16 @@ class SQLiteFSMStorage:
         )
         self._conn.commit()
 
+    async def close(self) -> None:
+        """Release the SQLite connection. Safe to call more than once."""
+        self._conn.close()
+
+    async def __aenter__(self) -> SQLiteFSMStorage:
+        return self
+
+    async def __aexit__(self, *exc: Any) -> None:
+        await self.close()
+
     @staticmethod
     def _key_text(key: StorageKey) -> str:
         payload: dict[str, Any] = {

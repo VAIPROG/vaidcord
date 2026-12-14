@@ -15,21 +15,21 @@ from vaidcord.fsm import (
 
 @pytest.mark.asyncio
 async def test_sqlite_storage_roundtrip() -> None:
-    storage = SQLiteFSMStorage()
-    key = StorageKey.member(guild_id=1, user_id=2)
+    async with SQLiteFSMStorage() as storage:
+        key = StorageKey.member(guild_id=1, user_id=2)
 
-    await storage.set_state(key, "step:1")
-    await storage.set_data(key, {"name": "alice"})
+        await storage.set_state(key, "step:1")
+        await storage.set_data(key, {"name": "alice"})
 
-    assert await storage.get_state(key) == "step:1"
-    assert await storage.get_data(key) == {"name": "alice"}
+        assert await storage.get_state(key) == "step:1"
+        assert await storage.get_data(key) == {"name": "alice"}
 
-    await storage.update_data(key, age=20)
-    assert await storage.get_data(key) == {"name": "alice", "age": 20}
+        await storage.update_data(key, age=20)
+        assert await storage.get_data(key) == {"name": "alice", "age": 20}
 
-    await storage.clear(key)
-    assert await storage.get_state(key) is None
-    assert await storage.get_data(key) == {}
+        await storage.clear(key)
+        assert await storage.get_state(key) is None
+        assert await storage.get_data(key) == {}
 
 
 @pytest.mark.asyncio
