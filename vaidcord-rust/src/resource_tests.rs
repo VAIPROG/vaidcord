@@ -107,3 +107,14 @@ fn typed_examples_decode_without_losing_snowflakes() {
     let sku: SKU = serde_json::from_value(example("SKU")).unwrap();
     assert_eq!(sku.flags, 4);
 }
+
+#[test]
+fn typed_subscription_keeps_id_arrays() {
+    let models: serde_json::Value =
+        serde_json::from_str(include_str!("../../tools/models.json")).unwrap();
+    let sub: Subscription =
+        serde_json::from_value(models["Subscription"]["example"].clone()).unwrap();
+    assert_eq!(sub.sku_ids, ["123456789012345681"]);
+    assert_eq!(sub.renewal_sku_ids, None);
+    assert_eq!(sub.status, 0);
+}

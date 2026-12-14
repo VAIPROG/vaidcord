@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any
 from urllib.parse import quote
 
@@ -10,7 +10,7 @@ from aiohttp import ClientSession
 
 from vaidcord.http import HTTPClient, HTTPConfig
 from vaidcord.resources_gen import TypedResources
-from vaidcord.types.resources import AttachmentFile
+from vaidcord.types.resources import AttachmentFile, Entitlement
 
 
 class APIClient:
@@ -912,6 +912,40 @@ class APIClient:
     # ------------------------------------------------------------------ #
     # Entitlements & Monetization                                        #
     # ------------------------------------------------------------------ #
+
+    async def iter_entitlements(
+        self,
+        application_id: int,
+        *,
+        page_size: int = 100,
+        before: int | None = None,
+        user_id: int | None = None,
+        guild_id: int | None = None,
+        sku_ids: Sequence[int] | None = None,
+        exclude_ended: bool | None = None,
+        exclude_deleted: bool | None = None,
+    ) -> AsyncIterator[Entitlement]:
+        """Walk backward through entitlement IDs, fetching one page at a time."""
+        if not 1 <= page_size <= 100:
+            raise ValueError("page_size must be between 1 and 100")
+        if sku_ids is not None and not sku_ids:
+            return
+        skus = ",".join(map(str, sku_ids)) if sku_ids else None
+        while True:
+            page = await self.typed.list_entitlements(
+                application_id, before=before, limit=page_size, user_id=user_id,
+                guild_id=guild_id, sku_ids=skus, exclude_ended=exclude_ended,
+                exclude_deleted=exclude_deleted,
+            )
+            if not page:
+                return
+            if before is not None and any(item.id >= before for item in page):
+                raise RuntimeError("Entitlement page did not respect the before cursor")
+            for item in page:
+                yield item
+            if len(page) < page_size:
+                return
+            before = min(item.id for item in page)
 
     async def list_entitlements(self, application_id: int | str, **params: Any) -> list[dict[str, Any]]:
         """List entitlements. Route: GET /applications/{application_id}/entitlements.

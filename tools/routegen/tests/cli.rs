@@ -163,3 +163,24 @@ fn typed_routes_share_examples_and_reject_invalid_bindings() {
         assert_eq!(fs::read_to_string(&py).unwrap(), "stale");
     }
 }
+
+#[test]
+fn typed_query_and_snowflake_arrays() {
+    let p = Project::new("arrays");
+    p.schema("list_items GET /items/{guild_id} - list active:bool\n");
+    let file = p.0.join("tools/models.json");
+    let mut model = serde_json::json!({"Item":{
+        "fields":{"roles":"ids?"},
+        "example":{"roles":["123456789012345681"]},
+        "routes":{"list_items":{}}
+    }});
+    fs::write(&file, model.to_string()).unwrap();
+    let doc: Value = serde_json::from_str(&p.ok(&["--openapi"])).unwrap();
+    assert_eq!(
+        doc["components"]["schemas"]["Item"]["properties"]["roles"]["items"]["type"],
+        "string"
+    );
+    model["Item"]["example"]["roles"] = serde_json::json!(["123", 12]);
+    fs::write(&file, model.to_string()).unwrap();
+    assert!(!p.run(&["--validate"]).status.success());
+}

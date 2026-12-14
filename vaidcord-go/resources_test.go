@@ -15,6 +15,23 @@ import (
 )
 
 func TestResourceContracts(t *testing.T) {
+	schema, err := os.ReadFile("../tools/models.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var models map[string]struct {
+		Example json.RawMessage
+		Routes  map[string]json.RawMessage
+	}
+	if err := json.Unmarshal(schema, &models); err != nil {
+		t.Fatal(err)
+	}
+	examples := map[string]string{}
+	for _, model := range models {
+		for op := range model.Routes {
+			examples[op] = string(model.Example)
+		}
+	}
 	routes, err := os.ReadFile("../tools/routes.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +68,9 @@ func TestResourceContracts(t *testing.T) {
 					t.Fatal("unexpected body")
 				}
 				status, response := 200, `{"id":"42"}`
+				if calls == 2 {
+					response = examples[fields[0]]
+				}
 				switch fields[4] {
 				case "list":
 					response = "[" + response + "]"
@@ -113,6 +133,24 @@ func TestResourceContracts(t *testing.T) {
 					t.Fatal("response lost")
 				}
 			}
+			if _, ok := examples[fields[0]]; ok {
+				typed := reflect.ValueOf(client).MethodByName(name + "Typed")
+				if !typed.IsValid() {
+					t.Fatalf("missing %sTyped", name)
+				}
+				values := typed.Call(args)
+				if calls != 2 || !values[1].IsNil() {
+					t.Fatalf("typed calls=%d, err=%v", calls, values[1].Interface())
+				}
+				item := values[0]
+				if fields[4] == "list" {
+					item = item.Index(0)
+				}
+				if item.Kind() != reflect.Struct || item.IsZero() {
+					t.Fatal("missing typed response")
+				}
+			}
+
 		})
 	}
 }
@@ -180,5 +218,18 @@ func TestTypedResourceResponses(t *testing.T) {
 	sounds, err := client.ListDefaultSoundboardSoundsTyped(ctx)
 	if err != nil || len(sounds) != 1 || sounds[0].Volume != 0.75 || sounds[0].GuildID != nil {
 		t.Fatal(sounds, err)
+	}
+}
+
+func TestTypedQueryPreservesFalse(t *testing.T) {
+	client := NewClient(Config{Token: "test"}, &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.RawQuery != "exclude_deleted=false&sku_ids=11%2C22" {
+			t.Fatal(r.URL)
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`[{"id":"123456789012345681","deleted":false}]`))}, nil
+	})})
+	rows, err := client.ListEntitlementsTyped(context.Background(), "42", ListEntitlementsQuery{ExcludeDeleted: QueryParam(false), SKUIDs: QueryParam("11,22")})
+	if err != nil || len(rows) != 1 || rows[0].ID != "123456789012345681" || rows[0].Deleted {
+		t.Fatal(rows, err)
 	}
 }

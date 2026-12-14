@@ -84,3 +84,50 @@ restores the previous response even when an assertion fails.
 These checks exercise HTTP paths and decoding. They cannot confirm permissions,
 audio delivery or live Discord behavior. See the [integration tests](../vaidcord-py/tests/test_typed_resources.py)
 for more cases and [RouteGen](../tools/README.md) to add an endpoint.
+
+## Page through entitlements
+
+An entitlement records access to a SKU. A bot might use these records to
+list purchases for a user. In the Python example, try this inside the
+`try` block with the existing `api` and `server`.
+
+```python
+rows = [
+    {"id": str(i), "sku_id": "22", "user_id": "77", "deleted": False}
+    for i in range(101, 106)
+]
+with server.override_resource("list_entitlements", *rows):
+    async for purchase in api.iter_entitlements(42, user_id=77, sku_ids=[22], page_size=2):
+        print(purchase.id)
+```
+
+The mock returns 105 and 104, then 103 and 102, then 101. The iterator
+requests the next page only when you need it. Use a page size from 1 to 100.
+To resume after processing ID 103, pass `before=103`. An empty `sku_ids=[]`
+matches nothing and skips the request. Omit the argument to include every SKU.
+
+For a single page, use `api.typed.list_entitlements(42, sku_ids="21,22", limit=2)`.
+The raw and typed single-page methods take a comma-separated string.
+Go and Rust use the same query structures as their raw methods.
+
+```go
+rows, err := client.ListEntitlementsTyped(ctx, "42", vc.ListEntitlementsQuery{
+    SKUIDs: vc.QueryParam("21,22"),
+    ExcludeDeleted: vc.QueryParam(false),
+})
+```
+
+```rust
+use vaidcord::resources::ListEntitlementsQuery;
+
+let rows = client.list_entitlements_typed(42, &ListEntitlementsQuery {
+    sku_ids: Some("21,22".into()),
+    exclude_deleted: Some(false),
+    ..Default::default()
+}).await?;
+```
+
+The mock filters by user, guild, SKU and deletion status. It sorts numeric
+IDs before applying the page limit. It does not calculate expiry from
+`ends_at` or simulate billing. A returned record alone does not establish
+that a user still has access.

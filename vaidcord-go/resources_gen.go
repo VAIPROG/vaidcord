@@ -12,6 +12,46 @@ import (
 // QueryParam keeps an explicit zero, false or empty string distinct from omission.
 func QueryParam[T any](value T) *T { return &value }
 
+type Emoji struct {
+	Animated      *bool     `json:"animated"`
+	Available     *bool     `json:"available"`
+	ID            *string   `json:"id"`
+	Managed       *bool     `json:"managed"`
+	Name          *string   `json:"name"`
+	RequireColons *bool     `json:"require_colons"`
+	Roles         *[]string `json:"roles"`
+}
+
+type Entitlement struct {
+	ApplicationID string  `json:"application_id"`
+	Consumed      *bool   `json:"consumed"`
+	Deleted       bool    `json:"deleted"`
+	EndsAt        *string `json:"ends_at"`
+	GuildID       *string `json:"guild_id"`
+	ID            string  `json:"id"`
+	SKUID         string  `json:"sku_id"`
+	StartsAt      *string `json:"starts_at"`
+	Type          uint64  `json:"type"`
+	UserID        *string `json:"user_id"`
+}
+
+type GuildScheduledEvent struct {
+	ChannelID          *string `json:"channel_id"`
+	CreatorID          *string `json:"creator_id"`
+	Description        *string `json:"description"`
+	EntityID           *string `json:"entity_id"`
+	EntityType         uint64  `json:"entity_type"`
+	GuildID            string  `json:"guild_id"`
+	ID                 string  `json:"id"`
+	Image              *string `json:"image"`
+	Name               string  `json:"name"`
+	PrivacyLevel       uint64  `json:"privacy_level"`
+	ScheduledEndTime   *string `json:"scheduled_end_time"`
+	ScheduledStartTime string  `json:"scheduled_start_time"`
+	Status             uint64  `json:"status"`
+	UserCount          *uint64 `json:"user_count"`
+}
+
 type SKU struct {
 	ApplicationID string `json:"application_id"`
 	Flags         uint64 `json:"flags"`
@@ -52,6 +92,19 @@ type Sticker struct {
 	SortValue   *uint64 `json:"sort_value"`
 	Tags        string  `json:"tags"`
 	Type        uint64  `json:"type"`
+}
+
+type Subscription struct {
+	CanceledAt         *string   `json:"canceled_at"`
+	Country            *string   `json:"country"`
+	CurrentPeriodEnd   string    `json:"current_period_end"`
+	CurrentPeriodStart string    `json:"current_period_start"`
+	EntitlementIDs     []string  `json:"entitlement_ids"`
+	ID                 string    `json:"id"`
+	RenewalSKUIDs      *[]string `json:"renewal_sku_ids"`
+	SKUIDs             []string  `json:"sku_ids"`
+	Status             uint64    `json:"status"`
+	UserID             string    `json:"user_id"`
 }
 
 type VoiceRegion struct {
@@ -149,6 +202,13 @@ func (c *Client) GetGuildBan(ctx context.Context, guildID string, userID string)
 // ListGuildEmojis calls GET /guilds/{guild_id}/emojis.
 func (c *Client) ListGuildEmojis(ctx context.Context, guildID string) ([]map[string]any, error) {
 	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/emojis", nil, &data)
+	return data, err
+}
+
+// ListGuildEmojisTyped calls GET /guilds/{guild_id}/emojis.
+func (c *Client) ListGuildEmojisTyped(ctx context.Context, guildID string) ([]Emoji, error) {
+	var data []Emoji
 	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/emojis", nil, &data)
 	return data, err
 }
@@ -266,6 +326,13 @@ func (c *Client) GetGuildEmoji(ctx context.Context, guildID string, emojiID stri
 	return data, err
 }
 
+// GetGuildEmojiTyped calls GET /guilds/{guild_id}/emojis/{emoji_id}.
+func (c *Client) GetGuildEmojiTyped(ctx context.Context, guildID string, emojiID string) (Emoji, error) {
+	var data Emoji
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/emojis/"+url.PathEscape(emojiID), nil, &data)
+	return data, err
+}
+
 // CreateGuildEmoji calls POST /guilds/{guild_id}/emojis.
 func (c *Client) CreateGuildEmoji(ctx context.Context, guildID string, payload map[string]any) (map[string]any, error) {
 	var data map[string]any
@@ -295,6 +362,13 @@ func (c *Client) ListApplicationEmojis(ctx context.Context, applicationID string
 // GetApplicationEmoji calls GET /applications/{application_id}/emojis/{emoji_id}.
 func (c *Client) GetApplicationEmoji(ctx context.Context, applicationID string, emojiID string) (map[string]any, error) {
 	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/applications/"+url.PathEscape(applicationID)+"/emojis/"+url.PathEscape(emojiID), nil, &data)
+	return data, err
+}
+
+// GetApplicationEmojiTyped calls GET /applications/{application_id}/emojis/{emoji_id}.
+func (c *Client) GetApplicationEmojiTyped(ctx context.Context, applicationID string, emojiID string) (Emoji, error) {
+	var data Emoji
 	err := c.DoJSON(ctx, http.MethodGet, "/applications/"+url.PathEscape(applicationID)+"/emojis/"+url.PathEscape(emojiID), nil, &data)
 	return data, err
 }
@@ -445,6 +519,13 @@ func (c *Client) GetEntitlement(ctx context.Context, applicationID string, entit
 	return data, err
 }
 
+// GetEntitlementTyped calls GET /applications/{application_id}/entitlements/{entitlement_id}.
+func (c *Client) GetEntitlementTyped(ctx context.Context, applicationID string, entitlementID string) (Entitlement, error) {
+	var data Entitlement
+	err := c.DoJSON(ctx, http.MethodGet, "/applications/"+url.PathEscape(applicationID)+"/entitlements/"+url.PathEscape(entitlementID), nil, &data)
+	return data, err
+}
+
 // ConsumeEntitlement calls POST /applications/{application_id}/entitlements/{entitlement_id}/consume.
 func (c *Client) ConsumeEntitlement(ctx context.Context, applicationID string, entitlementID string) error {
 	return c.DoJSON(ctx, http.MethodPost, "/applications/"+url.PathEscape(applicationID)+"/entitlements/"+url.PathEscape(entitlementID)+"/consume", nil, nil)
@@ -479,6 +560,13 @@ func (c *Client) ListSkusTyped(ctx context.Context, applicationID string) ([]SKU
 // GetSKUSubscription calls GET /skus/{sku_id}/subscriptions/{subscription_id}.
 func (c *Client) GetSKUSubscription(ctx context.Context, skuID string, subscriptionID string) (map[string]any, error) {
 	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/skus/"+url.PathEscape(skuID)+"/subscriptions/"+url.PathEscape(subscriptionID), nil, &data)
+	return data, err
+}
+
+// GetSKUSubscriptionTyped calls GET /skus/{sku_id}/subscriptions/{subscription_id}.
+func (c *Client) GetSKUSubscriptionTyped(ctx context.Context, skuID string, subscriptionID string) (Subscription, error) {
+	var data Subscription
 	err := c.DoJSON(ctx, http.MethodGet, "/skus/"+url.PathEscape(skuID)+"/subscriptions/"+url.PathEscape(subscriptionID), nil, &data)
 	return data, err
 }
@@ -902,6 +990,21 @@ func (c *Client) ListScheduledEvents(ctx context.Context, guildID string, opts L
 	return data, err
 }
 
+// ListScheduledEventsTyped calls GET /guilds/{guild_id}/scheduled-events.
+func (c *Client) ListScheduledEventsTyped(ctx context.Context, guildID string, opts ListScheduledEventsQuery) ([]GuildScheduledEvent, error) {
+	path := "/guilds/" + url.PathEscape(guildID) + "/scheduled-events"
+	params := url.Values{}
+	if opts.WithUserCount != nil {
+		params.Set("with_user_count", fmt.Sprint(*opts.WithUserCount))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data []GuildScheduledEvent
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
 // FetchScheduledEventQuery holds query parameters for FetchScheduledEvent. Nil fields are omitted.
 type FetchScheduledEventQuery struct {
 	WithUserCount *bool
@@ -918,6 +1021,21 @@ func (c *Client) FetchScheduledEvent(ctx context.Context, guildID string, eventI
 		path += "?" + params.Encode()
 	}
 	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// FetchScheduledEventTyped calls GET /guilds/{guild_id}/scheduled-events/{event_id}.
+func (c *Client) FetchScheduledEventTyped(ctx context.Context, guildID string, eventID string, opts FetchScheduledEventQuery) (GuildScheduledEvent, error) {
+	path := "/guilds/" + url.PathEscape(guildID) + "/scheduled-events/" + url.PathEscape(eventID)
+	params := url.Values{}
+	if opts.WithUserCount != nil {
+		params.Set("with_user_count", fmt.Sprint(*opts.WithUserCount))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data GuildScheduledEvent
 	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
 	return data, err
 }
@@ -970,6 +1088,42 @@ func (c *Client) ListEntitlements(ctx context.Context, applicationID string, opt
 	return data, err
 }
 
+// ListEntitlementsTyped calls GET /applications/{application_id}/entitlements.
+func (c *Client) ListEntitlementsTyped(ctx context.Context, applicationID string, opts ListEntitlementsQuery) ([]Entitlement, error) {
+	path := "/applications/" + url.PathEscape(applicationID) + "/entitlements"
+	params := url.Values{}
+	if opts.UserID != nil {
+		params.Set("user_id", fmt.Sprint(*opts.UserID))
+	}
+	if opts.SKUIDs != nil {
+		params.Set("sku_ids", fmt.Sprint(*opts.SKUIDs))
+	}
+	if opts.Before != nil {
+		params.Set("before", fmt.Sprint(*opts.Before))
+	}
+	if opts.After != nil {
+		params.Set("after", fmt.Sprint(*opts.After))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if opts.GuildID != nil {
+		params.Set("guild_id", fmt.Sprint(*opts.GuildID))
+	}
+	if opts.ExcludeEnded != nil {
+		params.Set("exclude_ended", fmt.Sprint(*opts.ExcludeEnded))
+	}
+	if opts.ExcludeDeleted != nil {
+		params.Set("exclude_deleted", fmt.Sprint(*opts.ExcludeDeleted))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data []Entitlement
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
 // ListSKUSubscriptionsQuery holds query parameters for ListSKUSubscriptions. Nil fields are omitted.
 type ListSKUSubscriptionsQuery struct {
 	Before *string
@@ -998,6 +1152,30 @@ func (c *Client) ListSKUSubscriptions(ctx context.Context, skuID string, opts Li
 		path += "?" + params.Encode()
 	}
 	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// ListSKUSubscriptionsTyped calls GET /skus/{sku_id}/subscriptions.
+func (c *Client) ListSKUSubscriptionsTyped(ctx context.Context, skuID string, opts ListSKUSubscriptionsQuery) ([]Subscription, error) {
+	path := "/skus/" + url.PathEscape(skuID) + "/subscriptions"
+	params := url.Values{}
+	if opts.Before != nil {
+		params.Set("before", fmt.Sprint(*opts.Before))
+	}
+	if opts.After != nil {
+		params.Set("after", fmt.Sprint(*opts.After))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if opts.UserID != nil {
+		params.Set("user_id", fmt.Sprint(*opts.UserID))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data []Subscription
 	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
 	return data, err
 }

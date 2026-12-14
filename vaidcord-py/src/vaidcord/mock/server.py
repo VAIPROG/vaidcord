@@ -302,6 +302,34 @@ class MockDiscordServer:
         for item in items:
             for key, param in bindings.items():
                 item[key] = request.match_info[param]
+        if operation in {"list_scheduled_events", "fetch_scheduled_event"}:
+            if request.query.get("with_user_count") != "true":
+                for item in items:
+                    item.pop("user_count", None)
+        if operation in {"list_entitlements", "list_sku_subscriptions"}:
+            query = request.query
+            for key in ("user_id", "guild_id"):
+                if key in query:
+                    items = [row for row in items if str(row.get(key)) == query[key]]
+            if operation == "list_entitlements":
+                if "sku_ids" in query:
+                    skus = set(query["sku_ids"].split(","))
+                    items = [row for row in items if str(row.get("sku_id")) in skus]
+                if query.get("exclude_deleted", "true") == "true":
+                    items = [row for row in items if not row.get("deleted")]
+            try:
+                for cursor in ("before", "after", "limit"):
+                    if cursor in query and not query[cursor].isdecimal():
+                        raise ValueError(cursor)
+                if "before" in query:
+                    items = [row for row in items if int(row["id"]) < int(query["before"])]
+                if "after" in query:
+                    items = [row for row in items if int(row["id"]) > int(query["after"])]
+                items.sort(key=lambda row: int(row["id"]), reverse="after" not in query)
+                if "limit" in query:
+                    items = items[:int(query["limit"])]
+            except (KeyError, TypeError, ValueError):
+                return web.json_response({"message": "Invalid cursor, limit or fixture ID"}, status=400)
         return web.json_response(items if many else items[0])
 
     def _record_request(

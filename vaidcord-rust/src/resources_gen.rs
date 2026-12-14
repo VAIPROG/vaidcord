@@ -120,6 +120,49 @@ pub struct GetScheduledEventUsersQuery {
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct Emoji {
+    pub animated: Option<bool>,
+    pub available: Option<bool>,
+    pub id: Option<String>,
+    pub managed: Option<bool>,
+    pub name: Option<String>,
+    pub require_colons: Option<bool>,
+    pub roles: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct Entitlement {
+    pub application_id: String,
+    pub consumed: Option<bool>,
+    pub deleted: bool,
+    pub ends_at: Option<String>,
+    pub guild_id: Option<String>,
+    pub id: String,
+    pub sku_id: String,
+    pub starts_at: Option<String>,
+    pub r#type: u64,
+    pub user_id: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct GuildScheduledEvent {
+    pub channel_id: Option<String>,
+    pub creator_id: Option<String>,
+    pub description: Option<String>,
+    pub entity_id: Option<String>,
+    pub entity_type: u64,
+    pub guild_id: String,
+    pub id: String,
+    pub image: Option<String>,
+    pub name: String,
+    pub privacy_level: u64,
+    pub scheduled_end_time: Option<String>,
+    pub scheduled_start_time: String,
+    pub status: u64,
+    pub user_count: Option<u64>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct SKU {
     pub application_id: String,
     pub flags: u64,
@@ -163,6 +206,20 @@ pub struct Sticker {
     pub sort_value: Option<u64>,
     pub tags: String,
     pub r#type: u64,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct Subscription {
+    pub canceled_at: Option<String>,
+    pub country: Option<String>,
+    pub current_period_end: String,
+    pub current_period_start: String,
+    pub entitlement_ids: Vec<String>,
+    pub id: String,
+    pub renewal_sku_ids: Option<Vec<String>>,
+    pub sku_ids: Vec<String>,
+    pub status: u64,
+    pub user_id: String,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -343,6 +400,16 @@ impl Client {
 
     /// `GET /guilds/{guild_id}/emojis`
     pub async fn list_guild_emojis(&self, guild_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/emojis"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/emojis`
+    pub async fn list_guild_emojis_typed(&self, guild_id: u64) -> Result<Vec<Emoji>, Error> {
         self.request_json(
             reqwest::Method::GET,
             &format!("/guilds/{guild_id}/emojis"),
@@ -548,6 +615,20 @@ impl Client {
         .await
     }
 
+    /// `GET /guilds/{guild_id}/emojis/{emoji_id}`
+    pub async fn get_guild_emoji_typed(
+        &self,
+        guild_id: u64,
+        emoji_id: u64,
+    ) -> Result<Emoji, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/emojis/{emoji_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
     /// `POST /guilds/{guild_id}/emojis`
     pub async fn create_guild_emoji(&self, guild_id: u64, payload: &Value) -> Result<Value, Error> {
         self.request_json(
@@ -599,6 +680,20 @@ impl Client {
         application_id: u64,
         emoji_id: u64,
     ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/applications/{application_id}/emojis/{emoji_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /applications/{application_id}/emojis/{emoji_id}`
+    pub async fn get_application_emoji_typed(
+        &self,
+        application_id: u64,
+        emoji_id: u64,
+    ) -> Result<Emoji, Error> {
         self.request_json(
             reqwest::Method::GET,
             &format!("/applications/{application_id}/emojis/{emoji_id}"),
@@ -866,6 +961,20 @@ impl Client {
         .await
     }
 
+    /// `GET /applications/{application_id}/entitlements/{entitlement_id}`
+    pub async fn get_entitlement_typed(
+        &self,
+        application_id: u64,
+        entitlement_id: u64,
+    ) -> Result<Entitlement, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/applications/{application_id}/entitlements/{entitlement_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
     /// `POST /applications/{application_id}/entitlements/{entitlement_id}/consume`
     pub async fn consume_entitlement(
         &self,
@@ -934,6 +1043,20 @@ impl Client {
         sku_id: u64,
         subscription_id: u64,
     ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/skus/{sku_id}/subscriptions/{subscription_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /skus/{sku_id}/subscriptions/{subscription_id}`
+    pub async fn get_sku_subscription_typed(
+        &self,
+        sku_id: u64,
+        subscription_id: u64,
+    ) -> Result<Subscription, Error> {
         self.request_json(
             reqwest::Method::GET,
             &format!("/skus/{sku_id}/subscriptions/{subscription_id}"),
@@ -1563,6 +1686,26 @@ impl Client {
             .await
     }
 
+    /// `GET /guilds/{guild_id}/scheduled-events`
+    pub async fn list_scheduled_events_typed(
+        &self,
+        guild_id: u64,
+        opts: &ListScheduledEventsQuery,
+    ) -> Result<Vec<GuildScheduledEvent>, Error> {
+        let mut path = format!("/guilds/{guild_id}/scheduled-events");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.with_user_count {
+            params.append_pair("with_user_count", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
     /// `GET /guilds/{guild_id}/scheduled-events/{event_id}`
     pub async fn fetch_scheduled_event(
         &self,
@@ -1570,6 +1713,27 @@ impl Client {
         event_id: u64,
         opts: &FetchScheduledEventQuery,
     ) -> Result<Value, Error> {
+        let mut path = format!("/guilds/{guild_id}/scheduled-events/{event_id}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.with_user_count {
+            params.append_pair("with_user_count", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /guilds/{guild_id}/scheduled-events/{event_id}`
+    pub async fn fetch_scheduled_event_typed(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        opts: &FetchScheduledEventQuery,
+    ) -> Result<GuildScheduledEvent, Error> {
         let mut path = format!("/guilds/{guild_id}/scheduled-events/{event_id}");
         let mut params = form_urlencoded::Serializer::new(String::new());
         if let Some(value) = &opts.with_user_count {
@@ -1625,12 +1789,82 @@ impl Client {
             .await
     }
 
+    /// `GET /applications/{application_id}/entitlements`
+    pub async fn list_entitlements_typed(
+        &self,
+        application_id: u64,
+        opts: &ListEntitlementsQuery,
+    ) -> Result<Vec<Entitlement>, Error> {
+        let mut path = format!("/applications/{application_id}/entitlements");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.user_id {
+            params.append_pair("user_id", &value.to_string());
+        }
+        if let Some(value) = &opts.sku_ids {
+            params.append_pair("sku_ids", value);
+        }
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.guild_id {
+            params.append_pair("guild_id", &value.to_string());
+        }
+        if let Some(value) = &opts.exclude_ended {
+            params.append_pair("exclude_ended", &value.to_string());
+        }
+        if let Some(value) = &opts.exclude_deleted {
+            params.append_pair("exclude_deleted", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
     /// `GET /skus/{sku_id}/subscriptions`
     pub async fn list_sku_subscriptions(
         &self,
         sku_id: u64,
         opts: &ListSKUSubscriptionsQuery,
     ) -> Result<Vec<Value>, Error> {
+        let mut path = format!("/skus/{sku_id}/subscriptions");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.user_id {
+            params.append_pair("user_id", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /skus/{sku_id}/subscriptions`
+    pub async fn list_sku_subscriptions_typed(
+        &self,
+        sku_id: u64,
+        opts: &ListSKUSubscriptionsQuery,
+    ) -> Result<Vec<Subscription>, Error> {
         let mut path = format!("/skus/{sku_id}/subscriptions");
         let mut params = form_urlencoded::Serializer::new(String::new());
         if let Some(value) = &opts.before {

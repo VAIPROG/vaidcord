@@ -57,7 +57,7 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
         } else {
             "nil"
         };
-        if !query.is_empty() {
+        if !query.is_empty() && model.is_none() {
             writeln!(out,"// {method}Query holds query parameters for {method}. Nil fields are omitted.\ntype {method}Query struct {{").unwrap();
             for f in query {
                 let ty = match f.kind {
@@ -69,7 +69,9 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
                 writeln!(out, "{} {ptr}{ty}", camel(&f.name)).unwrap();
             }
             out.push_str("}\n\n");
-            args.push(format!("opts {method}Query"));
+        }
+        if !query.is_empty() {
+            args.push(format!("opts {}Query", camel(name)));
         }
         let ty = match result {
             Shape::Object => "map[string]any",

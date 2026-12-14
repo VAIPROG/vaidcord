@@ -114,14 +114,17 @@ The typed methods expose the fields listed in the [reference](RESOURCES.md).
 Use the original JSON method when you need other fields.
 
 To add a model, use the name of a Python resource with a `from_payload`
-constructor. Declare its fields with `id`, `str`, `uint`, `float` or `bool`.
+constructor. Declare its fields with `id`, `ids` (an array of snowflake strings), `str`, `uint`, `float` or `bool`.
 Append `?` for optional or nullable fields. Supply one example object and
 map each GET operation to its path bindings. For example, `{"id":"sticker_id"}`
 copies the requested sticker ID into the response. The mock starts each
 request from a fresh example and wraps it in an array for list routes.
 These fixtures do not store changes from writes.
 
-Typed operations currently support GET routes without query parameters.
+Typed GET methods accept the same query options as their JSON counterparts.
+Python exposes keyword-only arguments. Go and Rust reuse the existing query
+structs. Omitted options stay off the wire, including optional booleans whose
+explicit false value would change the result.
 A custom `--schema` uses the models.json file next to it if present.
 The route comparison checks routes.txt only.
 
