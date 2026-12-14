@@ -1,0 +1,27 @@
+{
+  "VoiceRegion": {
+    "fields": {"id":"str","name":"str","optimal":"bool","deprecated":"bool","custom":"bool"},
+    "example": {"id":"us-west","name":"US West","optimal":true,"deprecated":false,"custom":false},
+    "routes": {"list_voice_regions":{}, "list_guild_voice_regions":{}}
+  },
+  "StageInstance": {
+    "fields": {"id":"id","guild_id":"id","channel_id":"id","topic":"str","privacy_level":"uint","discoverable_disabled":"bool?","guild_scheduled_event_id":"id?"},
+    "example": {"id":"123456789012345678","guild_id":"999","channel_id":"123","topic":"Sound check","privacy_level":2,"discoverable_disabled":false,"guild_scheduled_event_id":null},
+    "routes": {"get_stage_instance":{"channel_id":"channel_id"}}
+  },
+  "SoundboardSound": {
+    "fields": {"sound_id":"id","name":"str","volume":"float","emoji_id":"id?","emoji_name":"str?","guild_id":"id?","available":"bool"},
+    "example": {"sound_id":"123456789012345679","name":"Bell","volume":0.75,"emoji_id":null,"emoji_name":"🔔","available":true},
+    "routes": {"list_default_soundboard_sounds":{}, "get_guild_soundboard_sound":{"guild_id":"guild_id","sound_id":"sound_id"}}
+  },
+  "Sticker": {
+    "fields": {"id":"id","name":"str","description":"str?","tags":"str","type":"uint","format_type":"uint","pack_id":"id?","available":"bool?","guild_id":"id?","sort_value":"uint?"},
+    "example": {"id":"123456789012345680","name":"Wave","description":null,"tags":"👋","type":2,"format_type":1,"available":true,"guild_id":"999"},
+    "routes": {"get_sticker":{"id":"sticker_id"}, "get_guild_sticker":{"guild_id":"guild_id","id":"sticker_id"}, "list_guild_stickers":{"guild_id":"guild_id"}}
+  },
+  "SKU": {
+    "fields": {"id":"id","type":"uint","application_id":"id","name":"str","slug":"str","flags":"uint"},
+    "example": {"id":"123456789012345681","type":5,"application_id":"555","name":"Studio","slug":"studio","flags":4},
+    "routes": {"list_skus":{"application_id":"application_id"}}
+  }
+}

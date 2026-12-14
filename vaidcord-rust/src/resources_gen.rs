@@ -119,6 +119,61 @@ pub struct GetScheduledEventUsersQuery {
     pub after: Option<u64>,
 }
 
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct SKU {
+    pub application_id: String,
+    pub flags: u64,
+    pub id: String,
+    pub name: String,
+    pub slug: String,
+    pub r#type: u64,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct SoundboardSound {
+    pub available: bool,
+    pub emoji_id: Option<String>,
+    pub emoji_name: Option<String>,
+    pub guild_id: Option<String>,
+    pub name: String,
+    pub sound_id: String,
+    pub volume: f64,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct StageInstance {
+    pub channel_id: String,
+    pub discoverable_disabled: Option<bool>,
+    pub guild_id: String,
+    pub guild_scheduled_event_id: Option<String>,
+    pub id: String,
+    pub privacy_level: u64,
+    pub topic: String,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct Sticker {
+    pub available: Option<bool>,
+    pub description: Option<String>,
+    pub format_type: u64,
+    pub guild_id: Option<String>,
+    pub id: String,
+    pub name: String,
+    pub pack_id: Option<String>,
+    pub sort_value: Option<u64>,
+    pub tags: String,
+    pub r#type: u64,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct VoiceRegion {
+    pub custom: bool,
+    pub deprecated: bool,
+    pub id: String,
+    pub name: String,
+    pub optimal: bool,
+}
+
 impl Client {
     /// `POST /channels/{channel_id}/messages/{message_id}/crosspost`
     pub async fn crosspost_message(
@@ -298,6 +353,16 @@ impl Client {
 
     /// `GET /guilds/{guild_id}/stickers`
     pub async fn list_guild_stickers(&self, guild_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/stickers"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/stickers`
+    pub async fn list_guild_stickers_typed(&self, guild_id: u64) -> Result<Vec<Sticker>, Error> {
         self.request_json(
             reqwest::Method::GET,
             &format!("/guilds/{guild_id}/stickers"),
@@ -595,6 +660,16 @@ impl Client {
         .await
     }
 
+    /// `GET /stickers/{sticker_id}`
+    pub async fn get_sticker_typed(&self, sticker_id: u64) -> Result<Sticker, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/stickers/{sticker_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
     /// `GET /sticker-packs`
     pub async fn list_sticker_packs(&self) -> Result<Value, Error> {
         self.request_json(reqwest::Method::GET, "/sticker-packs", None::<&Value>)
@@ -613,6 +688,20 @@ impl Client {
 
     /// `GET /guilds/{guild_id}/stickers/{sticker_id}`
     pub async fn get_guild_sticker(&self, guild_id: u64, sticker_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/stickers/{sticker_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/stickers/{sticker_id}`
+    pub async fn get_guild_sticker_typed(
+        &self,
+        guild_id: u64,
+        sticker_id: u64,
+    ) -> Result<Sticker, Error> {
         self.request_json(
             reqwest::Method::GET,
             &format!("/guilds/{guild_id}/stickers/{sticker_id}"),
@@ -729,6 +818,16 @@ impl Client {
         .await
     }
 
+    /// `GET /stage-instances/{channel_id}`
+    pub async fn get_stage_instance_typed(&self, channel_id: u64) -> Result<StageInstance, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/stage-instances/{channel_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
     /// `PATCH /stage-instances/{channel_id}`
     pub async fn modify_stage_instance(
         &self,
@@ -819,6 +918,16 @@ impl Client {
         .await
     }
 
+    /// `GET /applications/{application_id}/skus`
+    pub async fn list_skus_typed(&self, application_id: u64) -> Result<Vec<SKU>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/applications/{application_id}/skus"),
+            None::<&Value>,
+        )
+        .await
+    }
+
     /// `GET /skus/{sku_id}/subscriptions/{subscription_id}`
     pub async fn get_sku_subscription(
         &self,
@@ -843,6 +952,18 @@ impl Client {
         .await
     }
 
+    /// `GET /soundboard-default-sounds`
+    pub async fn list_default_soundboard_sounds_typed(
+        &self,
+    ) -> Result<Vec<SoundboardSound>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            "/soundboard-default-sounds",
+            None::<&Value>,
+        )
+        .await
+    }
+
     /// `GET /guilds/{guild_id}/soundboard-sounds`
     pub async fn list_guild_soundboard_sounds(&self, guild_id: u64) -> Result<Value, Error> {
         self.request_json(
@@ -859,6 +980,20 @@ impl Client {
         guild_id: u64,
         sound_id: u64,
     ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/soundboard-sounds/{sound_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/soundboard-sounds/{sound_id}`
+    pub async fn get_guild_soundboard_sound_typed(
+        &self,
+        guild_id: u64,
+        sound_id: u64,
+    ) -> Result<SoundboardSound, Error> {
         self.request_json(
             reqwest::Method::GET,
             &format!("/guilds/{guild_id}/soundboard-sounds/{sound_id}"),
@@ -946,6 +1081,19 @@ impl Client {
 
     /// `GET /guilds/{guild_id}/regions`
     pub async fn list_guild_voice_regions(&self, guild_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/regions"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/regions`
+    pub async fn list_guild_voice_regions_typed(
+        &self,
+        guild_id: u64,
+    ) -> Result<Vec<VoiceRegion>, Error> {
         self.request_json(
             reqwest::Method::GET,
             &format!("/guilds/{guild_id}/regions"),
@@ -1218,6 +1366,12 @@ impl Client {
 
     /// `GET /voice/regions`
     pub async fn list_voice_regions(&self) -> Result<Vec<Value>, Error> {
+        self.request_json(reqwest::Method::GET, "/voice/regions", None::<&Value>)
+            .await
+    }
+
+    /// `GET /voice/regions`
+    pub async fn list_voice_regions_typed(&self) -> Result<Vec<VoiceRegion>, Error> {
         self.request_json(reqwest::Method::GET, "/voice/regions", None::<&Value>)
             .await
     }

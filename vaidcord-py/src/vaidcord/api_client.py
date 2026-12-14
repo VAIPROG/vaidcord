@@ -9,6 +9,7 @@ import aiohttp
 from aiohttp import ClientSession
 
 from vaidcord.http import HTTPClient, HTTPConfig
+from vaidcord.resources_gen import TypedResources
 from vaidcord.types.resources import AttachmentFile
 
 
@@ -24,6 +25,7 @@ class APIClient:
         session_provider: Callable[[], Awaitable[ClientSession]] | None = None,
         session_closer: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        self.typed = TypedResources(self)
         self._http = HTTPClient(
             HTTPConfig(token=token, base_url=base_url, api_version=api_version),
             session_provider=session_provider,

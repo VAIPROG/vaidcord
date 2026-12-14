@@ -2,6 +2,7 @@ package vaidcord
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -133,5 +134,51 @@ func TestQueryOmissionAndBucket(t *testing.T) {
 	}
 	if index != 3 || routeBucketKey("GET", "/guilds/42/bans") != routeBucketKey("GET", "/guilds/42/bans?after=3") {
 		t.Fatal("query changed route bucket")
+	}
+}
+
+func TestTypedResourceResponses(t *testing.T) {
+	data, err := os.ReadFile("../tools/models.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var models map[string]struct{ Example json.RawMessage }
+	if err := json.Unmarshal(data, &models); err != nil {
+		t.Fatal(err)
+	}
+	responses := map[string]string{
+		"/api/v10/stage-instances/123":         string(models["StageInstance"].Example),
+		"/api/v10/voice/regions":               "[" + string(models["VoiceRegion"].Example) + "]",
+		"/api/v10/stickers/123456789012345680": string(models["Sticker"].Example),
+		"/api/v10/applications/555/skus":       "[" + string(models["SKU"].Example) + "]",
+		"/api/v10/soundboard-default-sounds":   "[" + string(models["SoundboardSound"].Example) + "]",
+	}
+	client := NewClient(Config{Token: "test"}, &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body, ok := responses[r.URL.Path]
+		if !ok || r.Method != "GET" {
+			t.Fatalf("unexpected request %v", r)
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})})
+	ctx := context.Background()
+	stage, err := client.GetStageInstanceTyped(ctx, "123")
+	if err != nil || stage.ID != "123456789012345678" || stage.GuildScheduledEventID != nil || stage.DiscoverableDisabled == nil || *stage.DiscoverableDisabled {
+		t.Fatal(stage, err)
+	}
+	regions, err := client.ListVoiceRegionsTyped(ctx)
+	if err != nil || len(regions) != 1 || !regions[0].Optimal {
+		t.Fatal(regions, err)
+	}
+	sticker, err := client.GetStickerTyped(ctx, "123456789012345680")
+	if err != nil || sticker.Type != 2 {
+		t.Fatal(sticker, err)
+	}
+	skus, err := client.ListSkusTyped(ctx, "555")
+	if err != nil || len(skus) != 1 || skus[0].Flags != 4 {
+		t.Fatal(skus, err)
+	}
+	sounds, err := client.ListDefaultSoundboardSoundsTyped(ctx)
+	if err != nil || len(sounds) != 1 || sounds[0].Volume != 0.75 || sounds[0].GuildID != nil {
+		t.Fatal(sounds, err)
 	}
 }

@@ -87,3 +87,23 @@ async fn resource_contracts() {
     include!("resource_calls.in");
     peer.join().unwrap();
 }
+
+#[test]
+fn typed_examples_decode_without_losing_snowflakes() {
+    let models: serde_json::Value =
+        serde_json::from_str(include_str!("../../tools/models.json")).unwrap();
+    let example = |name: &str| models[name]["example"].clone();
+    let stage: StageInstance = serde_json::from_value(example("StageInstance")).unwrap();
+    assert_eq!(stage.id, "123456789012345678");
+    assert_eq!(stage.discoverable_disabled, Some(false));
+    assert_eq!(stage.guild_scheduled_event_id, None);
+    let sticker: Sticker = serde_json::from_value(example("Sticker")).unwrap();
+    assert_eq!(sticker.r#type, 2);
+    let sound: SoundboardSound = serde_json::from_value(example("SoundboardSound")).unwrap();
+    assert_eq!(sound.guild_id, None);
+    assert_eq!(sound.volume, 0.75);
+    let region: VoiceRegion = serde_json::from_value(example("VoiceRegion")).unwrap();
+    assert!(region.optimal);
+    let sku: SKU = serde_json::from_value(example("SKU")).unwrap();
+    assert_eq!(sku.flags, 4);
+}

@@ -1,4 +1,5 @@
 mod emit;
+mod models;
 mod openapi;
 mod schema;
 
@@ -8,7 +9,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-const HELP: &str = "vaidcord-routegen [--check | --validate | --openapi | --list | --compare FILE] [--target go|rust|all] [--root DIR] [--schema FILE]
+const HELP: &str = "vaidcord-routegen [--check | --validate | --openapi | --list | --compare FILE] [--target go|rust|python|all] [--root DIR] [--schema FILE]
 Default: generate all SDK files. --check reports stale files without writing.
 --validate checks only the schema. --openapi writes OpenAPI 3.1 JSON to stdout.
 --compare FILE rejects removed or changed routes relative to a previous schema.
@@ -108,12 +109,24 @@ fn run() -> Result<(), String> {
         }
         mode = option;
     }
-    if !matches!(target.as_str(), "go" | "rust" | "all") {
+    if !matches!(target.as_str(), "go" | "rust" | "python" | "all") {
         return Err(format!("unknown target {target}"));
     }
     let source = schema_file.unwrap_or_else(|| root.join("tools/routes.txt"));
     let text = fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
     let routes = schema::parse(&text).map_err(|e| format!("{}:\n{e}", source.display()))?;
+    let file = source.with_file_name("models.json");
+    let models = match fs::read_to_string(&file) {
+        Ok(data) => {
+            models::parse(&data, &routes).map_err(|e| format!("{}: {e}", file.display()))?
+        }
+        Err(e)
+            if e.kind() == io::ErrorKind::NotFound && source != root.join("tools/routes.txt") =>
+        {
+            Default::default()
+        }
+        Err(e) => return Err(format!("{}: {e}", file.display())),
+    };
     match mode {
         Mode::Compare(file) => {
             let baseline =
@@ -151,26 +164,37 @@ fn run() -> Result<(), String> {
             return Ok(());
         }
         Mode::OpenApi => {
-            println!("{:#}", openapi::export(&routes));
+            let mut spec = openapi::export(&routes);
+            models::enrich(&mut spec, &models, &routes);
+            println!("{spec:#}");
             return Ok(());
         }
         _ => {}
     }
     // Finish every formatter before replacing any tracked file.
     let mut outputs = Vec::new();
-    if target != "rust" {
+    if !models.is_empty() && matches!(target.as_str(), "python" | "all") {
         outputs.push((
-            "vaidcord-go/resources_gen.go",
-            format_source("gofmt", &[], emit::go(&routes))?,
+            "vaidcord-py/src/vaidcord/resources_gen.py",
+            models::python(&models, &routes),
         ));
     }
-    if target != "go" {
+    if target == "all" && !models.is_empty() {
+        outputs.push(("tools/RESOURCES.md", models::docs(&models, &routes)));
+    }
+    if matches!(target.as_str(), "go" | "all") {
+        outputs.push((
+            "vaidcord-go/resources_gen.go",
+            format_source("gofmt", &[], emit::go(&routes, &models))?,
+        ));
+    }
+    if matches!(target.as_str(), "rust" | "all") {
         outputs.push((
             "vaidcord-rust/src/resources_gen.rs",
             format_source(
                 "rustfmt",
                 &["--edition", "2024", "--emit", "stdout"],
-                emit::rust(&routes),
+                emit::rust(&routes, &models),
             )?,
         ));
         outputs.push((

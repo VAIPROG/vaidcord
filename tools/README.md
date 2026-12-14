@@ -1,7 +1,8 @@
 # Generate Discord REST clients
 
-The Rust CLI reads [routes.txt](routes.txt) and writes the Go and Rust
-clients plus the Rust test calls. SDK users can use the checked-in files
+The Rust CLI reads [routes.txt](routes.txt) and [models.json](models.json).
+It generates Go and Rust clients, Rust test calls, Python adapters and
+mock responses, and the [typed endpoint reference](RESOURCES.md). SDK users can use the checked-in files
 without installing the generator.
 
 ## Regenerate and check a change
@@ -28,7 +29,7 @@ and leaves identical files alone. Commit the table and generated files together.
 | `--list` | Print method names, verbs and paths. |
 | `--compare FILE` | Report changed or removed operations relative to an older table. New operations pass. |
 | `--openapi` | Print the shared REST contract as OpenAPI 3.1 JSON. |
-| `--target go` or `--target rust` | Generate or check just one client. The default is both. |
+| `--target go`, `--target rust` or `--target python` | Generate or check one client. The default includes all three and the reference. |
 | `--root DIR` | Read and write in a different repository checkout. |
 | `--schema FILE` | Read a different table. Use with `--validate` to try a draft. |
 
@@ -98,6 +99,29 @@ Both clients encode the query string and share rate limits across pages
 of the same route. For JSON bodies use `map[string]any` in Go and
 `&serde_json::Value` in Rust. The caller supplies Discord's JSON fields.
 Generated methods do not set optional audit reasons.
+
+## Read a typed response
+
+With an existing client, fetch the stage by its channel ID.
+
+- Python uses `stage = await api.typed.get_stage_instance(channel_id)`.
+- Go uses `stage, err := client.GetStageInstanceTyped(ctx, channelID)`.
+- Rust uses `let stage = client.get_stage_instance_typed(channel_id).await?;`.
+
+The typed methods expose the fields listed in the [reference](RESOURCES.md).
+Use the original JSON method when you need other fields.
+
+To add a model, use the name of a Python resource with a `from_payload`
+constructor. Declare its fields with `id`, `str`, `uint`, `float` or `bool`.
+Append `?` for optional or nullable fields. Supply one example object and
+map each GET operation to its path bindings. For example, `{"id":"sticker_id"}`
+copies the requested sticker ID into the response. The mock starts each
+request from a fresh example and wraps it in an array for list routes.
+These fixtures do not store changes from writes.
+
+Typed operations currently support GET routes without query parameters.
+A custom `--schema` uses the models.json file next to it if present.
+The route comparison checks routes.txt only.
 
 ## What the tests measure
 

@@ -43,7 +43,7 @@ pub fn camel(name: &str) -> String {
         .collect()
 }
 
-fn identifier(s: &str) -> bool {
+pub fn identifier(s: &str) -> bool {
     const RESERVED: &str = "as async await break const continue crate dyn else enum extern false fn \
         for if impl in let loop match mod move mut pub ref return self static struct super trait true \
         type unsafe use where while abstract become box do final macro override priv typeof unsized \

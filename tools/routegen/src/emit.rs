@@ -8,7 +8,7 @@ fn go_arg(id: &str) -> String {
     format!("{first}{}", &camel(id)[first.len()..])
 }
 
-pub fn go(routes: &[Route]) -> String {
+pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
     let mut out = format!("{HEADER}package vaidcord\nimport (\"context\";\"net/http\";");
     if routes
         .iter()
@@ -24,7 +24,8 @@ pub fn go(routes: &[Route]) -> String {
     if queries {
         out.push_str("// QueryParam keeps an explicit zero, false or empty string distinct from omission.\nfunc QueryParam[T any](value T) *T { return &value }\n\n");
     }
-    for route in routes {
+    out.push_str(&crate::models::structs(models, false));
+    for (route, model) in crate::models::variants(routes, models) {
         let Route {
             name,
             verb,
@@ -34,7 +35,11 @@ pub fn go(routes: &[Route]) -> String {
             result,
             query,
         } = route;
-        let method = camel(name);
+        let method = if model.is_some() {
+            format!("{}Typed", camel(name))
+        } else {
+            camel(name)
+        };
         let mut args = vec!["ctx context.Context".to_string()];
         let mut url = format!("\"{path}\"");
         for id in ids {
@@ -70,6 +75,11 @@ pub fn go(routes: &[Route]) -> String {
             Shape::Object => "map[string]any",
             Shape::List => "[]map[string]any",
             Shape::Empty => "",
+        };
+        let ty = match model {
+            Some(m) if *result == Shape::List => format!("[]{m}"),
+            Some(m) => m.into(),
+            None => ty.to_string(),
         };
         let ret = if ty.is_empty() {
             "error".into()
@@ -111,7 +121,7 @@ pub fn go(routes: &[Route]) -> String {
     out
 }
 
-pub fn rust(routes: &[Route]) -> String {
+pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
     let mut out = format!("{HEADER}use crate::{{Client,error::Error}};\nuse serde_json::Value;\n");
     for route in routes.iter().filter(|r| !r.query.is_empty()) {
         let default = if route.query.iter().any(|f| f.required) {
@@ -135,8 +145,9 @@ pub fn rust(routes: &[Route]) -> String {
         }
         out.push_str("}\n\n");
     }
+    out.push_str(&crate::models::structs(models, true));
     out.push_str("impl Client {\n");
-    for route in routes {
+    for (route, model) in crate::models::variants(routes, models) {
         let Route {
             name,
             verb,
@@ -161,6 +172,16 @@ pub fn rust(routes: &[Route]) -> String {
             Shape::Object => "Value",
             Shape::List => "Vec<Value>",
             Shape::Empty => "()",
+        };
+        let ty = match model {
+            Some(m) if *result == Shape::List => format!("Vec<{m}>"),
+            Some(m) => m.into(),
+            None => ty.to_string(),
+        };
+        let name = if model.is_some() {
+            format!("{name}_typed")
+        } else {
+            name.clone()
         };
         writeln!(
             out,

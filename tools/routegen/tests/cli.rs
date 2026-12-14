@@ -12,6 +12,7 @@ impl Project {
             fs::create_dir_all(root.join(path)).unwrap();
         }
         let project = Self(root);
+        fs::write(project.0.join("tools/models.json"), "{}").unwrap();
         project.schema("list_items GET /items/{guild_id} - list q:str! limit:uint\nremove_item DELETE /items/{guild_id} - empty\n");
         project
     }
@@ -102,11 +103,63 @@ fn openapi_keeps_both_verbs_and_parameter_types() {
 fn invalid_options_fail() {
     let p = Project::new("flags");
     for options in [
-        &["--target", "python"][..],
+        &["--target", "ruby"][..],
         &["--list", "--check"],
         &["--schema"],
         &["--unknown"],
     ] {
         assert!(!p.run(options).status.success());
+    }
+}
+
+#[test]
+fn typed_routes_share_examples_and_reject_invalid_bindings() {
+    let p = Project::new("models");
+    p.schema("list_stickers GET /guilds/{guild_id}/stickers - list\n");
+    let file = p.0.join("tools/models.json");
+    let valid = serde_json::json!({"Sticker":{
+        "fields":{"id":"id","guild_id":"id?","available":"bool"},
+        "example":{"id":"1234567890123456789","available":false},
+        "routes":{"list_stickers":{"guild_id":"guild_id"}}
+    }});
+    fs::write(&file, valid.to_string()).unwrap();
+    fs::create_dir_all(p.0.join("vaidcord-py/src/vaidcord")).unwrap();
+    p.ok(&[]);
+    let doc: Value = serde_json::from_str(&p.ok(&["--openapi"])).unwrap();
+    assert_eq!(
+        doc["components"]["schemas"]["Sticker"]["examples"][0],
+        valid["Sticker"]["example"]
+    );
+    assert_eq!(
+        doc["paths"]["/guilds/{guild_id}/stickers"]["get"]["responses"]["2XX"]["content"]["application/json"]
+            ["schema"]["items"]["$ref"],
+        "#/components/schemas/Sticker"
+    );
+    let py = p.0.join("vaidcord-py/src/vaidcord/resources_gen.py");
+    assert!(
+        fs::read_to_string(&py)
+            .unwrap()
+            .contains("-> list[Sticker]")
+    );
+    fs::write(&py, "stale").unwrap();
+    assert!(!p.run(&["--target", "python", "--check"]).status.success());
+    for (path, value) in [
+        ("/Sticker/example/id", serde_json::json!(22)),
+        (
+            "/Sticker/example/id",
+            serde_json::json!("18446744073709551616"),
+        ),
+        ("/Sticker/example/available", Value::Null),
+        (
+            "/Sticker/routes/list_stickers/guild_id",
+            serde_json::json!("user_id"),
+        ),
+        ("/Sticker/fields/id", serde_json::json!("mystery")),
+    ] {
+        let mut invalid = valid.clone();
+        *invalid.pointer_mut(path).unwrap() = value;
+        fs::write(&file, invalid.to_string()).unwrap();
+        assert!(!p.run(&[]).status.success(), "{path}");
+        assert_eq!(fs::read_to_string(&py).unwrap(), "stale");
     }
 }

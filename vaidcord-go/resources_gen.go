@@ -12,6 +12,56 @@ import (
 // QueryParam keeps an explicit zero, false or empty string distinct from omission.
 func QueryParam[T any](value T) *T { return &value }
 
+type SKU struct {
+	ApplicationID string `json:"application_id"`
+	Flags         uint64 `json:"flags"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Slug          string `json:"slug"`
+	Type          uint64 `json:"type"`
+}
+
+type SoundboardSound struct {
+	Available bool    `json:"available"`
+	EmojiID   *string `json:"emoji_id"`
+	EmojiName *string `json:"emoji_name"`
+	GuildID   *string `json:"guild_id"`
+	Name      string  `json:"name"`
+	SoundID   string  `json:"sound_id"`
+	Volume    float64 `json:"volume"`
+}
+
+type StageInstance struct {
+	ChannelID             string  `json:"channel_id"`
+	DiscoverableDisabled  *bool   `json:"discoverable_disabled"`
+	GuildID               string  `json:"guild_id"`
+	GuildScheduledEventID *string `json:"guild_scheduled_event_id"`
+	ID                    string  `json:"id"`
+	PrivacyLevel          uint64  `json:"privacy_level"`
+	Topic                 string  `json:"topic"`
+}
+
+type Sticker struct {
+	Available   *bool   `json:"available"`
+	Description *string `json:"description"`
+	FormatType  uint64  `json:"format_type"`
+	GuildID     *string `json:"guild_id"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	PackID      *string `json:"pack_id"`
+	SortValue   *uint64 `json:"sort_value"`
+	Tags        string  `json:"tags"`
+	Type        uint64  `json:"type"`
+}
+
+type VoiceRegion struct {
+	Custom     bool   `json:"custom"`
+	Deprecated bool   `json:"deprecated"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Optimal    bool   `json:"optimal"`
+}
+
 // CrosspostMessage calls POST /channels/{channel_id}/messages/{message_id}/crosspost.
 func (c *Client) CrosspostMessage(ctx context.Context, channelID string, messageID string) (map[string]any, error) {
 	var data map[string]any
@@ -106,6 +156,13 @@ func (c *Client) ListGuildEmojis(ctx context.Context, guildID string) ([]map[str
 // ListGuildStickers calls GET /guilds/{guild_id}/stickers.
 func (c *Client) ListGuildStickers(ctx context.Context, guildID string) ([]map[string]any, error) {
 	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/stickers", nil, &data)
+	return data, err
+}
+
+// ListGuildStickersTyped calls GET /guilds/{guild_id}/stickers.
+func (c *Client) ListGuildStickersTyped(ctx context.Context, guildID string) ([]Sticker, error) {
+	var data []Sticker
 	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/stickers", nil, &data)
 	return data, err
 }
@@ -268,6 +325,13 @@ func (c *Client) GetSticker(ctx context.Context, stickerID string) (map[string]a
 	return data, err
 }
 
+// GetStickerTyped calls GET /stickers/{sticker_id}.
+func (c *Client) GetStickerTyped(ctx context.Context, stickerID string) (Sticker, error) {
+	var data Sticker
+	err := c.DoJSON(ctx, http.MethodGet, "/stickers/"+url.PathEscape(stickerID), nil, &data)
+	return data, err
+}
+
 // ListStickerPacks calls GET /sticker-packs.
 func (c *Client) ListStickerPacks(ctx context.Context) (map[string]any, error) {
 	var data map[string]any
@@ -285,6 +349,13 @@ func (c *Client) GetStickerPack(ctx context.Context, packID string) (map[string]
 // GetGuildSticker calls GET /guilds/{guild_id}/stickers/{sticker_id}.
 func (c *Client) GetGuildSticker(ctx context.Context, guildID string, stickerID string) (map[string]any, error) {
 	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/stickers/"+url.PathEscape(stickerID), nil, &data)
+	return data, err
+}
+
+// GetGuildStickerTyped calls GET /guilds/{guild_id}/stickers/{sticker_id}.
+func (c *Client) GetGuildStickerTyped(ctx context.Context, guildID string, stickerID string) (Sticker, error) {
+	var data Sticker
 	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/stickers/"+url.PathEscape(stickerID), nil, &data)
 	return data, err
 }
@@ -348,6 +419,13 @@ func (c *Client) GetStageInstance(ctx context.Context, channelID string) (map[st
 	return data, err
 }
 
+// GetStageInstanceTyped calls GET /stage-instances/{channel_id}.
+func (c *Client) GetStageInstanceTyped(ctx context.Context, channelID string) (StageInstance, error) {
+	var data StageInstance
+	err := c.DoJSON(ctx, http.MethodGet, "/stage-instances/"+url.PathEscape(channelID), nil, &data)
+	return data, err
+}
+
 // ModifyStageInstance calls PATCH /stage-instances/{channel_id}.
 func (c *Client) ModifyStageInstance(ctx context.Context, channelID string, payload map[string]any) (map[string]any, error) {
 	var data map[string]any
@@ -391,6 +469,13 @@ func (c *Client) ListSkus(ctx context.Context, applicationID string) ([]map[stri
 	return data, err
 }
 
+// ListSkusTyped calls GET /applications/{application_id}/skus.
+func (c *Client) ListSkusTyped(ctx context.Context, applicationID string) ([]SKU, error) {
+	var data []SKU
+	err := c.DoJSON(ctx, http.MethodGet, "/applications/"+url.PathEscape(applicationID)+"/skus", nil, &data)
+	return data, err
+}
+
 // GetSKUSubscription calls GET /skus/{sku_id}/subscriptions/{subscription_id}.
 func (c *Client) GetSKUSubscription(ctx context.Context, skuID string, subscriptionID string) (map[string]any, error) {
 	var data map[string]any
@@ -405,6 +490,13 @@ func (c *Client) ListDefaultSoundboardSounds(ctx context.Context) ([]map[string]
 	return data, err
 }
 
+// ListDefaultSoundboardSoundsTyped calls GET /soundboard-default-sounds.
+func (c *Client) ListDefaultSoundboardSoundsTyped(ctx context.Context) ([]SoundboardSound, error) {
+	var data []SoundboardSound
+	err := c.DoJSON(ctx, http.MethodGet, "/soundboard-default-sounds", nil, &data)
+	return data, err
+}
+
 // ListGuildSoundboardSounds calls GET /guilds/{guild_id}/soundboard-sounds.
 func (c *Client) ListGuildSoundboardSounds(ctx context.Context, guildID string) (map[string]any, error) {
 	var data map[string]any
@@ -415,6 +507,13 @@ func (c *Client) ListGuildSoundboardSounds(ctx context.Context, guildID string) 
 // GetGuildSoundboardSound calls GET /guilds/{guild_id}/soundboard-sounds/{sound_id}.
 func (c *Client) GetGuildSoundboardSound(ctx context.Context, guildID string, soundID string) (map[string]any, error) {
 	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/soundboard-sounds/"+url.PathEscape(soundID), nil, &data)
+	return data, err
+}
+
+// GetGuildSoundboardSoundTyped calls GET /guilds/{guild_id}/soundboard-sounds/{sound_id}.
+func (c *Client) GetGuildSoundboardSoundTyped(ctx context.Context, guildID string, soundID string) (SoundboardSound, error) {
+	var data SoundboardSound
 	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/soundboard-sounds/"+url.PathEscape(soundID), nil, &data)
 	return data, err
 }
@@ -460,6 +559,13 @@ func (c *Client) BeginGuildPrune(ctx context.Context, guildID string, payload ma
 // ListGuildVoiceRegions calls GET /guilds/{guild_id}/regions.
 func (c *Client) ListGuildVoiceRegions(ctx context.Context, guildID string) ([]map[string]any, error) {
 	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/regions", nil, &data)
+	return data, err
+}
+
+// ListGuildVoiceRegionsTyped calls GET /guilds/{guild_id}/regions.
+func (c *Client) ListGuildVoiceRegionsTyped(ctx context.Context, guildID string) ([]VoiceRegion, error) {
+	var data []VoiceRegion
 	err := c.DoJSON(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/regions", nil, &data)
 	return data, err
 }
@@ -617,6 +723,13 @@ func (c *Client) GetApplicationRoleConnectionMetadata(ctx context.Context, appli
 // ListVoiceRegions calls GET /voice/regions.
 func (c *Client) ListVoiceRegions(ctx context.Context) ([]map[string]any, error) {
 	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/voice/regions", nil, &data)
+	return data, err
+}
+
+// ListVoiceRegionsTyped calls GET /voice/regions.
+func (c *Client) ListVoiceRegionsTyped(ctx context.Context) ([]VoiceRegion, error) {
+	var data []VoiceRegion
 	err := c.DoJSON(ctx, http.MethodGet, "/voice/regions", nil, &data)
 	return data, err
 }

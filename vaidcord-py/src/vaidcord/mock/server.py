@@ -31,6 +31,7 @@ from vaidcord.mock.config import MockServerConfig
 from vaidcord.mock.snowflake import SnowflakeGenerator
 from vaidcord.mock.ui import MOCK_UI_HTML, validate_mock_ui
 from vaidcord.mock.ws_gateway import GatewayHub
+from vaidcord.resources_gen import RESOURCE_FIXTURES
 
 logger = get_logger(__name__, category="MOCK")
 
@@ -153,6 +154,8 @@ class MockDiscordServer:
 
     def _register_routes(self) -> None:
         router = self._app.router
+        for operation, (path, _, _, _) in RESOURCE_FIXTURES.items():
+            router.add_get("/api/v10" + path, self._resource_fixture, name=operation)
         router.add_get("/", self._ui)
         router.add_get("/gateway", self.hub.handle)
 
@@ -268,6 +271,14 @@ class MockDiscordServer:
         if self.gateway_url != DEFAULT_GATEWAY_URL:
             return self.gateway_url
         return f"ws://{self.host}:{self.port}/gateway"
+
+    async def _resource_fixture(self, request: web.Request) -> web.Response:
+        self._record_request(request)
+        _, example, bindings, many = RESOURCE_FIXTURES[request.match_info.route.name or ""]
+        item = json.loads(example)
+        for key, param in bindings.items():
+            item[key] = request.match_info[param]
+        return web.json_response([item] if many else item)
 
     def _record_request(
         self,
