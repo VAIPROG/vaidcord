@@ -1,6 +1,6 @@
 ![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
 
-[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Rust reactions](../docs/reactions.md) · [REST models](../tools/RESOURCES.md)
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [SDK names](../docs/sdk.md) · [Voice guide](../docs/voice.md) · [REST models](../tools/RESOURCES.md)
 
 # VaidCord Go
 

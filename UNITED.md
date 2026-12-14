@@ -145,7 +145,7 @@ uv run python vaidcord-py/benchmarks/model_parse.py --iterations 50000
 
 ## 4. Voice + DAVE/MLS
 
-All three SDKs now implement the Discord voice protocol end to end:
+See the [SDK naming guide](docs/sdk.md) and [voice comparison](docs/voice.md) for runnable examples. The three SDKs share these transport components.
 
 * **Handshake** — voice gateway v8 (identify/resume with `seq_ack`,
   heartbeats on a dedicated task), UDP IP discovery, protocol selection,
@@ -195,10 +195,9 @@ multi-party MLS stack (`mls-rs`, `openmls`, libdave). The runnable demo at
 `vaidcord-py/examples/voice_dave_reference.py` walks the gateway opcode
 flow end-to-end.
 
-The Rust and Go voice layers ship matching opcode/close-code constants and
-`DaveIdentifyConfig` carriers so backends can be wired in once MLS
-backends land; DAVE gateway opcodes (21-31) pass through their voice
-gateway state machines.
+Rust's optional `voice` feature uses davey for MLS and frame encryption.
+The `voice-test` feature adds a local second participant. Go exposes the
+transport and protocol hooks and still needs an MLS backend for DAVE calls.
 
 ---
 

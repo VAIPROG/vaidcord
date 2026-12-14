@@ -1,0 +1,47 @@
+name: Report a bug
+description: Show how to reproduce unexpected SDK behavior.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome! Remove tokens, webhook URLs, private messages and recordings.
+        For a security problem, follow [SECURITY.md](https://github.com/VAIPROG/vaidcord/blob/main/SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected areas
+      multiple: true
+      options:
+        - Python
+        - Rust
+        - Go
+        - Gateway or REST
+        - Voice
+        - Mock server
+        - Generator
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details-0
+    attributes:
+      label: "Versions"
+      description: "SDK version or commit, OS and runtime. For voice, include codec and DAVE versions."
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: "Steps to reproduce"
+      description: "Give the smallest example we can run. Mention mock or live Discord, intents and permissions."
+    validations:
+      required: true
+  - type: textarea
+    id: details-2
+    attributes:
+      label: "Expected and observed behavior"
+      description: "What should happen? What happened instead? Include a redacted trace if helpful."
+    validations:
+      required: true

@@ -1,0 +1,40 @@
+name: Ask about an SDK
+description: Get help with a specific VaidCord task.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome! Remove tokens, webhook URLs, private messages and recordings.
+        For a security problem, follow [SECURITY.md](https://github.com/VAIPROG/vaidcord/blob/main/SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected areas
+      multiple: true
+      options:
+        - Python
+        - Rust
+        - Go
+        - Gateway or REST
+        - Voice
+        - Mock server
+        - Generator
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details-0
+    attributes:
+      label: "Goal"
+      description: "What should the bot do? Include SDK and runtime versions."
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: "What have you tried?"
+      description: "Show a minimal snippet and the result you saw."
+    validations:
+      required: true

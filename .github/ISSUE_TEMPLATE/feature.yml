@@ -1,0 +1,40 @@
+name: Suggest a feature
+description: Describe a bot workflow or an SDK capability you need.
+labels: ["FEATURE"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome! Remove tokens, webhook URLs, private messages and recordings.
+        For a security problem, follow [SECURITY.md](https://github.com/VAIPROG/vaidcord/blob/main/SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected areas
+      multiple: true
+      options:
+        - Python
+        - Rust
+        - Go
+        - Gateway or REST
+        - Voice
+        - Mock server
+        - Generator
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details-0
+    attributes:
+      label: "Use case"
+      description: "What are you building? Where does the current API get in your way?"
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: "Proposed behavior"
+      description: "Show a sample call and expected output. Point to an equivalent in another SDK if one exists."
+    validations:
+      required: true

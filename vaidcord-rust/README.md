@@ -1,6 +1,6 @@
 ![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
 
-[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Rust reactions](../docs/reactions.md) · [REST models](../tools/RESOURCES.md)
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [SDK names](../docs/sdk.md) · [Voice guide](../docs/voice.md) · [REST models](../tools/RESOURCES.md)
 
 # VaidCord Rust
 
@@ -105,7 +105,7 @@ Typed `User`, `Channel`, `Message`, `Guild`, `Role`, `Member`, `Embed`
 (with a fluent builder), `Interaction`, `Ready`. All deserializers ignore
 unknown fields.
 
-### Voice transport foundations
+### Voice calls and transport
 
 The `voice` module mirrors `vaidcord-py/src/vaidcord/voice/` and is verified
 wire-compatible (byte-for-byte known-answer tests generated from the Python
@@ -133,12 +133,12 @@ Use `session.send_opus(&udp, cipher.as_ref(), &packet).await?` for one packet
 or `session.play(&udp, cipher.as_ref(), &mut source).await?` to pace a whole
 source and append five silence packets. Set speaking on the voice gateway
 before playback and clear it afterwards. These helpers handle RTP transport.
-Channels that require DAVE still need an external MLS implementation.
+For DAVE calls use [join_voice](../docs/voice.md) with the `voice` feature. It manages the MLS session and wraps Opus before transport encryption.
 
 Opus encode/decode is optional:
 
 ```toml
-vaidcord = { version = "0.1", features = ["opus"] }  # needs system libopus
+vaidcord = { version = "0.3", features = ["opus"] }  # needs system libopus
 ```
 
 Without the `opus` feature the SDK is opus-passthrough: you feed pre-encoded
@@ -153,8 +153,17 @@ opus packets in and receive opus packets out.
 | `examples/decorator_router.rs` | every `#[on_message]` filter form |
 | `examples/bot_middleware.rs` | middleware ordering, nesting, dispatcher |
 | `examples/voice_transport.rs` | no-network voice packet seal/open + IP discovery |
+| [message_card](examples/message_card.rs) | Format the same message as Python and Go |
+| [embed_preview](examples/embed_preview.rs) | Inspect an embed as JSON |
+| [reaction_router](examples/reaction_router.rs) | Route normal, super and removed votes offline |
+| [local_messages](examples/local_messages.rs) | Post, edit, read and delete with the [Python mock](../docs/local.md) |
+| [local_reactions](examples/local_reactions.rs) | Page through voters on the same mock |
+| [local_stage](examples/local_stage.rs) | Read a typed stage on the mock |
+| [pcm_stream](examples/pcm_stream.rs) | Convert short reads to 20 ms frames with `--features opus` |
+| [voice_check](examples/voice_check.rs) | Test two notes with `--features voice`. Live playback requires `-- --live` |
+| [local_voice](examples/local_voice.rs) | Run both sides of a DAVE call with `--features voice-test` |
 
-Run with `cargo run --example bot_middleware` etc.
+Run `cargo run --example reaction_router` or follow the [voice walkthrough](../docs/voice.md).
 
 ## Development
 

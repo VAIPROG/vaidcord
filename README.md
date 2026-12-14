@@ -19,7 +19,7 @@ uv run --locked python examples/local_stage.py
 You should see `42 Sound check` and `['US West']`. The example starts a
 mock server, reads a stage, tests an empty region list and shuts down.
 
-[Run all three clients locally](docs/local.md) · [Rust reactions](docs/reactions.md) · [Typed REST methods](tools/RESOURCES.md) · [Generate clients](tools/README.md)
+[SDK names](docs/sdk.md) · [Voice guide](docs/voice.md) · [Run all three clients locally](docs/local.md) · [Rust reactions](docs/reactions.md) · [Typed REST methods](tools/RESOURCES.md) · [Generate clients](tools/README.md)
 
 ## Choose an SDK
 
@@ -27,7 +27,7 @@ mock server, reads a stage, tests an empty region list and shuts down.
 | --- | --- | --- |
 | [Python](vaidcord-py/README.md) | [Examples](vaidcord-py/examples) and the [mock server](docs/local.md) | Playback, receive and a DAVE adapter |
 | [Go](vaidcord-go/) | [Examples](vaidcord-go/examples) | RTP transport and playback helpers |
-| [Rust](vaidcord-rust/) | [Examples](vaidcord-rust/examples) | RTP transport and optional Opus support |
+| [Rust](vaidcord-rust/) | [Examples](vaidcord-rust/examples) | DAVE v1, PCM/Opus playback and receive on this branch |
 
 Go and Rust still need separate DAVE support for encrypted calls.
 The local stage example reads metadata over HTTP. It never joins a call.
@@ -70,3 +70,7 @@ cd vaidcord-go
 go test ./...
 go run ./examples/router-middleware
 ```
+
+## Contributing
+
+[How to contribute](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Report a security concern](SECURITY.md)

@@ -8,6 +8,13 @@ This directory collects small, focused examples instead of one large kitchen-sin
 
 The bot examples define routers at module level and let `build_dispatcher()` only assemble already registered routers. In a larger project, those routers can live in separate feature files and be imported by the main entrypoint.
 
+## Start offline
+
+Run `uv run --locked python examples/message_card.py` to preview links,
+formatting and a timestamp, or `uv run --locked python examples/local_reactions.py`
+to compare normal votes with super votes on an ephemeral mock server.
+See [the SDK guide](../../docs/sdk.md) for the equivalent Rust and Go calls.
+
 ## What to read first
 
 - [hello_echo_bot.py](hello_echo_bot.py) - the smallest runnable `Dispatcher` + `Router` bot.
