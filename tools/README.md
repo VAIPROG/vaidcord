@@ -1,3 +1,5 @@
+![The VaidCord heroine and her robot project one schema into three clients](../docs/assets/routegen.webp)
+
 # Generate Discord REST clients
 
 The Rust CLI reads [routes.txt](routes.txt) and [models.json](models.json).

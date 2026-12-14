@@ -19,6 +19,8 @@ import random
 import time
 import uuid
 from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from itertools import islice
@@ -119,6 +121,7 @@ class MockDiscordServer:
     host: str = "127.0.0.1"
     port: int = 18080
     enable_ui: bool = False
+    _fixtures: dict[str, str] = field(default_factory=dict, init=False, repr=False)
     gateway_url: str = DEFAULT_GATEWAY_URL
     config: MockServerConfig = field(default_factory=MockServerConfig)
     _app: web.Application = field(default_factory=web.Application, init=False)
@@ -272,13 +275,34 @@ class MockDiscordServer:
             return self.gateway_url
         return f"ws://{self.host}:{self.port}/gateway"
 
+    @contextmanager
+    def override_resource(self, operation: str, *items: dict[str, Any]) -> Iterator[None]:
+        """Temporarily replace a generated GET response for every client of this server."""
+        if operation not in RESOURCE_FIXTURES:
+            raise ValueError(f"Unknown resource operation: {operation}")
+        if not RESOURCE_FIXTURES[operation][3] and len(items) != 1:
+            raise ValueError(f"{operation} requires exactly one object")
+        if any(not isinstance(item, dict) for item in items):
+            raise TypeError("Pass each resource as a separate dictionary")
+        previous = self._fixtures.get(operation)
+        self._fixtures[operation] = json.dumps(items, allow_nan=False)
+        try:
+            yield
+        finally:
+            if previous is None:
+                del self._fixtures[operation]
+            else:
+                self._fixtures[operation] = previous
+
     async def _resource_fixture(self, request: web.Request) -> web.Response:
         self._record_request(request)
-        _, example, bindings, many = RESOURCE_FIXTURES[request.match_info.route.name or ""]
-        item = json.loads(example)
-        for key, param in bindings.items():
-            item[key] = request.match_info[param]
-        return web.json_response([item] if many else item)
+        operation = request.match_info.route.name or ""
+        _, example, bindings, many = RESOURCE_FIXTURES[operation]
+        items = json.loads(self._fixtures.get(operation, f"[{example}]"))
+        for item in items:
+            for key, param in bindings.items():
+                item[key] = request.match_info[param]
+        return web.json_response(items if many else items[0])
 
     def _record_request(
         self,

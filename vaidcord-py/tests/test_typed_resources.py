@@ -31,3 +31,28 @@ async def test_typed_resources() -> None:
     finally:
         await api.close()
         await server.stop()
+
+
+@pytest.mark.asyncio
+async def test_nested_fixtures_restore_after_failure() -> None:
+    server = MockDiscordServer(port=0)
+    await server.start()
+    api = APIClient("mock", base_url=server.base_url)
+    try:
+        op = "list_guild_stickers"
+        first = {"name": "A", "id": "42", "guild_id": "0"}
+        with server.override_resource(op, first, {"name": "B", "id": "43"}):
+            first["name"] = "changed"
+            with pytest.raises(RuntimeError), server.override_resource(op):
+                assert await api.typed.list_guild_stickers(88) == []
+                raise RuntimeError("test cleanup")
+            stickers = await api.typed.list_guild_stickers(88)
+            assert [(s.name, s.guild_id) for s in stickers] == [("A", 88), ("B", 88)]
+        assert (await api.typed.list_guild_stickers(99))[0].name == "Wave"
+        with pytest.raises(ValueError), server.override_resource("missing"):
+            pass
+        with pytest.raises(ValueError), server.override_resource("get_stage_instance"):
+            pass
+    finally:
+        await api.close()
+        await server.stop()
