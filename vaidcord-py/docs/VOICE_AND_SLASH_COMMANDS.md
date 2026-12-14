@@ -24,19 +24,61 @@ existing call. Use `bot.voice.get(guild_id)` to find that call, or
 `await bot.leave_voice_channel(guild_id)` to end it. Frame counts exclude
 the five silence packets that follow each track.
 
-## Check a live call
+## Check audio locally
 
-Join a test voice channel with another participant. Set `DISCORD_BOT_TOKEN`,
-`VAIDCORD_VOICE_GUILD_ID` and `VAIDCORD_VOICE_CHANNEL_ID` in the environment.
-Run this from `vaidcord-py`.
+Run this from `vaidcord-py` with FFmpeg and libopus installed.
 
 ```bash
-uv run --extra voice python examples/voice_check.py
+uv run --locked --extra voice python examples/voice_check.py
 ```
 
-Listen for two rising notes. The script generates them locally, sends
-40 audio frames and leaves. A successful send tells you the bot wrote
-the packets. Only a listener can confirm that Discord delivered the sound.
+The default run stays offline even if a bot token is present. It creates
+a quiet 0.8-second WAV, encodes 40 Opus frames and passes them through
+AES-GCM and XChaCha20-Poly1305 with temporary keys. The decoder checks
+for two rising notes near 523 Hz and 659 Hz. Expect two lines ending in
+`both notes verified`. The DAVE version printed here comes from the
+installed library. No remote participant has exchanged keys yet.
+
+For the local two-participant protocol test, run
+`uv run --locked --extra dev --extra voice pytest -q tests/test_voice_call.py`.
+It uses loopback WebSocket and UDP connections.
+
+## Check a live call
+
+Use a dedicated bot in a private test guild. Stop any other copy of that
+bot first. Give it View Channel, Connect and Speak in one ordinary voice
+channel. Have a listener join with headphones at a comfortable volume.
+
+Set these environment variables in the process running the check.
+
+| Variable | Value |
+| --- | --- |
+| `DISCORD_BOT_TOKEN` | Test bot token from a secret store. Keep it out of shell history and logs. |
+| `VAIDCORD_VOICE_GUILD_ID` | Server ID copied with Discord Developer Mode enabled |
+| `VAIDCORD_VOICE_CHANNEL_ID` | Voice channel ID in that server |
+
+Only the following command contacts Discord.
+
+```bash
+uv run --locked --extra voice python examples/voice_check.py --live
+```
+
+The script repeats the offline check first. It disables command sync, requests
+only guild and voice state events, and checks the channel type and guild
+before joining self-deafened. Stage channels need a separate speaker flow.
+The script attempts one playback and leaves. The live phase has a 90-second
+timeout, with up to 30 seconds for READY.
+
+| Last observation | What to check |
+| --- | --- |
+| No gateway READY | Check the bot token and gateway connectivity. |
+| READY but no join | Verify both IDs, channel type, permissions and outbound UDP access. |
+| Joined but no frame count | Save the transport mode, negotiated DAVE version and exception name. Never share keys or tokens. |
+| 40 frames sent but no sound | Check server mute, listener output and per-user volume. Repeat once with another listener. |
+
+Record a pass only when a listener hears both notes in order and sees the
+bot leave. A frame count confirms local sends. This test does not record
+participants or verify inbound audio.
 
 ## Voice transport
 

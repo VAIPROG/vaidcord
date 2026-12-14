@@ -92,6 +92,15 @@ async def iter_file_chunks(path: str, *, chunk_size: int = 3840) -> AsyncIterato
             yield chunk
 
 
+async def _stderr_tail(reader: asyncio.StreamReader | None) -> bytes:
+    # FFmpeg can fill its diagnostic pipe before producing any PCM.
+    tail = b""
+    if reader is not None:
+        while chunk := await reader.read(16384):
+            tail = (tail + chunk)[-8192:]
+    return tail
+
+
 async def iter_pcm_s16le_frames(
     path: str,
     *,
@@ -126,6 +135,7 @@ async def iter_pcm_s16le_frames(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
+    diagnostics = asyncio.create_task(_stderr_tail(process.stderr))
     reached_eof = False
     try:
         if process.stdout is None:
@@ -140,14 +150,24 @@ async def iter_pcm_s16le_frames(
                 break
             yield chunk
     finally:
-        if process.returncode is None:
-            if not reached_eof:
+        if not reached_eof and process.returncode is None:
+            try:
                 process.terminate()
-            await process.wait()
+            except ProcessLookupError:
+                pass
+            # A paused stdout pipe can keep asyncio's process.wait() pending.
+            if process.stdout is not None:
+                try:
+                    async with asyncio.timeout(2):
+                        while await process.stdout.read(65536):
+                            pass
+                except TimeoutError:
+                    if process.returncode is None:
+                        process.kill()
+                    await process.stdout.read()
+        await process.wait()
+        stderr = await diagnostics
         if reached_eof and process.returncode not in (0, None):
-            stderr = b""
-            if process.stderr is not None:
-                stderr = await process.stderr.read()
             message = stderr.decode("utf-8", errors="replace").strip()
             raise AudioBackendError(f"ffmpeg failed while decoding audio: {message or process.returncode}")
 

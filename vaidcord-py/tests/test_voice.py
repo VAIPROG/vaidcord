@@ -555,7 +555,8 @@ async def test_pcm_partial_frame_and_cancellation(monkeypatch, cancel):
     from vaidcord.voice import audio
 
     reader = asyncio.StreamReader()
-    process = Mock(stdout=reader, returncode=None, wait=AsyncMock())
+    process = Mock(stdout=reader, stderr=None, returncode=None, wait=AsyncMock())
+    process.terminate.side_effect = reader.feed_eof
     monkeypatch.setattr(audio, "check_voice_dependencies", lambda: Mock(ffmpeg=True))
     monkeypatch.setattr(asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
     frames = audio.iter_pcm_s16le_frames("test", channels=1, sample_rate=1000, frame_duration_ms=2)
@@ -569,9 +570,35 @@ async def test_pcm_partial_frame_and_cancellation(monkeypatch, cancel):
             await pending
         process.terminate.assert_called_once()
     else:
+        process.returncode = 0
         reader.feed_data(b"cdef")
         reader.feed_eof()
         assert await pending == b"abcd"
         assert [frame async for frame in frames] == [b"ef\x00\x00"]
         process.terminate.assert_not_called()
     process.wait.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_verbose_decoder_does_not_block_on_stderr(monkeypatch):
+    import sys
+
+    from vaidcord.voice import audio
+
+    spawn = asyncio.create_subprocess_exec
+
+    async def noisy_decoder(*args, **kwargs):
+        return await spawn(
+            sys.executable, "-c",
+            "import sys; sys.stderr.write('x' * 1000000 + 'bad input'); sys.exit(1)",
+            **kwargs,
+        )
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", noisy_decoder)
+    monkeypatch.setattr(audio, "check_voice_dependencies", lambda: audio.AudioBackendStatus(
+        ffmpeg=True, opuslib=False, pynacl=False, cryptography=False,
+    ))
+    async with asyncio.timeout(5):
+        with pytest.raises(audio.AudioBackendError, match="bad input") as error:
+            await anext(audio.iter_pcm_s16le_frames("invalid"))
+    assert len(str(error.value)) < 8300
