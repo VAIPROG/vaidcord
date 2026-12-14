@@ -5,6 +5,11 @@ Rust SDK for VaidCord. Status: **alpha** — the core layers described in
 dispatcher, rate-limited REST client, typed models, and voice transport
 foundations that are wire-compatible with the Python SDK.
 
+## Shared REST methods
+
+See the [route list](../tools/routes.txt) and [request examples](../tools/README.md)
+for scheduled events, soundboard, voice states, threads, emoji and moderation.
+
 ## Feature overview
 
 ### Bot facade

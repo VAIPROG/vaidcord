@@ -26,6 +26,9 @@ pub mod filters;
 pub mod formatter;
 pub mod gateway;
 pub mod http;
+mod resources_gen;
+#[cfg(test)]
+mod resource_tests;
 pub mod middleware;
 pub mod models;
 pub mod router;

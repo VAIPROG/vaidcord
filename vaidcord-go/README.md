@@ -39,6 +39,11 @@ Feature surface:
   `MemoryFSMStorage`) with user/channel/guild/member/custom scopes,
   mirroring the Python `fsm` package concepts.
 
+## Shared REST methods
+
+See the [route list](../tools/routes.txt) and [request examples](../tools/README.md)
+for scheduled events, soundboard, voice states, threads, emoji and moderation.
+
 ## Quick start
 
 ```go
