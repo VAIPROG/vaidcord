@@ -385,7 +385,7 @@ async def test_normal_and_super_reactions(server: MockDiscordServer) -> None:
             assert summary["count_details"] == {"normal": 1, "burst": 1}
             assert summary["me"] and not summary["me_burst"]
             assert [u.id for u in await bot.list_reactions(123, mid, "🧪")] == [1]
-            assert [u.id for u in await bot.list_reactions(123, mid, "🧪", type=1)] == [
+            assert [u.id for u in await bot.list_super_reactions(123, mid, "🧪")] == [
                 2
             ]
             assert await bot.list_reactions(123, mid, "🧪", type=1, after=2) == []

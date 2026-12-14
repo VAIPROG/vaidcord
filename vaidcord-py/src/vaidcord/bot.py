@@ -957,6 +957,16 @@ class Bot(Router):
         return await self._messages.delete_user_reaction(channel_id, message_id, emoji, user_id)
     async def list_reactions(self, channel_id: int, message_id: int, emoji: str, **params: Any) -> list[User]:
         return await self._messages.list_reactions(channel_id, message_id, emoji, **params)
+    async def list_super_reactions(
+        self, channel_id: int, message_id: int, emoji: str, *,
+        after: int | None = None, limit: int = 25,
+    ) -> list[User]:
+        """List users who sent a super reaction for this emoji."""
+        params = {"type": 1, "limit": limit}
+        if after is not None:
+            params["after"] = after
+        return await self.list_reactions(channel_id, message_id, emoji, **params)
+
     async def clear_reactions(self, channel_id: int, message_id: int) -> dict[str, Any]:
         return await self._messages.clear_reactions(channel_id, message_id)
     async def clear_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:

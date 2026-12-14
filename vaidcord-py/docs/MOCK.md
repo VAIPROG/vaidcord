@@ -95,3 +95,47 @@ Gateway handlers can inspect `event.reaction.is_super`, `burst_colors` and
 `message_author_id` even when raw payload storage is disabled. Removal events
 can omit the author and colors. Only the mock can inject a super reaction
 on behalf of another profile.
+
+## Catch reactions in a router
+
+Enable the reaction intent before connecting the bot. Include the router
+before starting the gateway.
+
+```python
+import os
+from vaidcord import Bot, GatewayIntent, Reaction, Router
+
+bot = Bot(
+    token=os.environ["DISCORD_BOT_TOKEN"],
+    intents=GatewayIntent.default() | GatewayIntent.GUILD_MESSAGE_REACTIONS,
+)
+router = Router()
+
+
+@router.reaction("💜", "🧪", burst=False)
+async def on_normal(reaction: Reaction):
+    print("Ordinary reaction on", reaction.message_id)
+
+
+@router.super_reaction("💜")
+async def on_super(reaction: Reaction):
+    print("Palette", reaction.burst_colors)
+
+
+@router.reaction(removed=True)
+async def on_remove(reaction: Reaction):
+    print("Removed", reaction.emoji.get("name"))
+
+
+bot.include_router(router)
+```
+
+Use `@router.reaction()` for any addition, including super reactions.
+For a custom emoji, supply its numeric ID, for example
+`@router.super_reaction(123456789012345678)`. Multiple selectors match
+any one of them. For DMs, add `GatewayIntent.DIRECT_MESSAGE_REACTIONS`.
+The default bot intents do not subscribe to reaction events.
+
+To get the first page of people who sent a super reaction, use
+`await bot.list_super_reactions(channel_id, message_id, "💜")`.
+The next page accepts `after=users[-1].id` when the previous page was nonempty.
