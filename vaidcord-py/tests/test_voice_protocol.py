@@ -816,3 +816,39 @@ def test_rtp_padding_after_extension_and_invalid_lengths(mode):
     # A final byte resembling a padding length has no significance without P.
     plain = make_rtp_header()
     assert box.open_packet(plain + box.seal(plain, b"opus\x02", 5))[1] == b"opus\x02"
+
+
+@requires_libopus
+@pytest.mark.asyncio
+async def test_record_wav_only_selected_speakers(tmp_path) -> None:
+    call = make_connection()
+    box = create_voice_box("aead_aes256_gcm_rtpsize", bytes(range(32)))
+    call._voice_box = box
+    call._ssrc_map.update({1: 42, 2: 43})
+    encoder = opus.Encoder()
+    packets = [
+        build_encrypted_packet(box, ssrc=i, sequence=i, opus_payload=encoder.encode(sine_pcm_frame()))
+        for i in (1, 2, 3)
+    ]
+    call.udp = FakeUDPSource(packets)  # type: ignore[assignment]
+    paths = await call.record_wav(tmp_path, user_ids=[42], seconds=0.05)
+    assert [path.name for path in paths] == ["user-42.wav"]
+    assert not call.is_listening
+    with wave.open(str(paths[0]), "rb") as recording:
+        assert recording.getframerate() == 48000
+        assert recording.getnchannels() == 2
+        assert recording.getnframes() == 960
+        assert any(recording.readframes(960))
+    other = await call.record_wav(tmp_path, user_ids=[42], seconds=0.05)
+    assert other[0].parent != paths[0].parent
+    assert len(list(tmp_path.rglob("*.wav"))) == 2
+
+
+@pytest.mark.asyncio
+async def test_record_wav_rejects_bad_targets(tmp_path) -> None:
+    call = make_connection()
+    for users, seconds in [([], 1), ([0], 1), ([42], float("nan")), ([42], 0)]:
+        with pytest.raises(ValueError):
+            await call.record_wav(tmp_path, user_ids=users, seconds=seconds)
+    with pytest.raises(RuntimeError, match="UDP"):
+        await call.record_wav(tmp_path, user_ids=[42])

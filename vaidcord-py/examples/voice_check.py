@@ -111,7 +111,14 @@ async def check_inbound(call: VoiceConnection, seconds: float = 5) -> None:
         )
 
 
-async def live_check(path: Path, *, receive: bool = False) -> None:
+async def live_check(
+    path: Path,
+    *,
+    receive: bool = False,
+    record: Path | None = None,
+    speakers: tuple[int, ...] = (),
+    seconds: int = 10,
+) -> None:
     guild = target_id("VAIDCORD_VOICE_GUILD_ID")
     channel = target_id("VAIDCORD_VOICE_CHANNEL_ID")
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
@@ -138,7 +145,9 @@ async def live_check(path: Path, *, receive: bool = False) -> None:
                 raise ValueError(
                     "Expected a regular voice channel in the configured guild"
                 )
-            async with bot.voice_channel(guild, channel, self_deaf=not receive) as call:
+            async with bot.voice_channel(
+                guild, channel, self_deaf=not receive and record is None
+            ) as call:
                 session = call.session_description
                 if session is None:
                     raise RuntimeError("No voice session description")
@@ -151,14 +160,35 @@ async def live_check(path: Path, *, receive: bool = False) -> None:
                 print(
                     "Sent 40 frames. Ask the listener whether both notes were audible."
                 )
-                if receive:
+                if record is not None:
+                    print(
+                        f"Recording selected speakers for {seconds} seconds. Speak now.",
+                        flush=True,
+                    )
+                    files = await call.record_wav(
+                        record, user_ids=speakers, seconds=seconds
+                    )
+                    if not files:
+                        raise RuntimeError(
+                            "No selected speaker decoded. Check user IDs and microphone."
+                        )
+                    for file in files:
+                        print(f"Saved {file}")
+                elif receive:
                     await check_inbound(call)
             print("Voice disconnected locally.")
         finally:
             await bot.stop()
 
 
-async def main(live: bool = False, *, receive: bool = False) -> None:
+async def main(
+    live: bool = False,
+    *,
+    receive: bool = False,
+    record: Path | None = None,
+    speakers: tuple[int, ...] = (),
+    seconds: int = 10,
+) -> None:
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "chime.wav"
         write_chime(path)
@@ -167,7 +197,13 @@ async def main(live: bool = False, *, receive: bool = False) -> None:
         if live:
             async with asyncio.timeout(90):
                 try:
-                    await live_check(path, receive=receive)
+                    await live_check(
+                        path,
+                        receive=receive,
+                        record=record,
+                        speakers=speakers,
+                        seconds=seconds,
+                    )
                 except* ConnectionRefusedError as errors:
                     raise SystemExit(
                         "Connection refused. Check the network path to Discord. "
@@ -187,7 +223,38 @@ if __name__ == "__main__":
         action="store_true",
         help="Count decoded frames for five seconds with participants' consent",
     )
+    parser.add_argument(
+        "--record", type=Path, help="Save WAV files under this directory"
+    )
+    parser.add_argument(
+        "--speaker", type=int, action="append", help="Consenting user ID (repeatable)"
+    )
+    parser.add_argument(
+        "--seconds", type=int, help="Recording duration in seconds (1 to 60)"
+    )
     args = parser.parse_args()
+    if args.record is not None:
+        if (
+            not args.live
+            or args.receive
+            or not args.speaker
+            or any(uid <= 0 for uid in args.speaker)
+        ):
+            parser.error(
+                "--record requires --live and at least one positive --speaker ID, without --receive"
+            )
+        if args.seconds is not None and not 1 <= args.seconds <= 60:
+            parser.error("--seconds must be between 1 and 60")
+    elif args.speaker or args.seconds is not None:
+        parser.error("--speaker and --seconds require --record")
     if args.receive and not args.live:
         parser.error("--receive requires --live")
-    asyncio.run(main(args.live, receive=args.receive))
+    asyncio.run(
+        main(
+            args.live,
+            receive=args.receive,
+            record=args.record,
+            speakers=tuple(args.speaker or ()),
+            seconds=args.seconds or 10,
+        )
+    )

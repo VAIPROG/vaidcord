@@ -14,7 +14,7 @@ import asyncio
 import logging
 import wave
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -103,7 +103,8 @@ class CallbackSink(AudioSink):
 class WaveSink(AudioSink):
     """Writes one 48 kHz stereo ``.wav`` file per speaking user."""
 
-    def __init__(self, directory: str | Path) -> None:
+    def __init__(self, directory: str | Path, *, user_ids: Iterable[int] | None = None) -> None:
+        self.user_ids = None if user_ids is None else frozenset(user_ids)
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         self._files: dict[int | None, wave.Wave_write] = {}
@@ -122,7 +123,9 @@ class WaveSink(AudioSink):
     def write(self, frame: VoiceFrame) -> None:
         if frame.pcm is None:
             return
-        self._file_for(frame.user_id).writeframes(frame.pcm)
+        if self.user_ids is not None and frame.user_id not in self.user_ids:
+            return
+        self._file_for(frame.user_id).writeframesraw(frame.pcm)
 
     def cleanup(self) -> None:
         for writer in self._files.values():

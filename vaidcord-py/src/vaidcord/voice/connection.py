@@ -3,10 +3,13 @@ from __future__ import annotations
 import asyncio
 import enum
 import logging
+import math
 import struct
+import tempfile
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import suppress
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -27,7 +30,7 @@ from .models import (
     VoiceState,
 )
 from .player import AudioPlayer
-from .receive import AudioSink, VoiceReceiver
+from .receive import AudioSink, VoiceReceiver, WaveSink
 from .sources import AudioSource
 from .udp import VoiceUDPClient
 
@@ -513,6 +516,35 @@ class VoiceConnection:
         self._receiver = receiver
         receiver.start()
         return receiver
+
+    async def record_wav(
+        self, directory: str | Path, *, user_ids: Iterable[int], seconds: float = 10,
+    ) -> list[Path]:
+        """Save one WAV per selected speaker in a new private subdirectory."""
+        selected = frozenset(user_ids)
+        if not selected or any(type(uid) is not int or uid <= 0 for uid in selected):
+            raise ValueError("Provide the positive IDs of consenting speakers")
+        if not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError("seconds must be positive and finite")
+        if self.is_listening:
+            raise RuntimeError("Already listening; call stop_listening() first")
+        if self.udp is None:
+            raise RuntimeError("Voice UDP transport is not connected")
+
+        def create_sink() -> WaveSink:
+            root = Path(directory).expanduser()
+            root.mkdir(mode=0o700, parents=True, exist_ok=True)
+            folder = tempfile.mkdtemp(prefix="voice-", dir=root)
+            return WaveSink(folder, user_ids=selected)
+
+        sink = await asyncio.to_thread(create_sink)
+        receiver = self.listen(sink)
+        try:
+            await asyncio.sleep(seconds)
+        finally:
+            if self._receiver is receiver:
+                await self.stop_listening()
+        return await asyncio.to_thread(lambda: sorted(sink.directory.glob("user-*.wav")))
 
     @property
     def is_listening(self) -> bool:

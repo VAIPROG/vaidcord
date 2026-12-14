@@ -96,6 +96,31 @@ transcript or speaker list. A positive count confirms decoding. It cannot
 tell you whether the sound was intelligible. If the count is zero, check
 the speaker's microphone, voice activation and mute state.
 
+### Save a short WAV for playback
+
+Use a private channel and get consent from everyone present. Enable
+Developer Mode in Discord and copy your own **user ID** from your profile.
+The channel ID and bot ID will not select your microphone.
+
+```bash
+read -rp "Discord user ID: " SPEAKER
+uv run --no-sync python -u examples/voice_check.py --live \
+  --record "$HOME/vaidcord-recordings" --speaker "$SPEAKER" --seconds 10
+```
+
+Wait for the chime and the recording prompt, then speak. The program
+prints the path to each WAV on the machine running the bot. Use
+`ffplay -nodisp -autoexit /path/to/file.wav` on a computer with audio
+output. If the bot runs on a remote host, copy the file to your computer
+first with `scp`.
+
+Repeat `--speaker USER_ID` for each consenting speaker. Each run creates a
+new private subdirectory. Unselected and unidentified speakers are skipped.
+The CLI accepts 1 to 60 seconds. It writes separate 48 kHz stereo WAV files
+with 16-bit samples. Pauses without received frames are omitted, so tracks
+can be shorter than the capture window and are not time-aligned. Keep these
+files private and delete them when the check is finished.
+
 ### Read the receiver counters
 
 `Decoded` counts frames delivered to the PCM callback. `Dropped` counts
@@ -171,23 +196,16 @@ Main types:
 - `VoiceUDPClient`, `VoiceGatewayConfig`, `AudioBackendStatus`
 - `DaveProtocolController`, `DaveCryptoBackend`
 
-### Quick start: play a file and record the channel
+### Play a file and record selected speakers
 
 ```python
-from vaidcord.voice import FFmpegPCMAudio, WaveSink
-
-connection = await bot.join_voice_channel(GUILD_ID, CHANNEL_ID)
-
-# Play any format ffmpeg understands (file, URL, or pipe).
-player = connection.play(FFmpegPCMAudio("song.mp3"))
-await player.wait()
-
-# Record every speaker into per-user .wav files.
-connection.listen(WaveSink("./recordings"))
-...
-await connection.stop_listening()
-await connection.disconnect()
+async with bot.voice_channel(GUILD_ID, CHANNEL_ID, self_deaf=False) as call:
+    await call.play_file("chime.wav")
+    paths = await call.record_wav("~/vaidcord-recordings", user_ids=[SPEAKER_ID], seconds=10)
 ```
+
+The helper returns a list of paths, or an empty list if no selected speaker
+sent decodable audio. It stops its own listener even if the task is cancelled.
 
 ## Voice connection flow
 

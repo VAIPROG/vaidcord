@@ -111,3 +111,26 @@ async def test_receive_probe_only_reports_counts(received, capsys):
     assert "2 packets, 1 padding-only" in output
     assert "dave_unencrypted" in output and "Dropped 3 packets" in output
     assert "private" not in output and "23456" not in output
+
+
+async def test_record_after_chime(monkeypatch, tmp_path):
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "unused")
+    monkeypatch.setenv("VAIDCORD_VOICE_GUILD_ID", "42")
+    monkeypatch.setenv("VAIDCORD_VOICE_CHANNEL_ID", "73")
+    bot = MagicMock()
+    bot.start = AsyncMock()
+    bot.stop = AsyncMock()
+    bot.wait_until_ready = AsyncMock(return_value=True)
+    bot.api_client.fetch_channel = AsyncMock(
+        return_value={"type": 2, "guild_id": "42", "id": "73"}
+    )
+    call = bot.voice_channel.return_value.__aenter__.return_value
+    call.play_file = AsyncMock(return_value=40)
+    call.record_wav = AsyncMock(return_value=[tmp_path / "user-99.wav"])
+    monkeypatch.setattr(check, "Bot", Mock(return_value=bot))
+    await check.live_check(
+        tmp_path / "test.wav", record=tmp_path, speakers=(99,), seconds=7
+    )
+    bot.voice_channel.assert_called_once_with(42, 73, self_deaf=False)
+    call.record_wav.assert_awaited_once_with(tmp_path, user_ids=(99,), seconds=7)
+    bot.stop.assert_awaited_once()
