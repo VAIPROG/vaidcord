@@ -3,6 +3,8 @@ use serde_json::{Value, json};
 
 fn schema(kind: Kind) -> Value {
     match kind {
+        Kind::Ids => json!({"type":"array","items":schema(Kind::Id)}),
+        Kind::Strings => json!({"type":"array","items":schema(Kind::Text)}),
         Kind::Id => json!({"type":"string","pattern":"^[0-9]+$"}),
         Kind::Uint => json!({"type":"integer","minimum":0}),
         Kind::Bool => json!({"type":"boolean"}),
@@ -60,5 +62,21 @@ fn template_codes_allow_letters_while_guild_ids_remain_numeric() {
     assert_eq!(
         params[1]["schema"],
         json!({"type":"string","minLength":1,"not":{"enum":[".",".."]}})
+    );
+}
+
+#[test]
+fn repeated_query_parameters_have_array_schemas() {
+    let routes =
+        crate::schema::parse("search GET /search - object author_id:ids has:strings").unwrap();
+    let doc = export(&routes);
+    let params = &doc["paths"]["/search"]["get"]["parameters"];
+    assert_eq!(
+        params[0]["schema"],
+        json!({"type":"array","items":{"type":"string","pattern":"^[0-9]+$"}})
+    );
+    assert_eq!(
+        params[1]["schema"],
+        json!({"type":"array","items":{"type":"string"}})
     );
 }

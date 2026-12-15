@@ -1798,3 +1798,258 @@ func (c *Client) RemoveInviteTargetUser(ctx context.Context, inviteCode string, 
 	}
 	return c.DoJSON(ctx, http.MethodDelete, "/invites/"+url.PathEscape(inviteCode)+"/target-users/"+url.PathEscape(userID), nil, nil)
 }
+
+// SearchGuildMessagesQuery holds query parameters for SearchGuildMessages. Nil fields are omitted.
+type SearchGuildMessagesQuery struct {
+	SortBy              *string
+	SortOrder           *string
+	Content             *string
+	Slop                *uint64
+	AuthorID            *[]string
+	AuthorType          *[]string
+	Mentions            *[]string
+	MentionsRoleID      *[]string
+	RepliedToUserID     *[]string
+	RepliedToMessageID  *[]string
+	MentionEveryone     *bool
+	MinID               *string
+	MaxID               *string
+	Limit               *uint64
+	Offset              *uint64
+	Has                 *[]string
+	LinkHostname        *[]string
+	EmbedProvider       *[]string
+	EmbedType           *[]string
+	AttachmentExtension *[]string
+	AttachmentFilename  *[]string
+	Pinned              *bool
+	IncludeNsfw         *bool
+	ChannelID           *[]string
+}
+
+// SearchGuildMessages calls GET /guilds/{guild_id}/messages/search.
+func (c *Client) SearchGuildMessages(ctx context.Context, guildID string, opts SearchGuildMessagesQuery) (map[string]any, error) {
+	path := "/guilds/" + url.PathEscape(guildID) + "/messages/search"
+	params := url.Values{}
+	if opts.SortBy != nil {
+		params.Set("sort_by", fmt.Sprint(*opts.SortBy))
+	}
+	if opts.SortOrder != nil {
+		params.Set("sort_order", fmt.Sprint(*opts.SortOrder))
+	}
+	if opts.Content != nil {
+		params.Set("content", fmt.Sprint(*opts.Content))
+	}
+	if opts.Slop != nil {
+		params.Set("slop", fmt.Sprint(*opts.Slop))
+	}
+	if opts.AuthorID != nil {
+		for _, v := range *opts.AuthorID {
+			params.Add("author_id", v)
+		}
+	}
+	if opts.AuthorType != nil {
+		for _, v := range *opts.AuthorType {
+			params.Add("author_type", v)
+		}
+	}
+	if opts.Mentions != nil {
+		for _, v := range *opts.Mentions {
+			params.Add("mentions", v)
+		}
+	}
+	if opts.MentionsRoleID != nil {
+		for _, v := range *opts.MentionsRoleID {
+			params.Add("mentions_role_id", v)
+		}
+	}
+	if opts.RepliedToUserID != nil {
+		for _, v := range *opts.RepliedToUserID {
+			params.Add("replied_to_user_id", v)
+		}
+	}
+	if opts.RepliedToMessageID != nil {
+		for _, v := range *opts.RepliedToMessageID {
+			params.Add("replied_to_message_id", v)
+		}
+	}
+	if opts.MentionEveryone != nil {
+		params.Set("mention_everyone", fmt.Sprint(*opts.MentionEveryone))
+	}
+	if opts.MinID != nil {
+		params.Set("min_id", fmt.Sprint(*opts.MinID))
+	}
+	if opts.MaxID != nil {
+		params.Set("max_id", fmt.Sprint(*opts.MaxID))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if opts.Offset != nil {
+		params.Set("offset", fmt.Sprint(*opts.Offset))
+	}
+	if opts.Has != nil {
+		for _, v := range *opts.Has {
+			params.Add("has", v)
+		}
+	}
+	if opts.LinkHostname != nil {
+		for _, v := range *opts.LinkHostname {
+			params.Add("link_hostname", v)
+		}
+	}
+	if opts.EmbedProvider != nil {
+		for _, v := range *opts.EmbedProvider {
+			params.Add("embed_provider", v)
+		}
+	}
+	if opts.EmbedType != nil {
+		for _, v := range *opts.EmbedType {
+			params.Add("embed_type", v)
+		}
+	}
+	if opts.AttachmentExtension != nil {
+		for _, v := range *opts.AttachmentExtension {
+			params.Add("attachment_extension", v)
+		}
+	}
+	if opts.AttachmentFilename != nil {
+		for _, v := range *opts.AttachmentFilename {
+			params.Add("attachment_filename", v)
+		}
+	}
+	if opts.Pinned != nil {
+		params.Set("pinned", fmt.Sprint(*opts.Pinned))
+	}
+	if opts.IncludeNsfw != nil {
+		params.Set("include_nsfw", fmt.Sprint(*opts.IncludeNsfw))
+	}
+	if opts.ChannelID != nil {
+		for _, v := range *opts.ChannelID {
+			params.Add("channel_id", v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// SearchThreadsQuery holds query parameters for SearchThreads. Nil fields are omitted.
+type SearchThreadsQuery struct {
+	Name       *string
+	Slop       *uint64
+	MinID      *string
+	MaxID      *string
+	Tag        *[]string
+	TagSetting *string
+	Archived   *bool
+	SortBy     *string
+	SortOrder  *string
+	Limit      *uint64
+	Offset     *uint64
+}
+
+// SearchThreads calls GET /channels/{channel_id}/threads/search.
+func (c *Client) SearchThreads(ctx context.Context, channelID string, opts SearchThreadsQuery) (map[string]any, error) {
+	path := "/channels/" + url.PathEscape(channelID) + "/threads/search"
+	params := url.Values{}
+	if opts.Name != nil {
+		params.Set("name", fmt.Sprint(*opts.Name))
+	}
+	if opts.Slop != nil {
+		params.Set("slop", fmt.Sprint(*opts.Slop))
+	}
+	if opts.MinID != nil {
+		params.Set("min_id", fmt.Sprint(*opts.MinID))
+	}
+	if opts.MaxID != nil {
+		params.Set("max_id", fmt.Sprint(*opts.MaxID))
+	}
+	if opts.Tag != nil {
+		for _, v := range *opts.Tag {
+			params.Add("tag", v)
+		}
+	}
+	if opts.TagSetting != nil {
+		params.Set("tag_setting", fmt.Sprint(*opts.TagSetting))
+	}
+	if opts.Archived != nil {
+		params.Set("archived", fmt.Sprint(*opts.Archived))
+	}
+	if opts.SortBy != nil {
+		params.Set("sort_by", fmt.Sprint(*opts.SortBy))
+	}
+	if opts.SortOrder != nil {
+		params.Set("sort_order", fmt.Sprint(*opts.SortOrder))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if opts.Offset != nil {
+		params.Set("offset", fmt.Sprint(*opts.Offset))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// CountGuildScheduledEventUsersQuery holds query parameters for CountGuildScheduledEventUsers. Nil fields are omitted.
+type CountGuildScheduledEventUsersQuery struct {
+	GuildScheduledEventExceptionIDs *[]string
+}
+
+// CountGuildScheduledEventUsers calls GET /guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts.
+func (c *Client) CountGuildScheduledEventUsers(ctx context.Context, guildID string, guildScheduledEventID string, opts CountGuildScheduledEventUsersQuery) (map[string]any, error) {
+	path := "/guilds/" + url.PathEscape(guildID) + "/scheduled-events/" + url.PathEscape(guildScheduledEventID) + "/users/counts"
+	params := url.Values{}
+	if opts.GuildScheduledEventExceptionIDs != nil {
+		for _, v := range *opts.GuildScheduledEventExceptionIDs {
+			params.Add("guild_scheduled_event_exception_ids", v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// GetCurrentUserApplicationEntitlementsQuery holds query parameters for GetCurrentUserApplicationEntitlements. Nil fields are omitted.
+type GetCurrentUserApplicationEntitlementsQuery struct {
+	SKUIDs          *[]string
+	ExcludeConsumed *bool
+}
+
+// GetCurrentUserApplicationEntitlements calls GET /users/@me/applications/{application_id}/entitlements.
+func (c *Client) GetCurrentUserApplicationEntitlements(ctx context.Context, applicationID string, opts GetCurrentUserApplicationEntitlementsQuery) ([]map[string]any, error) {
+	path := "/users/@me/applications/" + url.PathEscape(applicationID) + "/entitlements"
+	params := url.Values{}
+	if opts.SKUIDs != nil {
+		for _, v := range *opts.SKUIDs {
+			params.Add("sku_ids", v)
+		}
+	}
+	if opts.ExcludeConsumed != nil {
+		params.Set("exclude_consumed", fmt.Sprint(*opts.ExcludeConsumed))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// GetPublicKeys calls GET /oauth2/keys.
+func (c *Client) GetPublicKeys(ctx context.Context) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/oauth2/keys", nil, &data)
+	return data, err
+}

@@ -237,7 +237,7 @@ both registrations. Run starts from the first row, which resets the demo
 form for that guest. Your own scripts share the bot's existing storage.
 
 - Choose a guest and type a message in each row. Use the arrow to move a
-  row up or × to remove it. Edits live in this tab until reload.
+  row up or × to remove it. Export JSON before reloading to keep your steps.
 - Leave the expected state blank for a send-only step. Use `idle` to assert
   an empty state. Other labels require an exact match.
 - Checks wait up to five seconds for an FSM_STEP event matching the new
@@ -276,3 +276,42 @@ POST `/api/v10/mock/fsm` accepts channel and message IDs as strings, a scope
 (`member`, `user`, `guild` or `channel`) and nullable `before` and `after`
 labels of up to 256 UTF-8 bytes. MockCord resolves the guest and guild
 from the stored message. GET returns observations in newest-first order.
+
+## Save a scenario and run it in CI
+
+Choose **Export JSON** in the Scenario tab. The file contains guest IDs,
+message text, optional expected states and the selected channel. Use
+synthetic inputs. **Import JSON** checks the whole file before replacing
+the editor. It never sends messages until you choose **Run**.
+
+From the repository root, validate a file offline with Bun 1.4.4+.
+
+```sh
+bun mockcord/run.ts mockcord/scenarios/signup.json --check
+```
+
+Start the [signup demo](#run-a-conversation-from-the-browser) in another
+terminal, then run the same file against the local server.
+
+```sh
+bun mockcord/run.ts mockcord/scenarios/signup.json
+```
+
+The CLI uses the TypeScript MockCord client on loopback. It exits with
+status 1 on validation failure, HTTP error, timeout or state mismatch.
+Earlier successful steps remain in the server. See [the CI harness](tests/cli.py)
+for an isolated process with a bot readiness check.
+
+Version 1 accepts up to 100 one-line messages, each at most 2,000 UTF-16
+code units, on channel `123` or `124`. IDs are decimal strings. Guest IDs
+start at 2. Omit `expected` or use an empty string to skip the assertion.
+The [example JSON](scenarios/signup.json) is also the browser's built-in fixture.
+
+## Search stored messages
+
+The [SDK search examples](../docs/sdk.md#search-messages-and-threads) work
+against guild 999. The local search scans the two in-memory histories,
+matches case-insensitive substrings and supports repeated author and channel
+IDs, exclusive message ID bounds, timestamp order, limit and offset. It
+returns one hit per group. Unsupported filters return HTTP 400. The mock
+does not simulate relevance ranking, surrounding messages or indexing delays.

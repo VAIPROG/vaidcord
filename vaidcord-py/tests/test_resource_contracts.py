@@ -51,6 +51,7 @@ async def test_resource_contract(row):
     expected = {} if payload is None else {"json": payload}
     if query:
         samples = {"id": "42", "str": "Я +&猫", "uint": 7, "bool": True}
+        samples.update(ids=["42", "43"], strings=["a+b", "cat"])
         params = {}
         for field in query:
             key, kind = field.split(":")

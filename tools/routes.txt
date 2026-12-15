@@ -156,3 +156,8 @@ bulk_remove_invite_target_users POST /invites/{invite_code}/target-users/bulk-de
 get_invite_target_users_job_status GET /invites/{invite_code}/target-users/job-status - object
 add_invite_target_user PUT /invites/{invite_code}/target-users/{user_id} - empty
 remove_invite_target_user DELETE /invites/{invite_code}/target-users/{user_id} - empty
+search_guild_messages GET /guilds/{guild_id}/messages/search - object sort_by:str sort_order:str content:str slop:uint author_id:ids author_type:strings mentions:ids mentions_role_id:ids replied_to_user_id:ids replied_to_message_id:ids mention_everyone:bool min_id:id max_id:id limit:uint offset:uint has:strings link_hostname:strings embed_provider:strings embed_type:strings attachment_extension:strings attachment_filename:strings pinned:bool include_nsfw:bool channel_id:ids
+search_threads GET /channels/{channel_id}/threads/search - object name:str slop:uint min_id:id max_id:id tag:ids tag_setting:str archived:bool sort_by:str sort_order:str limit:uint offset:uint
+count_guild_scheduled_event_users GET /guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts - object guild_scheduled_event_exception_ids:ids
+get_current_user_application_entitlements GET /users/@me/applications/{application_id}/entitlements - list sku_ids:ids exclude_consumed:bool
+get_public_keys GET /oauth2/keys - object

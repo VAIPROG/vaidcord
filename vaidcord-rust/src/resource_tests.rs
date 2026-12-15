@@ -32,6 +32,14 @@ async fn resource_contracts() {
                 for spec in &fields[5..] {
                     let (name, kind) = spec.split_once(':').unwrap();
                     let value = match kind.trim_end_matches('!') {
+                        "ids" => {
+                            params.push(format!("{name}=42"));
+                            "43"
+                        }
+                        "strings" => {
+                            params.push(format!("{name}=a%2Bb"));
+                            "cat"
+                        }
                         "id" => "42",
                         "bool" => "false",
                         "uint" => "7",

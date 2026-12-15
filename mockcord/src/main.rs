@@ -1,4 +1,5 @@
 mod control;
+mod search;
 use axum::{
     Json, Router,
     extract::{
@@ -206,6 +207,7 @@ async fn main() {
     let app = Router::new()
         .route("/api/v10/users/@me",get(control::me).patch(control::edit_me))
         .route("/api/v10/mock/users",get(control::profiles))
+        .route("/api/v10/guilds/{id}/messages/search",get(search::search))
         .route("/api/v10/mock/events",get(control::events))
         .route("/api/v10/mock/fsm",get(control::states).post(control::transition))
         .route("/api/v10/mock/fault",post(control::fault).get(control::pending))
@@ -213,6 +215,8 @@ async fn main() {
         .route("/avatars/{id}/{key}",get(control::image))
         .route("/gateway",get(|State(room):State<Room>,ws:WebSocketUpgrade|async move{ws.on_upgrade(move |socket|control::gateway(socket,room))}))
         .route("/api/v10/gateway/bot",get(||async{Json(json!({"url":control::URL,"shards":1,"session_start_limit":{"total":1000,"remaining":1000,"reset_after":60000,"max_concurrency":1}}))}))
+        .route("/runner.js", get(|| async { ([("content-type","text/javascript")],include_str!("runner.js")) }))
+        .route("/signup.json", get(|| async { ([("content-type","application/json")],include_str!("../scenarios/signup.json")) }))
         .route("/scenario.js", get(|| async { ([("content-type","text/javascript")],include_str!("scenario.js")) }))
         .route("/", get(|| async { Html(include_str!("index.html")) }))
         .route(

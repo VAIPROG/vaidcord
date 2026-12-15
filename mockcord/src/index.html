@@ -145,6 +145,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <h3>Last observed states</h3>
 <div id="states"></div>
 <div class="tools"><button id="sample">Load signup</button><button id="append">＋ Step</button><button id="run">Run</button></div>
+<div class="tools"><button id="import">Import JSON</button><button id="export">Export JSON</button><input id="scriptFile" type="file" hidden accept=".json"></div>
 <div id="report" role="status">Leave the state blank to send without checking.</div>
 <div id="steps"></div>
 <template id="stepTemplate">
@@ -407,5 +408,5 @@ $('#tone').onclick = async () => {
   $('#tone').disabled=false
 }
 </script>
-<script src="/scenario.js"></script>
+<script type="module" src="/scenario.js"></script>
 </html>

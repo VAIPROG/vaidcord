@@ -182,3 +182,61 @@ edits the description, syncs the guild snapshot and deletes the template.
 Pass the code exactly as returned in the `code` field. Each client handles
 URL escaping. The mock stores invites and templates across state exports.
 It does not simulate invite redemption, expiration or target-user jobs.
+
+## Search messages and threads
+
+Find messages from either of two users in a channel. These examples
+use the same filters. Use guild 999 and channel 124 on MockCord,
+or IDs the bot can access when connected to Discord.
+
+```python
+page = await api.search_guild_messages(
+    999, author_id=[2, 42], channel_id=[124], content="join", limit=10,
+)
+```
+
+```rust
+use vaidcord::resources::SearchGuildMessagesQuery;
+
+let page = api.search_guild_messages(999, &SearchGuildMessagesQuery {
+    author_id: Some(vec![2, 42]),
+    channel_id: Some(vec![124]),
+    content: Some("join".into()),
+    limit: Some(10),
+    ..Default::default()
+}).await?;
+```
+
+```go
+page, err := api.SearchGuildMessages(ctx, "999", vaidcord.SearchGuildMessagesQuery{
+    AuthorID:  vaidcord.QueryParam([]string{"2", "42"}),
+    ChannelID: vaidcord.QueryParam([]string{"124"}),
+    Content:   vaidcord.QueryParam("join"),
+    Limit:     vaidcord.QueryParam(uint64(10)),
+})
+```
+
+```ts
+const page = await api.searchGuildMessages("999", {
+  author_id: ["2", "42"], channel_id: ["124"], content: "join", limit: 10,
+});
+```
+
+Discord may respond with HTTP 202 while indexing. Check for `retry_after`
+before reading `messages`. Each result is a group of messages. Use `hit`
+to distinguish a match from nearby context. Page with `offset` and
+`limit` (1–25). Empty lists omit the filter.
+
+Search a channel's threads with `search_threads`, `SearchThreads` or
+`searchThreads`. The query accepts a name, tag IDs and an archived flag.
+Thread search and the following additional generated helpers use the
+Discord preview contract and have no local server equivalent.
+
+| Python and Rust | Go |
+|---|---|
+| `count_guild_scheduled_event_users` | `CountGuildScheduledEventUsers` |
+| `get_current_user_application_entitlements` | `GetCurrentUserApplicationEntitlements` |
+| `get_public_keys` | `GetPublicKeys` |
+
+Check Discord's authorization requirements for the target application.
+The generated clients serialize these requests without granting access.

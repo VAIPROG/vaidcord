@@ -23,7 +23,11 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
         out.push_str("\"errors\";");
     }
     let queries = routes.iter().any(|r| !r.query.is_empty());
-    if queries {
+    if routes
+        .iter()
+        .flat_map(|r| &r.query)
+        .any(|field| !matches!(field.kind, Kind::Ids | Kind::Strings))
+    {
         out.push_str("\"fmt\";");
     }
     out.push_str(")\n\n");
@@ -67,6 +71,7 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
             writeln!(out,"// {method}Query holds query parameters for {method}. Nil fields are omitted.\ntype {method}Query struct {{").unwrap();
             for f in query {
                 let ty = match f.kind {
+                    Kind::Ids | Kind::Strings => "[]string",
                     Kind::Uint => "uint64",
                     Kind::Bool => "bool",
                     _ => "string",
@@ -114,6 +119,21 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
             for f in query {
                 let key = &f.name;
                 let field = camel(key);
+                if matches!(f.kind, Kind::Ids | Kind::Strings) {
+                    let values = if f.required {
+                        format!("opts.{field}")
+                    } else {
+                        format!("*opts.{field}")
+                    };
+                    if !f.required {
+                        writeln!(out, "if opts.{field} != nil {{").unwrap();
+                    }
+                    writeln!(out, "for _, v := range {values} {{params.Add({key:?},v)}}").unwrap();
+                    if !f.required {
+                        out.push_str("}\n");
+                    }
+                    continue;
+                }
                 if f.required {
                     writeln!(out, "params.Set(\"{key}\",fmt.Sprint(opts.{field}))").unwrap();
                 } else {
@@ -151,6 +171,8 @@ pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
             let ty = match field.kind {
                 Kind::Id | Kind::Uint => "u64",
                 Kind::Bool => "bool",
+                Kind::Ids => "Vec<u64>",
+                Kind::Strings => "Vec<String>",
                 Kind::Text => "String",
             };
             let ty = if field.required {
@@ -233,6 +255,25 @@ pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
                 } else {
                     "value".into()
                 };
+                if matches!(f.kind, Kind::Ids | Kind::Strings) {
+                    let item = if f.kind == Kind::Ids {
+                        "&item.to_string()"
+                    } else {
+                        "item"
+                    };
+                    if !f.required {
+                        writeln!(out, "if let Some(value)=&opts.{k}{{").unwrap();
+                    }
+                    writeln!(
+                        out,
+                        "for item in {value} {{params.append_pair({k:?},{item});}}"
+                    )
+                    .unwrap();
+                    if !f.required {
+                        out.push_str("}\n");
+                    }
+                    continue;
+                }
                 let text = if f.kind == Kind::Text {
                     value
                 } else {
@@ -285,6 +326,8 @@ pub fn rust_tests(routes: &[Route]) -> String {
             let mut opts = format!("&{}Query {{", camel(&r.name));
             for f in &r.query {
                 let sample = match f.kind {
+                    Kind::Ids => "vec![42,43]",
+                    Kind::Strings => r#"vec!["a+b".into(),"cat".into()]"#,
                     Kind::Id => "42",
                     Kind::Uint => "7",
                     Kind::Bool => "false",
@@ -348,6 +391,8 @@ pub fn python_routes(routes: &[Route], client: &str) -> String {
             args.push("*".into());
             for field in &route.query {
                 let ty = match field.kind {
+                    Kind::Ids => "list[int | str]",
+                    Kind::Strings => "list[str]",
                     Kind::Id => "int | str",
                     Kind::Uint => "int",
                     Kind::Text => "str",
@@ -374,7 +419,9 @@ pub fn python_routes(routes: &[Route], client: &str) -> String {
             out.push_str("        params: dict[str, Any] = {}\n");
             for field in &route.query {
                 let key = &field.name;
-                let expr = if field.kind == Kind::Id {
+                let expr = if field.kind == Kind::Ids {
+                    format!("[str(item) for item in {key}]")
+                } else if field.kind == Kind::Id {
                     format!("str({key})")
                 } else {
                     key.clone()

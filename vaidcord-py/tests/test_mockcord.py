@@ -177,3 +177,18 @@ async def test_mockcord_profiles_and_retry():
         assert rows[0]["author"]["username"] == "VIA test"
         assert any(e["data"].get("status") == 429 for e in await api.events())
         assert avatar not in str(await api.events())
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_guild_search_with_repeated_ids():
+    async with MockCord(os.environ["MOCKCORD_BIN"]) as api:
+        await api.inject_message(123, 2, "SDK +&猫")
+        match = await api.inject_message(124, 42, "SDK +&猫")
+        await api.inject_message(124, 43, "SDK +&猫")
+        result = await api.search_guild_messages(
+            999, content="sdk +&猫", channel_id=[123, 124], author_id=[2, "42"],
+            sort_order="desc", limit=1, offset=0,
+        )
+        assert result["total_results"] == 2
+        assert result["messages"][0][0]["id"] == match["id"]

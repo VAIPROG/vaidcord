@@ -103,6 +103,10 @@ func TestResourceContracts(t *testing.T) {
 					key, kind, _ := strings.Cut(field, ":")
 					var sample any
 					switch strings.TrimSuffix(kind, "!") {
+					case "ids":
+						sample = []string{"42", "43"}
+					case "strings":
+						sample = []string{"a+b", "cat"}
 					case "uint":
 						sample = uint64(7)
 					case "id":
@@ -114,7 +118,11 @@ func TestResourceContracts(t *testing.T) {
 					default:
 						t.Fatalf("unknown field %q", field)
 					}
-					expected.Set(key, fmt.Sprint(sample))
+					if list, ok := sample.([]string); ok {
+						expected[key] = list
+					} else {
+						expected.Set(key, fmt.Sprint(sample))
+					}
 					dest := opts.Field(i)
 					if !strings.HasSuffix(kind, "!") {
 						dest.Set(reflect.New(dest.Type().Elem()))

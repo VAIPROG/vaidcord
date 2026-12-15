@@ -164,6 +164,64 @@ pub struct FetchInviteQuery {
     pub target_message_id: Option<u64>,
 }
 
+/// Query parameters for [`Client::search_guild_messages`].
+#[derive(Debug, Clone, Default)]
+pub struct SearchGuildMessagesQuery {
+    pub sort_by: Option<String>,
+    pub sort_order: Option<String>,
+    pub content: Option<String>,
+    pub slop: Option<u64>,
+    pub author_id: Option<Vec<u64>>,
+    pub author_type: Option<Vec<String>>,
+    pub mentions: Option<Vec<u64>>,
+    pub mentions_role_id: Option<Vec<u64>>,
+    pub replied_to_user_id: Option<Vec<u64>>,
+    pub replied_to_message_id: Option<Vec<u64>>,
+    pub mention_everyone: Option<bool>,
+    pub min_id: Option<u64>,
+    pub max_id: Option<u64>,
+    pub limit: Option<u64>,
+    pub offset: Option<u64>,
+    pub has: Option<Vec<String>>,
+    pub link_hostname: Option<Vec<String>>,
+    pub embed_provider: Option<Vec<String>>,
+    pub embed_type: Option<Vec<String>>,
+    pub attachment_extension: Option<Vec<String>>,
+    pub attachment_filename: Option<Vec<String>>,
+    pub pinned: Option<bool>,
+    pub include_nsfw: Option<bool>,
+    pub channel_id: Option<Vec<u64>>,
+}
+
+/// Query parameters for [`Client::search_threads`].
+#[derive(Debug, Clone, Default)]
+pub struct SearchThreadsQuery {
+    pub name: Option<String>,
+    pub slop: Option<u64>,
+    pub min_id: Option<u64>,
+    pub max_id: Option<u64>,
+    pub tag: Option<Vec<u64>>,
+    pub tag_setting: Option<String>,
+    pub archived: Option<bool>,
+    pub sort_by: Option<String>,
+    pub sort_order: Option<String>,
+    pub limit: Option<u64>,
+    pub offset: Option<u64>,
+}
+
+/// Query parameters for [`Client::count_guild_scheduled_event_users`].
+#[derive(Debug, Clone, Default)]
+pub struct CountGuildScheduledEventUsersQuery {
+    pub guild_scheduled_event_exception_ids: Option<Vec<u64>>,
+}
+
+/// Query parameters for [`Client::get_current_user_application_entitlements`].
+#[derive(Debug, Clone, Default)]
+pub struct GetCurrentUserApplicationEntitlementsQuery {
+    pub sku_ids: Option<Vec<u64>>,
+    pub exclude_consumed: Option<bool>,
+}
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct Emoji {
     pub animated: Option<bool>,
@@ -2770,5 +2828,227 @@ impl Client {
             None::<&Value>,
         )
         .await
+    }
+
+    /// `GET /guilds/{guild_id}/messages/search`
+    pub async fn search_guild_messages(
+        &self,
+        guild_id: u64,
+        opts: &SearchGuildMessagesQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/guilds/{guild_id}/messages/search");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.sort_by {
+            params.append_pair("sort_by", value);
+        }
+        if let Some(value) = &opts.sort_order {
+            params.append_pair("sort_order", value);
+        }
+        if let Some(value) = &opts.content {
+            params.append_pair("content", value);
+        }
+        if let Some(value) = &opts.slop {
+            params.append_pair("slop", &value.to_string());
+        }
+        if let Some(value) = &opts.author_id {
+            for item in value {
+                params.append_pair("author_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.author_type {
+            for item in value {
+                params.append_pair("author_type", item);
+            }
+        }
+        if let Some(value) = &opts.mentions {
+            for item in value {
+                params.append_pair("mentions", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.mentions_role_id {
+            for item in value {
+                params.append_pair("mentions_role_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.replied_to_user_id {
+            for item in value {
+                params.append_pair("replied_to_user_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.replied_to_message_id {
+            for item in value {
+                params.append_pair("replied_to_message_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.mention_everyone {
+            params.append_pair("mention_everyone", &value.to_string());
+        }
+        if let Some(value) = &opts.min_id {
+            params.append_pair("min_id", &value.to_string());
+        }
+        if let Some(value) = &opts.max_id {
+            params.append_pair("max_id", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.offset {
+            params.append_pair("offset", &value.to_string());
+        }
+        if let Some(value) = &opts.has {
+            for item in value {
+                params.append_pair("has", item);
+            }
+        }
+        if let Some(value) = &opts.link_hostname {
+            for item in value {
+                params.append_pair("link_hostname", item);
+            }
+        }
+        if let Some(value) = &opts.embed_provider {
+            for item in value {
+                params.append_pair("embed_provider", item);
+            }
+        }
+        if let Some(value) = &opts.embed_type {
+            for item in value {
+                params.append_pair("embed_type", item);
+            }
+        }
+        if let Some(value) = &opts.attachment_extension {
+            for item in value {
+                params.append_pair("attachment_extension", item);
+            }
+        }
+        if let Some(value) = &opts.attachment_filename {
+            for item in value {
+                params.append_pair("attachment_filename", item);
+            }
+        }
+        if let Some(value) = &opts.pinned {
+            params.append_pair("pinned", &value.to_string());
+        }
+        if let Some(value) = &opts.include_nsfw {
+            params.append_pair("include_nsfw", &value.to_string());
+        }
+        if let Some(value) = &opts.channel_id {
+            for item in value {
+                params.append_pair("channel_id", &item.to_string());
+            }
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /channels/{channel_id}/threads/search`
+    pub async fn search_threads(
+        &self,
+        channel_id: u64,
+        opts: &SearchThreadsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/threads/search");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.name {
+            params.append_pair("name", value);
+        }
+        if let Some(value) = &opts.slop {
+            params.append_pair("slop", &value.to_string());
+        }
+        if let Some(value) = &opts.min_id {
+            params.append_pair("min_id", &value.to_string());
+        }
+        if let Some(value) = &opts.max_id {
+            params.append_pair("max_id", &value.to_string());
+        }
+        if let Some(value) = &opts.tag {
+            for item in value {
+                params.append_pair("tag", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.tag_setting {
+            params.append_pair("tag_setting", value);
+        }
+        if let Some(value) = &opts.archived {
+            params.append_pair("archived", &value.to_string());
+        }
+        if let Some(value) = &opts.sort_by {
+            params.append_pair("sort_by", value);
+        }
+        if let Some(value) = &opts.sort_order {
+            params.append_pair("sort_order", value);
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.offset {
+            params.append_pair("offset", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts`
+    pub async fn count_guild_scheduled_event_users(
+        &self,
+        guild_id: u64,
+        guild_scheduled_event_id: u64,
+        opts: &CountGuildScheduledEventUsersQuery,
+    ) -> Result<Value, Error> {
+        let mut path =
+            format!("/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.guild_scheduled_event_exception_ids {
+            for item in value {
+                params.append_pair("guild_scheduled_event_exception_ids", &item.to_string());
+            }
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /users/@me/applications/{application_id}/entitlements`
+    pub async fn get_current_user_application_entitlements(
+        &self,
+        application_id: u64,
+        opts: &GetCurrentUserApplicationEntitlementsQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path = format!("/users/@me/applications/{application_id}/entitlements");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.sku_ids {
+            for item in value {
+                params.append_pair("sku_ids", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.exclude_consumed {
+            params.append_pair("exclude_consumed", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /oauth2/keys`
+    pub async fn get_public_keys(&self) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::GET, "/oauth2/keys", None::<&Value>)
+            .await
     }
 }

@@ -209,6 +209,8 @@ pub fn python(models: &Models, routes: &[Route]) -> String {
                 let key = &field.name;
                 let ty = match field.kind {
                     Kind::Id | Kind::Uint => "int",
+                    Kind::Ids => "list[int | str]",
+                    Kind::Strings => "list[str]",
                     Kind::Text => "str",
                     Kind::Bool => "bool",
                 };

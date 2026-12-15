@@ -96,7 +96,10 @@ Use `_id` for snowflakes and `_code` for invite and template codes.
 Pass the raw code. Each SDK escapes it as one URL segment and rejects
 empty strings, `.` and `..` before sending the request. Use `body` for a JSON
 object and `-` for no body. Responses can be `object`, `list` or `empty`.
-Query fields use `str`, `uint`, `id` or `bool`. Append `!` to make a field
+Query fields use `str`, `uint`, `id`, `bool`, `ids` or `strings`.
+The two list types repeat the key for each item, preserving order. For
+example, `author_id:ids` sends `author_id=42&author_id=43`. An empty
+list contributes no query pairs. Append `!` to make a field
 non-optional. Callers must provide a meaningful value for a required string.
 Go still allows a struct with zero values.
 

@@ -363,3 +363,155 @@ class GeneratedRoutes:
     ) -> dict[str, Any]:
         invite_code = encode_code(invite_code)
         return await self.request("DELETE", f"/invites/{invite_code}/target-users/{user_id}")
+
+    async def search_guild_messages(
+        self,
+        guild_id: int | str,
+        *,
+        sort_by: str | None = None,
+        sort_order: str | None = None,
+        content: str | None = None,
+        slop: int | None = None,
+        author_id: list[int | str] | None = None,
+        author_type: list[str] | None = None,
+        mentions: list[int | str] | None = None,
+        mentions_role_id: list[int | str] | None = None,
+        replied_to_user_id: list[int | str] | None = None,
+        replied_to_message_id: list[int | str] | None = None,
+        mention_everyone: bool | None = None,
+        min_id: int | str | None = None,
+        max_id: int | str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+        has: list[str] | None = None,
+        link_hostname: list[str] | None = None,
+        embed_provider: list[str] | None = None,
+        embed_type: list[str] | None = None,
+        attachment_extension: list[str] | None = None,
+        attachment_filename: list[str] | None = None,
+        pinned: bool | None = None,
+        include_nsfw: bool | None = None,
+        channel_id: list[int | str] | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        if sort_by is not None:
+            params["sort_by"] = sort_by
+        if sort_order is not None:
+            params["sort_order"] = sort_order
+        if content is not None:
+            params["content"] = content
+        if slop is not None:
+            params["slop"] = slop
+        if author_id is not None:
+            params["author_id"] = [str(item) for item in author_id]
+        if author_type is not None:
+            params["author_type"] = author_type
+        if mentions is not None:
+            params["mentions"] = [str(item) for item in mentions]
+        if mentions_role_id is not None:
+            params["mentions_role_id"] = [str(item) for item in mentions_role_id]
+        if replied_to_user_id is not None:
+            params["replied_to_user_id"] = [str(item) for item in replied_to_user_id]
+        if replied_to_message_id is not None:
+            params["replied_to_message_id"] = [str(item) for item in replied_to_message_id]
+        if mention_everyone is not None:
+            params["mention_everyone"] = mention_everyone
+        if min_id is not None:
+            params["min_id"] = str(min_id)
+        if max_id is not None:
+            params["max_id"] = str(max_id)
+        if limit is not None:
+            params["limit"] = limit
+        if offset is not None:
+            params["offset"] = offset
+        if has is not None:
+            params["has"] = has
+        if link_hostname is not None:
+            params["link_hostname"] = link_hostname
+        if embed_provider is not None:
+            params["embed_provider"] = embed_provider
+        if embed_type is not None:
+            params["embed_type"] = embed_type
+        if attachment_extension is not None:
+            params["attachment_extension"] = attachment_extension
+        if attachment_filename is not None:
+            params["attachment_filename"] = attachment_filename
+        if pinned is not None:
+            params["pinned"] = pinned
+        if include_nsfw is not None:
+            params["include_nsfw"] = include_nsfw
+        if channel_id is not None:
+            params["channel_id"] = [str(item) for item in channel_id]
+        return await self.request("GET", f"/guilds/{guild_id}/messages/search", params=params or None)
+
+    async def search_threads(
+        self,
+        channel_id: int | str,
+        *,
+        name: str | None = None,
+        slop: int | None = None,
+        min_id: int | str | None = None,
+        max_id: int | str | None = None,
+        tag: list[int | str] | None = None,
+        tag_setting: str | None = None,
+        archived: bool | None = None,
+        sort_by: str | None = None,
+        sort_order: str | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        if name is not None:
+            params["name"] = name
+        if slop is not None:
+            params["slop"] = slop
+        if min_id is not None:
+            params["min_id"] = str(min_id)
+        if max_id is not None:
+            params["max_id"] = str(max_id)
+        if tag is not None:
+            params["tag"] = [str(item) for item in tag]
+        if tag_setting is not None:
+            params["tag_setting"] = tag_setting
+        if archived is not None:
+            params["archived"] = archived
+        if sort_by is not None:
+            params["sort_by"] = sort_by
+        if sort_order is not None:
+            params["sort_order"] = sort_order
+        if limit is not None:
+            params["limit"] = limit
+        if offset is not None:
+            params["offset"] = offset
+        return await self.request("GET", f"/channels/{channel_id}/threads/search", params=params or None)
+
+    async def count_guild_scheduled_event_users(
+        self,
+        guild_id: int | str,
+        guild_scheduled_event_id: int | str,
+        *,
+        guild_scheduled_event_exception_ids: list[int | str] | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        if guild_scheduled_event_exception_ids is not None:
+            params["guild_scheduled_event_exception_ids"] = [str(item) for item in guild_scheduled_event_exception_ids]
+        return await self.request("GET", f"/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts", params=params or None)
+
+    async def get_current_user_application_entitlements(
+        self,
+        application_id: int | str,
+        *,
+        sku_ids: list[int | str] | None = None,
+        exclude_consumed: bool | None = None,
+    ) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {}
+        if sku_ids is not None:
+            params["sku_ids"] = [str(item) for item in sku_ids]
+        if exclude_consumed is not None:
+            params["exclude_consumed"] = exclude_consumed
+        return await self.request("GET", f"/users/@me/applications/{application_id}/entitlements", params=params or None)
+
+    async def get_public_keys(
+        self,
+    ) -> dict[str, Any]:
+        return await self.request("GET", "/oauth2/keys")

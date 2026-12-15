@@ -83,3 +83,23 @@ test("FSM reports bind to stored guest messages and preserve scope", async () =>
   await mock.api.deleteMessage("123", guest.id);
   await expect(mock.reportState(guest, "member", null, "bad")).rejects.toThrow("404");
 });
+
+test("guild search respects repeated filters and paginates the combined result", async () => {
+  const mock = new MockCord();
+  const first = await mock.injectMessage("123", "71", "Сигнал +&猫");
+  const last = await mock.injectMessage("124", "72", "Сигнал +&猫");
+  try {
+    const page = await mock.api.searchGuildMessages("999", {
+      content: "сигнал +&猫", author_id: ["71", "72"], channel_id: ["123", "124"],
+      sort_order: "asc", offset: 1, limit: 1,
+    });
+    if ("retry_after" in page) throw Error("unexpected pending index");
+    expect(page.total_results).toBe(2);
+    expect(page.messages[0][0].id).toBe(last.id);
+    expect(page.messages[0][0].hit).toBe(true);
+    await expect(mock.api.searchGuildMessages("999", {limit: 26})).rejects.toThrow("400");
+  } finally {
+    await mock.api.deleteMessage("123", first.id);
+    await mock.api.deleteMessage("124", last.id);
+  }
+});

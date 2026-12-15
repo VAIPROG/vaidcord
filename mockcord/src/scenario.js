@@ -1,3 +1,4 @@
+import { play, validate } from './runner.js'
 // Browser-local scripts. Only Run sends messages to the selected channel.
 const scenario = $('#scenario')
 const steps = $('#steps')
@@ -36,18 +37,6 @@ function addStep(id, text = '', expected = '') {
 }
 
 $('#append').onclick = () => addStep(actor).querySelector('.text').focus()
-$('#sample').onclick = () => {
-  if ([...steps.querySelectorAll('.text')].some(input => input.value) &&
-      !confirm('Replace the current steps with the signup example?')) return
-  steps.replaceChildren()
-  addStep('2','!join','Signup:name')
-  addStep('42','!join','Signup:name')
-  addStep('2','Luna','Signup:confirm')
-  addStep('42','Kai','Signup:confirm')
-  addStep('2','yes','idle')
-  report.textContent = 'Requires mockcord_signup.py --serve'
-}
-
 async function updateStates() {
   const rows = await request('fsm')
   const box = $('#states')
@@ -67,58 +56,76 @@ async function updateStates() {
   if (!rows.length) box.textContent = 'No steps observed yet'
 }
 
-async function checkState(message, expected) {
-  const deadline = Date.now() + 5000
-  while (Date.now() < deadline && !stopRequested) {
-    const event = (await request('events')).find(e => e.type === 'FSM_STEP' &&
-      e.data.message_id === message.id && e.data.channel_id === message.channel_id)
-    if (event) {
-      const actual = event.data.after ?? 'idle'
-      if (actual !== expected) throw Error('Expected ' + expected + ', received ' + actual)
-      return
-    }
-    await new Promise(resolve => setTimeout(resolve,100))
-  }
-  if (!stopRequested) throw Error('No FSM report within 5 seconds. Check the bot and inspect_fsm().')
+function readForm() {
+  return validate({
+    version: 1, channel_id: url.split('/')[4],
+    steps: [...steps.children].map(row => ({
+      user_id: row.querySelector('select').value,
+      content: row.querySelector('.text').value,
+      expected: row.querySelector('.expected').value.trim()
+    }))
+  })
+}
+
+function loadScript(script) {
+  validate(script)
+  if (running || ([...steps.querySelectorAll('.text')].some(input => input.value) &&
+      !confirm('Replace the current scenario?'))) return
+  document.querySelector('[data-channel="' + script.channel_id + '"]').click()
+  steps.replaceChildren()
+  for (const step of script.steps) addStep(step.user_id, step.content, step.expected)
+  report.textContent = 'Loaded ' + script.steps.length + ' steps. Review before running.'
+}
+
+$('#sample').onclick = async () => {
+  try { loadScript(await (await fetch('/signup.json')).json()) }
+  catch (error) { report.textContent = error.message }
+}
+$('#import').onclick = () => $('#scriptFile').click()
+$('#scriptFile').onchange = async e => {
+  const file = e.target.files[0]
+  if (!file) return
+  try {
+    if (file.size > 2000000) throw Error('Scenario exceeds 2 MB')
+    loadScript(JSON.parse(await file.text()))
+  } catch (error) { report.textContent = error.message }
+  finally { e.target.value = '' }
+}
+$('#export').onclick = () => {
+  try {
+    const script = readForm()
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(script, null, 2)], {type:'application/json'}))
+    link.download = 'mockcord-' + script.channel_id + '.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch (error) { report.textContent = error.message }
 }
 
 $('#run').onclick = async () => {
   if (running) { stopRequested = true; return }
   const rows = [...steps.children]
-  if (!rows.length || rows.some(row => !row.querySelector('.text').value.trim())) {
-    report.textContent = 'Enter a message for every step.'
-    return
-  }
-  const channel = url.split('/')[4]
+  let script
+  try { script = readForm() }
+  catch (error) { report.textContent = error.message; return }
   running = true
   stopRequested = false
   const controls = scenario.querySelectorAll('input, select, button:not(#run)')
   controls.forEach(c => c.disabled = true)
   $('#run').textContent = 'Stop'
   rows.forEach(row => row.className = '')
-  let index = 0
+  const api = {
+    injectMessage: (channel_id, user_id, content) => request('messages', {channel_id,user_id,content}),
+    events: () => request('events')
+  }
   try {
-    for (const row of rows) {
-      index++
-      report.textContent = 'Step ' + index + ' / ' + rows.length + ' · channel ' + channel
-      row.className = 'working'
-      const message = await request('messages', {
-        user_id: row.querySelector('select').value,
-        content: row.querySelector('.text').value, channel_id: channel
-      })
-      const expected = row.querySelector('.expected').value.trim()
-      if (expected) await checkState(message, expected)
-      if (stopRequested) {
-        row.className = ''
-        report.textContent = 'Stopped after sending step ' + index
-        return
-      }
-      row.className = 'passed'
-    }
-    report.textContent = 'Completed ' + index + ' steps · channel ' + channel
+    const done = await play(script, api, (index, status) => {
+      report.textContent = 'Step ' + (index + 1) + ' / ' + rows.length + ' · channel ' + script.channel_id
+      rows[index].className = status
+    }, () => stopRequested)
+    report.textContent = done ? 'Completed ' + rows.length + ' steps · channel ' + script.channel_id : 'Stopped'
   } catch (error) {
-    rows[index-1].className = 'failed'
-    report.textContent = 'Step ' + index + ' · ' + error.message
+    report.textContent = error.message
   } finally {
     running = false
     $('#run').textContent = 'Run'
