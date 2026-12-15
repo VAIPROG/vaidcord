@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"unicode"
 )
 
 type EventType string
@@ -120,6 +121,11 @@ func (r *Router) Use(middlewares ...Middleware) {
 
 func (r *Router) OnReady(filters ...Filter) *ReadyRouteBuilder {
 	return &ReadyRouteBuilder{route: &RouteBuilder{router: r, event: EventReady, filters: filters}}
+}
+
+// OnCommand registers a text command with optional additional filters.
+func (r *Router) OnCommand(name string, filters ...MessageFilter) *MessageRouteBuilder {
+	return r.OnMessageCreate(Command(name)).Use(filters...)
 }
 
 func (r *Router) OnMessageCreate(filters ...MessageFilter) *MessageRouteBuilder {
@@ -349,7 +355,7 @@ func CommandWithPrefixes(name string, prefixes ...string) MessageFilter {
 			return false
 		}
 		token := text
-		if index := strings.IndexByte(text, ' '); index >= 0 {
+		if index := strings.IndexFunc(text, unicode.IsSpace); index >= 0 {
 			token = text[:index]
 		}
 		for _, prefix := range resolvedPrefixes {

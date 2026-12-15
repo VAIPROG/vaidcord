@@ -189,3 +189,21 @@ func TestCommandFiltersFollowPythonSemantics(t *testing.T) {
 		}
 	}
 }
+
+func TestModuleCommand(t *testing.T) {
+	parent, feature := NewRouter(), NewRouter("notes")
+	calls := 0
+	feature.OnCommand("note", func(m Message) bool { return !m.Author.Bot }).Handle(func(_ context.Context, m Message) error {
+		calls++
+		return nil
+	})
+	parent.Include(feature)
+	for _, m := range []Message{{Content: "!NOTE\thello"}, {Content: "!notebook"}, {Content: "!note", Author: User{Bot: true}}} {
+		if err := parent.DispatchMessage(context.Background(), m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("got %d calls", calls)
+	}
+}

@@ -13,7 +13,7 @@ type Deps struct {
 
 func Router(deps Deps) *vaidcord.Router {
 	router := vaidcord.NewRouter("admin")
-	router.OnMessageCreate(vaidcord.AuthorID(deps.OwnerID), vaidcord.ContentStartsWith("!admin")).Handle(
+	router.OnCommand("admin", vaidcord.AuthorID(deps.OwnerID)).Handle(
 		func(_ context.Context, message vaidcord.Message) error {
 			fmt.Println("admin command", message.Content)
 			return nil

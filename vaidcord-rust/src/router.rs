@@ -133,6 +133,28 @@ impl Router {
         self.children.push(child);
     }
 
+    /// Compose independently built feature routers in registration order.
+    pub fn with_routers(mut self, children: impl IntoIterator<Item = Router>) -> Self {
+        self.children.extend(children);
+        self
+    }
+
+    /// Match a text command and pass the arguments following its name.
+    pub fn on_command<F>(&mut self, name: impl Into<String>, handler: F)
+    where
+        F: Fn(&Message, &str) -> HandlerResult + Send + Sync + 'static,
+    {
+        self.push_message_route(
+            vec![crate::command(name)],
+            Box::new(move |message, bag| {
+                let args = bag
+                    .get::<crate::Args>()
+                    .ok_or(crate::Error::MissingExtractor("Args"))?;
+                handler(message, &args.raw)
+            }),
+        );
+    }
+
     /// Register a handler for every `MESSAGE_CREATE` event.
     pub fn on_message<F>(&mut self, handler: F)
     where
@@ -400,6 +422,22 @@ mod tests {
             components: Vec::new(),
             flags: None,
         }
+    }
+
+    #[test]
+    fn modular_command_receives_arguments_once() {
+        let count = Arc::new(AtomicUsize::new(0));
+        let hits = count.clone();
+        let mut child = Router::named("notes");
+        child.on_command("note", move |_, args| {
+            assert_eq!(args, "hello world");
+            hits.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        });
+        let root = Router::new().with_routers([Router::new(), child]);
+        root.dispatch_message(&message("!NOTE\t hello world")).unwrap();
+        root.dispatch_message(&message("!notebook")).unwrap();
+        assert_eq!(count.load(Ordering::Relaxed), 1);
     }
 
     #[test]

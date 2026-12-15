@@ -7,6 +7,77 @@
 Python and Rust use snake_case. Go exports the same words in
 PascalCase and takes a context as the first argument for network calls.
 
+## Split a bot into feature modules
+
+Try a meetup in one channel. Send `!join` twice, then `!count`. You should
+see one guest. Send `!leave` and the count returns to zero. These are text
+commands. All three demos below run offline from the repository root.
+
+```sh
+(cd vaidcord-py && uv run python -m examples.meetup)
+(cd vaidcord-rust && cargo run --locked --example meetup)
+(cd vaidcord-go && go run ./examples/modular-with-deps)
+```
+
+### Python
+
+[Meetup](../vaidcord-py/examples/meetup) separates signups in
+`attendance.py` from reporting in `summary.py`. Each module exports a
+function that creates a router. Build a fresh app for every bot or test.
+
+```python
+app = Dispatcher()
+app.provide("guests", GuestList())
+app.add_filter(lambda event: not (event.message and event.message.author.bot))
+app.include_modules(attendance.router, summary.router)
+```
+
+The dispatcher supplies the same `guests` object to both modules by name.
+To add a feature, create another router factory and pass it to
+`include_modules`. For example, add this handler inside `summary.router`
+before returning the router.
+
+```python
+@feature.command("empty")
+async def empty(message: Message, guests: GuestList) -> None:
+    if guests.count(message.channel_id) == 0:
+        await message.reply("No guests yet. Try !join.")
+```
+
+For an existing router instance, use `include_router`. A router can belong
+to one parent. If a group contains a duplicate, an ancestor or an already
+attached router, none of the group gets attached.
+
+To use Discord, enable Message Content Intent in the Developer Portal.
+Give the bot View Channel, Send Messages and Read Message History for
+replies. Set `DISCORD_BOT_TOKEN` in the environment, then run
+`uv run python -m examples.meetup --live` from `vaidcord-py`.
+Lists live in memory per channel and disappear on restart. For multiple
+workers, back `GuestList` with a shared store keyed by channel and user.
+
+### Rust and Go
+
+The [Rust meetup](../vaidcord-rust/examples/meetup) replays Gateway events
+and prints replies. The two modules share a guest list via `Arc`.
+
+```rust
+let root = Router::named("meetup").with_routers([
+    attendance::router(guests.clone()),
+    summary::router(guests),
+]);
+```
+
+Use `router.on_command("join", |message, args| { /* ... */ Ok(()) })`
+inside a module. The second argument contains the text after the command.
+
+The [Go example](../vaidcord-go/examples/modular-with-deps) passes the
+owner ID into an admin module. Additional filters run after the command
+matches. Only the configured owner can trigger this handler.
+
+```go
+router.OnCommand("admin", vaidcord.AuthorID(deps.OwnerID)).Handle(handleAdmin)
+```
+
 ## Render a message without connecting
 
 From the repository root, choose a command. Each prints
