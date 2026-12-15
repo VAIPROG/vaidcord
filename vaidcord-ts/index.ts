@@ -64,9 +64,9 @@ export class Client {
 export class MockCord {
   readonly api = new Client("MOCK");
 
-  async #post<T>(action: "messages" | "reset", data: Record<string, string>): Promise<T> {
+  async #post<T>(action: "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>): Promise<T> {
     const response = await fetch("http://127.0.0.1:18081/api/v10/mock/" + action, {
-      method: "POST",
+      method: data ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
       redirect: "error",
@@ -82,5 +82,21 @@ export class MockCord {
 
   async resetChannel(channel: string) {
     return (await this.#post<{ removed: number }>("reset", { channel_id: channel })).removed;
+  }
+
+  events() {
+    return this.#post<Array<{id: number; time: number; type: string; data: Record<string, unknown>}>>("events");
+  }
+
+  dropConnection(onConnect = false) {
+    return this.#post("fault", { kind: "drop_connection", next: onConnect });
+  }
+
+  httpError(status: 403 | 429 | 500 | 503) {
+    return this.#post("fault", { kind: "http_error", status });
+  }
+
+  clearFaults() {
+    return this.#post("fault", { kind: "clear" });
   }
 }

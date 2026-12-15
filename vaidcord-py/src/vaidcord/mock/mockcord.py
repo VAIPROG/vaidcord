@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import shutil
+import unittest
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -25,18 +26,38 @@ class MockCordClient(APIClient):
 
         self._scenario_bot: Bot | None = None
 
+    def bot(self) -> Bot:
+        """Create a bot bound to this local REST and Gateway service."""
+        from vaidcord.bot import Bot
+
+        return Bot(
+            token="local", base_url="http://127.0.0.1:18081/api",
+            gateway_url="ws://127.0.0.1:18081/gateway", auto_sync_commands=False,
+        )
+
+    async def events(self) -> list[dict[str, Any]]:
+        return await self.get("/mock/events")
+
+    async def drop_connection(self, *, on_connect: bool = False) -> None:
+        await self.post("/mock/fault", json={"kind": "drop_connection", "next": on_connect})
+
+    async def http_error(self, status: int) -> None:
+        await self.post("/mock/fault", json={"kind": "http_error", "status": status})
+
+    async def clear_faults(self) -> None:
+        await self.post("/mock/fault", json={"kind": "clear"})
+
+    async def set_profile(self, user_id: int, **fields: Any) -> dict[str, Any]:
+        """Patch username or avatar (PNG/JPEG/WebP data URI, None to clear)."""
+        return await self.patch(f"/mock/users/{int(user_id)}", json=fields)
+
     async def feed_message(
         self, dispatcher: Dispatcher, channel_id: int, user_id: int, content: str
     ) -> Event:
         """Store a guest message and dispatch it once without a Gateway connection."""
-        from vaidcord.bot import Bot
-
         data = await self.inject_message(channel_id, user_id, content)
         if self._scenario_bot is None:
-            self._scenario_bot = Bot(
-                token="local", base_url="http://127.0.0.1:18081/api",
-                gateway_url="ws://127.0.0.1:18081/gateway", auto_sync_commands=False,
-            )
+            self._scenario_bot = self.bot()
         event = await self._scenario_bot._parse_event(EventType.MESSAGE_CREATE, data)
         await dispatcher.feed_event(event)
         return event
@@ -67,8 +88,40 @@ def client_for_mode(mode: str, token: str = "") -> APIClient:
     raise ValueError("Expected MOCK or PROD with a token")
 
 
+class ScenarioEvents:
+    """Each decorator runs its own isolated scenario, like dispatch."""
+
+    def __init__(self, mock: MockCord) -> None:
+        self.mock = mock
+
+    def drop_connection(self, test):
+        @self.mock.dispatch
+        async def run(api, *args, **kwargs):
+            await api.drop_connection(on_connect=True)
+            return await test(api, *args, **kwargs)
+
+        return run
+
+    def http_error(self, status: int):
+        def decorate(test):
+            @self.mock.dispatch
+            async def run(api, *args, **kwargs):
+                await api.http_error(status)
+                return await test(api, *args, **kwargs)
+
+            return run
+        return decorate
+
+
 class MockCord:
+    @staticmethod
+    def ignore(test=None, *, reason: str = "Ignored MockCord scenario"):
+        """Mark a scenario skipped in pytest/unittest without starting a process."""
+        skip = unittest.skip(reason)
+        return skip(test) if test is not None else skip
+
     def __init__(self, binary: str = "mockcord") -> None:
+        self.event = ScenarioEvents(self)
         self.binary = binary
         self._process: asyncio.subprocess.Process | None = None
 

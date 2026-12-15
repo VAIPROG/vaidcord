@@ -69,3 +69,105 @@ async def test_mockcord_dialogue():
         assert await api.reset_channel(124) == 12
         assert await api.list_messages(124) == []
         assert (await api.list_messages(123))[0]["content"] == "keep"
+
+
+@pytest.mark.asyncio
+async def test_ignore_without_starting():
+    from unittest import SkipTest
+
+    mock = MockCord("missing")
+
+    @mock.ignore(reason="offline")
+    @mock.dispatch
+    async def skipped(api):
+        pytest.fail("ignored scenario executed")
+
+    with pytest.raises(SkipTest, match="offline"):
+        await skipped()
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_injected_errors():
+    from vaidcord.errors import ForbiddenError
+
+    mock = MockCord(os.environ["MOCKCORD_BIN"])
+
+    @mock.event.http_error(403)
+    async def scenario(api):
+        await api.inject_message(123, 42, "guest")
+        with pytest.raises(ForbiddenError):
+            await api.send_message(123, {"content": "lost"})
+        assert len(await api.list_messages(123)) == 1
+        assert any(e["data"].get("injected") for e in await api.events())
+
+    await scenario()
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_gateway_resume():
+    import asyncio
+
+    mock = MockCord(os.environ["MOCKCORD_BIN"])
+
+    @mock.event.drop_connection
+    async def scenario(api):
+        bot = api.bot()
+        received = asyncio.Event()
+
+        @bot.on_message()
+        async def handler(message):
+            if message.content == "recovered":
+                received.set()
+
+        task = asyncio.create_task(bot.start())
+        try:
+            async with asyncio.timeout(8):
+                while not any(e["type"] == "RESUMED" for e in await api.events()):
+                    if task.done():
+                        await task
+                        pytest.fail("bot exited before resuming")
+                    await asyncio.sleep(0.05)
+                await api.inject_message(123, 42, "recovered")
+                await received.wait()
+        finally:
+            task.cancel()
+            await task
+
+    await scenario()
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_mockcord_profiles_and_retry():
+    import base64
+
+    from vaidcord.errors import RateLimitError
+
+    avatar = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    async with MockCord(os.environ["MOCKCORD_BIN"]) as api:
+        await api.inject_message(123, 42, "hello")
+        guest = await api.set_profile(42, username="Luna", avatar="data:image/png;base64," + avatar)
+        assert (await api.list_messages(123))[0]["author"] == guest
+        url = f"http://127.0.0.1:18081/avatars/42/{guest['avatar']}"
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as response:
+                assert await response.read() == base64.b64decode(avatar)
+            async with session.patch("http://127.0.0.1:18081/api/v10/mock/users/42",
+                                     json={"avatar": "https://example.org/photo"}) as response:
+                assert response.status == 400
+            await api.set_profile(42, avatar=None)
+            async with session.get(url) as response:
+                assert response.status == 404
+        await api.modify_current_user({"username": "VIA test"})
+        assert (await api.get_current_user())["username"] == "VIA test"
+        await api.http_error(429)
+        with pytest.raises(RateLimitError):
+            await api.send_message(123, {"content": "retry"})
+        await api.send_message(123, {"content": "retry"})
+        rows = await api.list_messages(123)
+        assert [row["content"] for row in rows] == ["retry", "hello"]
+        assert rows[0]["author"]["username"] == "VIA test"
+        assert any(e["data"].get("status") == 429 for e in await api.events())
+        assert avatar not in str(await api.events())

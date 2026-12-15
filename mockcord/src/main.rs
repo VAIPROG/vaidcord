@@ -1,3 +1,4 @@
+mod control;
 use axum::{
     Json, Router,
     extract::{
@@ -20,6 +21,8 @@ use tokio::sync::broadcast;
 
 #[derive(Clone)]
 struct Room {
+    controls: Arc<Mutex<control::Controls>>,
+    bus: broadcast::Sender<Option<Value>>,
     messages: [Arc<Mutex<VecDeque<Value>>>; 2],
     audio: broadcast::Sender<(u64, axum::body::Bytes)>,
 }
@@ -63,14 +66,15 @@ fn insert(room: &Room, id: &str, user: &str, body: &Value) -> Result<Json<Value>
     static NEXT: AtomicU64 = AtomicU64::new(1000);
     let mut messages = channel(room, id)?;
     let content = content(body)?;
-    let bot = user == "1";
+
     let message = json!({
         "id":NEXT.fetch_add(1, Ordering::Relaxed).to_string(), "channel_id":id,"guild_id":"999",
         "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":[],"mentions":[],
-        "author":{"id":user, "username":if bot {"VIA"} else {"Guest"}, "bot":bot}
+        "author":room.profile(user)
     });
     messages.push_front(message.clone());
     messages.truncate(100);
+    room.emit("MESSAGE_CREATE", message.clone());
     Ok(Json(message))
 }
 
@@ -112,6 +116,10 @@ async fn reset(State(room): State<Room>, Json(body): Json<Value>) -> Result<Json
     let mut messages = channel(&room, body["channel_id"].as_str().ok_or_else(invalid)?)?;
     let count = messages.len();
     messages.clear();
+    room.record(
+        "CHANNEL_RESET",
+        json!({"channel_id":body["channel_id"],"removed":count}),
+    );
     Ok(Json(json!({"removed": count})))
 }
 
@@ -131,6 +139,10 @@ async fn message(
     match method {
         Method::DELETE => {
             rows.remove(index);
+            room.emit(
+                "MESSAGE_DELETE",
+                json!({"id":mid,"channel_id":id,"guild_id":"999"}),
+            );
             return Ok(StatusCode::NO_CONTENT.into_response());
         }
         Method::PATCH => {
@@ -149,6 +161,7 @@ async fn message(
             rows[index]["content"] = json!(content(
                 &serde_json::from_slice(&body).map_err(|_| invalid())?
             )?);
+            room.emit("MESSAGE_UPDATE", rows[index].clone());
         }
         _ => {}
     }
@@ -184,7 +197,21 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 18081))
         .await
         .expect("MockCord requires local port 18081");
+    let room = Room {
+        messages: Default::default(),
+        audio: broadcast::channel(32).0,
+        controls: Default::default(),
+        bus: broadcast::channel(128).0,
+    };
     let app = Router::new()
+        .route("/api/v10/users/@me",get(control::me).patch(control::edit_me))
+        .route("/api/v10/mock/users",get(control::profiles))
+        .route("/api/v10/mock/events",get(control::events))
+        .route("/api/v10/mock/fault",post(control::fault).get(control::pending))
+        .route("/api/v10/mock/users/{id}",get(control::profile).patch(control::update))
+        .route("/avatars/{id}/{key}",get(control::image))
+        .route("/gateway",get(|State(room):State<Room>,ws:WebSocketUpgrade|async move{ws.on_upgrade(move |socket|control::gateway(socket,room))}))
+        .route("/api/v10/gateway/bot",get(||async{Json(json!({"url":control::URL,"shards":1,"session_start_limit":{"total":1000,"remaining":1000,"reset_after":60000,"max_concurrency":1}}))}))
         .route("/", get(|| async { Html(include_str!("index.html")) }))
         .route(
             "/favicon.svg",
@@ -213,6 +240,7 @@ async fn main() {
                 },
             ),
         )
+        .layer(axum::middleware::from_fn_with_state(room.clone(),control::inspect))
         .layer(axum::middleware::from_fn(
             |req: axum::extract::Request, next: axum::middleware::Next| async move {
                 let headers = req.headers();
@@ -230,10 +258,7 @@ async fn main() {
                 response
             },
         ))
-        .with_state(Room {
-            messages: Default::default(),
-            audio: broadcast::channel(32).0,
-        });
+        .with_state(room);
     println!("MockCord http://127.0.0.1:18081");
     axum::serve(listener, app).await.unwrap();
 }

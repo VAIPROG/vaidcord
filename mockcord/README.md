@@ -36,8 +36,8 @@ console.log(await api.listMessages("123"));
 Change the mode to `PROD` only when you intend to use Discord with a
 real bot token and real channel IDs. Check errors before building a client.
 MOCK discards the supplied token and uses a fixed loopback address.
-This switch applies to REST only. Do not start Gateway polling with this
-preview. Keep using the Python mock for Gateway, templates and reactions.
+This switch applies to REST only. Use `api.bot()` on a Python MockCordClient
+for local Gateway polling. Keep the Python mock for templates and reactions.
 
 ## One server per Python test
 
@@ -117,7 +117,7 @@ MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run python examples/mockcord_s
 `await api.feed_message(app, 124, 42, "!join")` writes a guest message,
 parses it as MESSAGE_CREATE and dispatches it once in the Python process.
 The handler's replies go back into MockCord. Plain injection only writes
-history. Neither operation broadcasts Gateway events.
+history and broadcasts to connected Gateway peers. Avoid also feeding the same dispatcher directly when it is listening on the socket.
 
 ```python
 Signup = StatesGroup.create("Signup", "name", "confirm")
@@ -132,3 +132,84 @@ and leaves the current state unchanged. A state outside the group raises
 `ValueError`. Finish with `await fsm.clear()`. Keep group and step names
 stable when persisting state. Serialize updates for the same conversation
 because transitions read and write storage separately.
+
+## Break a connection on purpose
+
+Open the inspector next to the chat. On small screens use the pulse icon.
+Expand an event to see its payload. Pause freezes the view while the server
+keeps the newest 100 entries. Clear view only hides entries in this tab.
+Message text is visible in the log. Use synthetic data. Identification tokens,
+request headers and uploaded image bytes are excluded.
+
+**Drop Gateway** interrupts all current Gateway connections. Voice peers
+stay connected. **Fail next REST** arms one HTTP error for the next
+authenticated channel request across the local server. UI polls and control
+requests leave it armed. Choose 403, 429, 500 or 503. Clients with automatic
+retries may hide a failure, so check the REST rows for `injected: true`.
+Clear faults cancels pending faults.
+
+Each Python scenario decorator below owns a fresh process. Use one of
+`dispatch`, `event.http_error` or `event.drop_connection` per scenario.
+
+```python
+import asyncio
+from vaidcord.errors import ForbiddenError
+from vaidcord.mock import MockCord
+
+mock = MockCord()
+
+@mock.event.http_error(403)
+async def denied(api):
+    try:
+        await api.send_message(123, {"content": "denied"})
+    except ForbiddenError:
+        assert await api.list_messages(123) == []
+    else:
+        raise AssertionError("Expected a forbidden response")
+
+@mock.ignore(reason="Needs a second participant")
+@mock.dispatch
+async def test_two_peers(api):
+    pass
+
+asyncio.run(denied())
+```
+
+`@mock.ignore` also works without arguments and reports a skipped test.
+`@mock.event.drop_connection` arms a socket drop after the next READY or
+RESUMED. See the [reconnect test](../vaidcord-py/tests/test_mockcord.py)
+for an actual bot receiving a message after a disconnect.
+
+| Action | Python and Rust | Go | TypeScript |
+|---|---|---|---|
+| Read inspector | `events` | `Events` | `events` |
+| Disconnect | `drop_connection` | `DropConnection` | `dropConnection` |
+| Arm a status | `http_error` | `HTTPError` | `httpError` |
+| Cancel faults | `clear_faults` | `ClearFaults` | `clearFaults` |
+
+Python takes `on_connect=True` to target the next session. Rust, Go and
+TypeScript take a boolean. Go also needs a context as the first argument.
+The JSON Gateway supports Hello, Identify, heartbeat ACK, Ready, simulated
+Resume and live message events. Resume does not verify session credentials
+or replay events missed during a disconnect. Use loopback only.
+
+## Change who is speaking
+
+Choose **New profile**, enter a numeric user ID and name, then select a
+PNG, JPEG or WebP up to 128 KiB. Save and choose **Send as** on a guest
+profile. Each browser tab can use a different sender. User 1 is the bot.
+Profile edits affect existing messages. The server keeps up to 64 custom
+profiles in memory and checks image signatures without decoding images.
+
+```python
+import base64
+from pathlib import Path
+
+image = base64.b64encode(Path("avatar.png").read_bytes()).decode("ascii")
+guest = await api.set_profile(42, username="Luna", avatar="data:image/png;base64," + image)
+await api.modify_current_user({"username": "VIA"})
+await api.set_profile(42, avatar=None)
+```
+
+The local image path is `/avatars/{id}/{avatar}`. Replacing or clearing
+an avatar invalidates the previous URL.

@@ -45,4 +45,30 @@ impl MockCord {
             .await?;
         Ok(result.removed)
     }
+
+    pub async fn events(&self) -> Result<Vec<serde_json::Value>, Error> {
+        self.0
+            .request_json(Method::GET, "/mock/events", None::<&()>)
+            .await
+    }
+
+    async fn fault(&self, body: serde_json::Value) -> Result<(), Error> {
+        self.0
+            .request_empty(Method::POST, "/mock/fault", Some(&body))
+            .await
+    }
+
+    pub async fn drop_connection(&self, on_connect: bool) -> Result<(), Error> {
+        self.fault(json!({"kind":"drop_connection","next":on_connect}))
+            .await
+    }
+
+    pub async fn http_error(&self, status: u16) -> Result<(), Error> {
+        self.fault(json!({"kind":"http_error","status":status}))
+            .await
+    }
+
+    pub async fn clear_faults(&self) -> Result<(), Error> {
+        self.fault(json!({"kind":"clear"})).await
+    }
 }
