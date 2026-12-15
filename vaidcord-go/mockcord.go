@@ -50,3 +50,28 @@ func (m *MockCord) HTTPError(ctx context.Context, status int) error {
 func (m *MockCord) ClearFaults(ctx context.Context) error {
 	return m.fault(ctx, map[string]any{"kind": "clear"})
 }
+
+// StateReport is one observed FSM step without the conversation data.
+type StateReport struct {
+	ChannelID string   `json:"channel_id"`
+	MessageID string   `json:"message_id"`
+	GuildID   string   `json:"guild_id"`
+	UserID    string   `json:"user_id"`
+	Scope     FSMScope `json:"scope"`
+	Before    *string  `json:"before"`
+	After     *string  `json:"after"`
+}
+
+func (m *MockCord) States(ctx context.Context) ([]StateReport, error) {
+	var rows []StateReport
+	err := m.api.DoJSON(ctx, "GET", "/mock/fsm", nil, &rows)
+	return rows, err
+}
+
+// ReportState records state labels for a stored guest message. Use nil for idle.
+func (m *MockCord) ReportState(ctx context.Context, message Message, scope FSMScope, before, after *string) (StateReport, error) {
+	var row StateReport
+	body := map[string]any{"message_id": message.ID, "channel_id": message.ChannelID, "scope": scope, "before": before, "after": after}
+	err := m.api.DoJSON(ctx, "POST", "/mock/fsm", body, &row)
+	return row, err
+}

@@ -7,6 +7,7 @@ pub const URL: &str = "ws://127.0.0.1:18081/gateway";
 #[derive(Default)]
 pub struct Controls {
     log: VecDeque<Value>,
+    states: VecDeque<(String, Value)>,
     profiles: HashMap<String, Value>,
     images: HashMap<String, (String, Vec<u8>)>,
     seq: u64,
@@ -291,4 +292,58 @@ pub async fn edit_me(room: State<Room>, body: Json<Value>) -> Result<Json<Value>
 pub async fn pending(State(room): State<Room>) -> Json<Value> {
     let c = room.controls.lock().unwrap();
     Json(json!({"status":c.http,"drop_next":c.drop_next,"connections":room.bus.receiver_count()}))
+}
+
+/// Resolve identity from stored messages and accept only state labels from a bot.
+pub async fn transition(
+    State(room): State<Room>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, Failure> {
+    let channel_id = body["channel_id"].as_str().ok_or_else(invalid)?;
+    let message_id = body["message_id"].as_str().ok_or_else(invalid)?;
+    let scope = body["scope"].as_str().ok_or_else(invalid)?;
+    if !matches!(scope, "member" | "user" | "guild" | "channel") {
+        return Err(invalid());
+    }
+    for name in ["before", "after"] {
+        match body.get(name) {
+            Some(Value::Null) => (),
+            Some(Value::String(s)) if !s.is_empty() && s.len() <= 256 => (),
+            _ => return Err(invalid()),
+        }
+    }
+    let messages = channel(&room, channel_id)?;
+    let message = messages
+        .iter()
+        .find(|m| m["id"] == message_id && m["author"]["bot"] == false)
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, 10008, "Unknown Message"))?;
+    let user = &message["author"]["id"];
+    let guild = &message["guild_id"];
+    let key = match scope {
+        "member" => format!("member:{guild}:{user}"),
+        "user" => format!("user:{user}"),
+        "channel" => format!("channel:{channel_id}"),
+        _ => format!("guild:{guild}"),
+    };
+    let row = json!({"channel_id":channel_id,"message_id":message_id,"scope":scope,
+        "user_id":user,"guild_id":guild,"before":body["before"],"after":body["after"]});
+    let mut c = room.controls.lock().unwrap();
+    c.states.retain(|(id, _)| *id != key);
+    c.states.push_front((key, row.clone()));
+    c.states.truncate(64);
+    drop(c);
+    room.record("FSM_STEP", row.clone());
+    Ok(Json(row))
+}
+
+pub async fn states(State(room): State<Room>) -> Json<Vec<Value>> {
+    Json(
+        room.controls
+            .lock()
+            .unwrap()
+            .states
+            .iter()
+            .map(|(_, v)| v.clone())
+            .collect(),
+    )
 }

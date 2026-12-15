@@ -46,6 +46,25 @@ impl MockCord {
         Ok(result.removed)
     }
 
+    pub async fn states(&self) -> Result<Vec<StateReport>, Error> {
+        self.0
+            .request_json(Method::GET, "/mock/fsm", None::<&()>)
+            .await
+    }
+
+    pub async fn report_state(
+        &self,
+        message: &Message,
+        scope: &str,
+        before: Option<&str>,
+        after: Option<&str>,
+    ) -> Result<StateReport, Error> {
+        let body = json!({"channel_id":message.channel_id,"message_id":message.id,"scope":scope,"before":before,"after":after});
+        self.0
+            .request_json(Method::POST, "/mock/fsm", Some(&body))
+            .await
+    }
+
     pub async fn events(&self) -> Result<Vec<serde_json::Value>, Error> {
         self.0
             .request_json(Method::GET, "/mock/events", None::<&()>)
@@ -71,4 +90,15 @@ impl MockCord {
     pub async fn clear_faults(&self) -> Result<(), Error> {
         self.fault(json!({"kind":"clear"})).await
     }
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct StateReport {
+    pub channel_id: String,
+    pub message_id: String,
+    pub guild_id: String,
+    pub user_id: String,
+    pub scope: String,
+    pub before: Option<String>,
+    pub after: Option<String>,
 }

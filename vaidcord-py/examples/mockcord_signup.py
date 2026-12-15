@@ -1,5 +1,6 @@
-"""Run with a fresh MockCord process. The example never opens a Gateway."""
+"""Run with a fresh MockCord process. Use --serve for the local Gateway and inspector."""
 
+import argparse
 import asyncio
 import os
 
@@ -54,5 +55,17 @@ async def demo(api: MockCordClient) -> None:
     assert rows[0]["content"] == "Welcome Luna"
 
 
+@mock.dispatch
+async def serve(api: MockCordClient) -> None:
+    app = build_app()
+    api.inspect_fsm(app)
+    await api.set_profile(2, username="Luna")
+    await api.set_profile(42, username="Kai")
+    print("Open http://127.0.0.1:18081 and select Scenario", flush=True)
+    await app.start_polling(api.bot())
+
+
 if __name__ == "__main__":
-    asyncio.run(demo())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serve", action="store_true")
+    asyncio.run(serve() if parser.parse_args().serve else demo())

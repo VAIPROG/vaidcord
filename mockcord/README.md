@@ -213,3 +213,66 @@ await api.set_profile(42, avatar=None)
 
 The local image path is `/avatars/{id}/{avatar}`. Replacing or clearing
 an avatar invalidates the previous URL.
+
+## Run a conversation from the browser
+
+![Two guests at different stages of signup](../docs/assets/mockcord-scenario.png)
+
+Stop any standalone MockCord process. From the repository root run
+
+```sh
+cargo build --locked --manifest-path mockcord/Cargo.toml
+cd vaidcord-py
+MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run python examples/mockcord_signup.py --serve
+```
+
+Open http://127.0.0.1:18081 and choose **#scenarios → Scenario → Load signup → Run**.
+On a phone, tap the pulse icon to open the inspector. The example starts
+MockCord and a Python bot connected to its local Gateway. Use Ctrl+C to stop both.
+
+Luna and Kai each send `!join`. Both answer the name prompt. Only Luna
+confirms, so her state returns to `idle` and Kai stays at `Signup:confirm`.
+Add a step for Kai with the message `yes` and expected state `idle` to finish
+both registrations. Run starts from the first row, which resets the demo
+form for that guest. Your own scripts share the bot's existing storage.
+
+- Choose a guest and type a message in each row. Use the arrow to move a
+  row up or × to remove it. Edits live in this tab until reload.
+- Leave the expected state blank for a send-only step. Use `idle` to assert
+  an empty state. Other labels require an exact match.
+- Checks wait up to five seconds for an FSM_STEP event matching the new
+  message ID and channel. A mismatch or timeout stops subsequent sends.
+  Stop leaves delivered messages and FSM storage intact.
+- The channel is fixed at the start of each run. The inspector displays
+  the most recent observation for each of up to 64 conversations across
+  both channels. Hover over a state to see its scope and previous step.
+  Clearing history does not reset the bot or the last observations.
+
+### Connect your own bot
+
+For Python, register the observer once before polling or using `feed_message`.
+
+```python
+async with MockCord() as api:
+    app = build_app()
+    api.inspect_fsm(app)
+    await app.start_polling(api.bot())
+```
+
+The observer reports the primary state before and after successful guest
+message handling. Nested routers share one report. The observer sends no
+FSM data fields. Guest messages and replies remain visible in chat and
+the event log, so use synthetic inputs.
+
+Other clients can report transitions explicitly for stored guest messages.
+
+| SDK | Report | Read last observations |
+|---|---|---|
+| Rust | `mock.report_state(&guest, "member", None, Some("Signup:name")).await?` | `mock.states().await?` |
+| Go | `mock.ReportState(ctx, guest, vaidcord.FSMScopeMember, nil, &step)` | `mock.States(ctx)` |
+| TypeScript | `await mock.reportState(guest, "member", null, "Signup:name")` | `await mock.states()` |
+
+POST `/api/v10/mock/fsm` accepts channel and message IDs as strings, a scope
+(`member`, `user`, `guild` or `channel`) and nullable `before` and `after`
+labels of up to 256 UTF-8 bytes. MockCord resolves the guest and guild
+from the stored message. GET returns observations in newest-first order.

@@ -90,6 +90,26 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 #log{font-size:13px;color:var(--soft)}
 #self strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:118px}
 @media(max-width:1080px){#hide{display:block!important}}
+#tabs{display:flex;padding:5px 10px 0;gap:12px;border-bottom:1px solid #1f2023}
+#tabs button{font-size:14px;color:var(--soft);border-radius:0}
+#tabs [aria-pressed=true]{color:white;border-bottom:2px solid var(--accent)}
+#scenario,.editing>.tools,.editing>#log,.editing>#actions,.editing>#profiles,.editing #pause{display:none}
+.editing #scenario{display:flex;flex-direction:column;min-height:0}
+#states,#report{font-size:13px;padding:0 12px 8px;color:var(--soft);overflow-wrap:anywhere}
+#states{max-height:18vh;overflow:auto;flex:none}
+#states div{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
+#scenario h3{margin:14px 12px 4px}
+#scenario .tools{border-top:1px solid var(--line)}
+#run{background:#5865f2;color:white;margin-left:auto;padding-inline:18px}
+#steps{overflow:auto;counter-reset:step;padding:0 12px 10px}
+#steps>div{display:grid;grid-template-columns:24px 1fr 30px 30px;gap:4px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+#steps>div:before{counter-increment:step;content:counter(step);font:bold 13px monospace;text-align:center}
+#steps .passed:before{content:'✓';color:#63d8a1}
+#steps .failed:before{content:'×';color:#f58689}
+#steps .working:before{color:#a9b2ff}
+#steps input,#steps select,#steps button{font-size:13px;padding:6px 8px}
+#steps input{grid-column:2/-1;background:#1e1f22}
+#steps .expected{font:12px monospace;color:#b6bdff}
 </style>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
 <symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17"/></symbol>
@@ -120,7 +140,23 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 </main>
 <section id="panel">
 <header><svg><use href="#pulse"/></svg>Event inspector <button id="pause">Pause</button><button id="hide" aria-label="Close inspector">✕</button></header>
-<div class="tools"><select id="kind" aria-label="Filter events"><option value="">All events</option><option>MESSAGE</option><option>REST</option><option>GATEWAY</option><option>USER</option><option>FAULT</option></select><button id="clear">Clear view</button></div>
+<div id="tabs"><button id="eventsTab" aria-pressed="true">Events</button><button id="scenarioTab" aria-pressed="false">Scenario</button></div>
+<section id="scenario">
+<h3>Last observed states</h3>
+<div id="states"></div>
+<div class="tools"><button id="sample">Load signup</button><button id="append">＋ Step</button><button id="run">Run</button></div>
+<div id="report" role="status">Leave the state blank to send without checking.</div>
+<div id="steps"></div>
+<template id="stepTemplate">
+<div>
+<select aria-label="Sender"></select>
+<button class="up" title="Move up">↑</button><button class="removeStep" title="Remove step">×</button>
+<input class="text" placeholder="Message" aria-label="Message text" maxlength="2000">
+<input class="expected" placeholder="Expected state or idle" aria-label="Expected state">
+</div>
+</template>
+</section>
+<div class="tools"><select id="kind" aria-label="Filter events"><option value="">All events</option><option>MESSAGE</option><option>REST</option><option>GATEWAY</option><option>USER</option><option>FAULT</option><option>FSM</option></select><button id="clear">Clear view</button></div>
 <div id="log"></div>
 <div id="actions"><button id="drop">Drop Gateway</button><select id="statusCode" aria-label="Error code"><option>429</option><option>403</option><option>500</option><option>503</option></select><button id="fail">Fail next REST</button><button id="undo">Clear faults</button><output></output></div>
 <div id="profiles"><h3>Test profiles</h3><div id="members"></div><button id="newuser">＋ New profile</button></div>
@@ -248,6 +284,7 @@ async function inspect(){
   roster(await request('users'))
   const state = await request('fault')
   $('output').textContent = [state.connections + ' Gateway connection(s)', state.status && ('Next HTTP ' + state.status), state.drop_next && 'Drop on connect'].filter(Boolean).join(' · ')
+  if ($('#panel').classList.contains('editing')) await updateStates()
   if(paused)return
   latest=await request('events')
   if((latest[0]?.id||0)<cutoff)cutoff=0
@@ -279,8 +316,8 @@ for (const button of document.querySelectorAll('[data-channel]')) {
     $('#room').textContent = 'Guild 999　/　Channel ' + id
     $('h1').textContent = 'Welcome to #' + name
     document.title = 'MockCord · #' + name
-    $('input').placeholder = 'Message #' + name
-    $('input').value = ''
+    $('form input').placeholder = 'Message #' + name
+    $('form input').value = ''
     $('#messages').replaceChildren()
     last = undefined
     refresh()
@@ -370,4 +407,5 @@ $('#tone').onclick = async () => {
   $('#tone').disabled=false
 }
 </script>
+<script src="/scenario.js"></script>
 </html>

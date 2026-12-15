@@ -35,6 +35,32 @@ class MockCordClient(APIClient):
             gateway_url="ws://127.0.0.1:18081/gateway", auto_sync_commands=False,
         )
 
+    async def states(self) -> list[dict[str, Any]]:
+        """Return the last observed step for each conversation, newest first."""
+        return await self.get("/mock/fsm")
+
+    def inspect_fsm(self, dispatcher: Dispatcher) -> None:
+        """Report primary FSM labels for guest messages, without storage data."""
+        marker = "_mockcord_fsm_observer"
+
+        @dispatcher.outer_middleware(priority=-1, event_types=[EventType.MESSAGE_CREATE])
+        async def observe(event: Event, handler: Callable[..., Awaitable[Any]]) -> Any:
+            message = event.message
+            fsm = event.context.get("fsm")
+            if not message or message.author.bot or fsm is None or marker in event.context:
+                return await handler(event)
+            scope = fsm.key.scope.value
+            if scope not in {"guild", "member", "channel", "user"}:
+                return await handler(event)
+            event.context[marker] = True
+            before = event.context.get("fsm_state")
+            result = await handler(event)
+            await self.post("/mock/fsm", json={
+                "channel_id": str(message.channel_id), "message_id": str(message.id),
+                "scope": scope, "before": before, "after": await fsm.get_state(),
+            })
+            return result
+
     async def events(self) -> list[dict[str, Any]]:
         return await self.get("/mock/events")
 

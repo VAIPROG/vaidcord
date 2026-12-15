@@ -13,6 +13,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	step := "Signup:name"
+	if _, err := mock.ReportState(ctx, guest, vaidcord.FSMScopeMember, nil, &step); err != nil {
+		log.Fatal(err)
+	}
+	states, err := mock.States(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("%d observed conversations", len(states))
 	if err := mock.API().DeleteMessage(ctx, "124", guest.ID); err != nil {
 		log.Fatal(err)
 	}

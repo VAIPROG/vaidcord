@@ -58,6 +58,7 @@ async def test_mockcord_dialogue():
         await fsm.clear()
 
     async with MockCord(os.environ["MOCKCORD_BIN"]) as api:
+        api.inspect_fsm(app)
         await api.inject_message(123, 2, "keep")
         for user, text in [(42, "!join"), (43, "!join"), (43, "Bee"), (42, "Luna"),
                            (42, "yes"), (43, "yes")]:
@@ -66,6 +67,11 @@ async def test_mockcord_dialogue():
         replies = [row["content"] for row in reversed(rows) if row["author"]["bot"]]
         assert replies == ["Your name?", "Your name?", "Confirm?", "Confirm?",
                            "Welcome Luna", "Welcome Bee"]
+        steps = [e["data"] for e in reversed(await api.events()) if e["type"] == "FSM_STEP"]
+        assert [s["after"] for s in steps] == ["Signup:name"] * 2 + ["Signup:confirm"] * 2 + [None] * 2
+        assert steps[-1]["before"] == "Signup:confirm"
+        assert [s["user_id"] for s in await api.states()] == ["43", "42"]
+        assert "Luna" not in str(steps)
         assert await api.reset_channel(124) == 12
         assert await api.list_messages(124) == []
         assert (await api.list_messages(123))[0]["content"] == "keep"

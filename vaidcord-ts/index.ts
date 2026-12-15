@@ -64,7 +64,7 @@ export class Client {
 export class MockCord {
   readonly api = new Client("MOCK");
 
-  async #post<T>(action: "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>): Promise<T> {
+  async #post<T>(action: "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>): Promise<T> {
     const response = await fetch("http://127.0.0.1:18081/api/v10/mock/" + action, {
       method: data ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },
@@ -84,6 +84,16 @@ export class MockCord {
     return (await this.#post<{ removed: number }>("reset", { channel_id: channel })).removed;
   }
 
+  states() {
+    return this.#post<StateReport[]>("fsm");
+  }
+
+  reportState(message: Message, scope: StateReport["scope"], before: string | null, after: string | null) {
+    return this.#post<StateReport>("fsm", {
+      channel_id: message.channel_id, message_id: message.id, scope, before, after,
+    });
+  }
+
   events() {
     return this.#post<Array<{id: number; time: number; type: string; data: Record<string, unknown>}>>("events");
   }
@@ -99,4 +109,14 @@ export class MockCord {
   clearFaults() {
     return this.#post("fault", { kind: "clear" });
   }
+}
+
+export interface StateReport {
+  channel_id: string;
+  message_id: string;
+  user_id: string;
+  guild_id: string;
+  scope: "member" | "user" | "channel" | "guild";
+  before: string | null;
+  after: string | null;
 }

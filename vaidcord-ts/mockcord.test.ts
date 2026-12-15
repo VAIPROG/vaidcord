@@ -68,3 +68,18 @@ test("a single HTTP failure leaves control requests usable", async () => {
     await mock.clearFaults();
   }
 });
+
+test("FSM reports bind to stored guest messages and preserve scope", async () => {
+  const mock = new MockCord();
+  const guest = await mock.injectMessage("123", "51", "!join");
+  const member = await mock.reportState(guest, "member", null, "Signup:name");
+  expect(member.user_id).toBe("51");
+  const user = await mock.reportState(guest, "user", null, "Active");
+  expect(await mock.states()).toContainEqual(member);
+  expect(await mock.states()).toContainEqual(user);
+  const next = await mock.reportState(guest, "member", "Signup:name", null);
+  expect((await mock.states())[0]).toEqual(next);
+  expect(await mock.states()).not.toContainEqual(member);
+  await mock.api.deleteMessage("123", guest.id);
+  await expect(mock.reportState(guest, "member", null, "bad")).rejects.toThrow("404");
+});
