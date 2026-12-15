@@ -19,6 +19,7 @@ uv run --locked python examples/local_stage.py
 You should see `42 Sound check` and `['US West']`. The example starts a
 mock server, reads a stage, tests an empty region list and shuts down.
 
+[MockCord and TypeScript preview](mockcord/README.md) ·
 [API coverage](tools/COVERAGE.md) · [SDK names](docs/sdk.md) · [Voice guide](docs/voice.md) · [Run all three clients locally](docs/local.md) · [Rust reactions](docs/reactions.md) · [Typed REST methods](tools/RESOURCES.md) · [Generate clients](tools/README.md)
 
 ## Choose an SDK

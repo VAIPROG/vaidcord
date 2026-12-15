@@ -1,0 +1,8 @@
+{
+  "name": "vaidcord",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "engines": { "bun": ">=1.4.4" }
+}

@@ -150,3 +150,34 @@ jobs:
 
       - name: Tests (race detector)
         run: go test -race ./...
+
+  mockcord:
+    name: MockCord and Bun 1.4.4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - working-directory: mockcord
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --locked
+      - working-directory: vaidcord-py
+        run: |
+          uv sync --extra dev
+          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync pytest -q tests/test_mockcord.py
+      - working-directory: vaidcord-ts
+        run: |
+          ../mockcord/target/debug/mockcord &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
+          bun test

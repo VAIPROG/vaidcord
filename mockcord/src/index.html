@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MockCord · #general</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1c22;color:#ebebf1;font:15px/1.45 system-ui,sans-serif;display:grid;grid-template-columns:72px 218px 1fr;height:100dvh}
+nav,aside,main{display:flex;flex-direction:column;min-height:0;min-width:0}
+nav{background:#101116;align-items:center;padding:14px 0}
+nav img{width:46px}
+aside{background:#15161c;border-right:1px solid #292a32}
+header{height:56px;flex:none;display:flex;gap:12px;align-items:center;padding:0 19px;border-bottom:1px solid #2b2c34;font-weight:650}
+small,footer{color:#aaaaba;font-size:13px;font-weight:450}
+small{margin-left:auto}
+h3{font-size:13px;color:#ababba;margin:24px 18px 6px}
+button,input{font:inherit;color:inherit;border:0;border-radius:9px;padding:10px 14px;background:none}
+button{cursor:pointer}
+button:hover{background:#393944}
+aside button,.selected{margin:0 9px;text-align:left;padding:9px 11px;color:#bcbccb}
+.selected{background:#30303b;color:white;font-weight:600}
+footer{margin-top:auto;padding:16px;border-top:1px solid #292a32}
+#feed{overflow:auto;padding:18px 24px;flex:1;display:flex;flex-direction:column}
+#intro{margin-top:auto;padding-top:42px}
+h1{font-size:clamp(23px,3vw,32px);letter-spacing:-1px;margin:14px 0 4px}
+p{margin:0;color:#b7b8c7}
+#intro img{width:66px;transform:rotate(-8deg)}
+article{display:flex;align-items:start;gap:14px;margin-top:20px;overflow-wrap:anywhere}
+article div{min-width:0}
+article p{color:#dedee6;white-space:pre-wrap}
+i{font:700 15px/38px system-ui;text-align:center;flex:none;width:38px;border-radius:50%;background:#a3efd1;color:#1c3430}
+article img{width:38px;border-radius:50%}
+code{background:#101116;border-radius:5px;padding:2px 5px}
+form{display:flex;margin:0 20px 20px;border:1px solid #40404d;background:#272830;padding:6px;border-radius:14px}
+input{flex:1;min-width:0}
+form button,#tone{background:#b1a6ff;color:#17152c;font-weight:650}
+form button:hover,#tone:hover{background:#c8c1ff;color:#17152c}
+button:disabled{opacity:.5;cursor:default}
+#status{color:#a3efd1}
+#warning{color:#ffb8a3;margin:0 22px 6px}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}nav,aside header,h3,.selected,footer{display:none}aside{flex-direction:row;padding:7px}header small{display:none}}
+</style>
+<nav><img alt="MockCord" src="/favicon.svg"></nav>
+<aside>
+<header>MockCord <small id="status">Local</small></header>
+<h3>Text channels</h3><div class="selected">#　general</div>
+<h3>Voice channels</h3>
+<button id="join">◖))　Join lounge</button>
+<button id="tone" hidden>Send test tone</button>
+<footer>Guest · User 2<br>Local sandbox</footer>
+</aside>
+<main>
+<header>#　general <small>Guild 999　/　Channel 123</small></header>
+<section id="feed">
+<div id="intro"><img src="/favicon.svg" alt=""><h1>Welcome to #general</h1>
+<p>Send a message here or from your SDK. Try **bold** or `code`.</p></div>
+<div id="messages" aria-live="polite"></div>
+</section>
+<div id="warning" role="alert"></div>
+<form><input maxlength="2000" required placeholder="Message #general" aria-label="Message #general" autocomplete="off"><button>Send ↑</button></form>
+</main>
+<script>
+const $ = selector => document.querySelector(selector)
+const url = '/api/v10/channels/123/messages'
+let last
+function render(m) {
+  const row = document.createElement('article')
+  row.innerHTML = m.author.bot ? '<img alt="" src="/favicon.svg"><div><b>VIA</b> <small>BOT</small><p></p></div>' : '<i>G</i><div><b>Guest</b><p></p></div>'
+  const p = row.querySelector('p')
+  for (const part of m.content.split(/(\*\*[^*]+\*\*|`[^`]+`|~~[^~]+~~)/g)) {
+    const tag = part.startsWith('**') && part.endsWith('**') ? 'strong' : part.startsWith('`') && part.endsWith('`') ? 'code' : part.startsWith('~~') && part.endsWith('~~') ? 's' : ''
+    if (!tag) { p.append(part); continue }
+    const span = document.createElement(tag), n = tag === 'code' ? 1 : 2
+    span.textContent = part.slice(n,-n)
+    p.append(span)
+  }
+  return row
+}
+async function refresh() {
+  try {
+    const rows = await (await fetch(url)).json()
+    $('#status').textContent = 'Local'
+    const key = JSON.stringify(rows)
+    if (key === last) return
+    last = key
+    const feed = $('#feed'), end = feed.scrollHeight-feed.scrollTop-feed.clientHeight < 40
+    $('#messages').replaceChildren(...rows.reverse().map(render))
+    if (end) feed.scrollTop = feed.scrollHeight
+  } catch { $('#status').textContent = 'Offline' }
+}
+async function poll(){ await refresh(); setTimeout(poll,800) }
+poll()
+$('form').onsubmit = async e => {
+  e.preventDefault()
+  const field = $('input'), content = field.value
+  if (!content.trim()) return
+  try {
+    const res = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content})})
+    if (!res.ok) throw Error()
+    if (field.value === content) field.value = ''
+    $('#warning').textContent = ''
+    await refresh()
+  } catch { $('#warning').textContent = 'Message failed. Check the local server.' }
+}
+let socket
+$('#join').onclick = async () => {
+  if (socket) { socket.close(); return }
+  const ctx = new AudioContext()
+  await ctx.resume()
+  let next = 0
+  socket = new WebSocket('ws://'+location.host+'/voice')
+  socket.binaryType = 'arraybuffer'
+  socket.onopen = () => { $('#join').textContent='Leave lounge'; $('#tone').hidden=false }
+  socket.onclose = () => { ctx.close(); socket=null; $('#join').textContent='Join lounge'; $('#tone').hidden=true }
+  socket.onmessage = ({data}) => {
+    const buf = ctx.createBuffer(1,960,48000)
+    buf.copyToChannel(Float32Array.from(new Int16Array(data),x=>x/32768),0)
+    const source=ctx.createBufferSource()
+    source.buffer=buf
+    source.connect(ctx.destination)
+    next=Math.max(next,ctx.currentTime+.015)
+    source.start(next)
+    next+=.02
+  }
+}
+$('#tone').onclick = async () => {
+  const peer=socket
+  $('#tone').disabled=true
+  for(let i=0;i<20 && peer.readyState===1;i++){
+    peer.send(Int16Array.from({length:960},(_,j)=>4500*Math.sin(2*Math.PI*(i<10?500:750)*j/48000)))
+    await new Promise(done=>setTimeout(done,20))
+  }
+  $('#tone').disabled=false
+}
+</script>
+</html>
