@@ -3,7 +3,7 @@ from .builders import MockResponseBuilder, create_mock_event, create_mock_messag
 from .config import MockServerConfig, MockSettings
 from .gateway import MockGateway
 from .http import MockHTTPClient
-from .mockcord import MockCord, client_for_mode
+from .mockcord import MockCord, MockCordClient, client_for_mode
 from .server import MockDiscordServer
 from .snowflake import SnowflakeGenerator, snowflake_time
 from .types import MockEvent, MockHTTPResponse
@@ -11,6 +11,7 @@ from .ws_gateway import GatewayHub, GatewaySession
 
 __all__ = [
     "MockCord",
+    "MockCordClient",
     "client_for_mode",
     "MockSettings",
     "MockServerConfig",

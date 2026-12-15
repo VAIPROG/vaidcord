@@ -6,6 +6,7 @@ from typing import Any
 from vaidcord.types import Event
 from vaidcord.typing import EventHandlerResult, NextHandler
 
+from .state import State, StatesGroup
 from .storage.base import BaseFSMStorage, FSMScope, StateValue, StorageKey
 from .storage.memory import MemoryFSMStorage
 
@@ -29,6 +30,20 @@ class FSMContext:
 
     async def update_data(self, **kwargs: Any) -> dict[str, Any]:
         return await self.storage.update_data(self.key, **kwargs)
+
+    async def advance(self, group: type[StatesGroup]) -> State | None:
+        """Enter the first or next step, keeping data and stopping at the last."""
+        return await self._move(group, backwards=False)
+
+    async def rewind(self, group: type[StatesGroup]) -> State | None:
+        """Go back one step without discarding answers."""
+        return await self._move(group, backwards=True)
+
+    async def _move(self, group: type[StatesGroup], *, backwards: bool) -> State | None:
+        target = group.adjacent(await self.get_state(), backwards=backwards)
+        if target is not None:
+            await self.set_state(target)
+        return target
 
     async def clear(self) -> None:
         await self.storage.clear(self.key)

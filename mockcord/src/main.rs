@@ -6,7 +6,7 @@ use axum::{
     },
     http::{HeaderMap, StatusCode},
     response::{Html, IntoResponse},
-    routing::get,
+    routing::{get, post},
 };
 use serde_json::{Value, json};
 use std::{
@@ -20,27 +20,58 @@ use tokio::sync::broadcast;
 
 #[derive(Clone)]
 struct Room {
-    messages: Arc<Mutex<VecDeque<Value>>>,
+    messages: [Arc<Mutex<VecDeque<Value>>>; 2],
     audio: broadcast::Sender<(u64, axum::body::Bytes)>,
 }
 
 type Failure = (StatusCode, Json<Value>);
-fn channel(id: &str) -> Result<(), Failure> {
-    if id != "123" {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(json!({"code":10003,"message":"Unknown Channel"})),
-        ));
-    }
-    Ok(())
+fn error(status: StatusCode, code: u32, message: &str) -> Failure {
+    (status, Json(json!({"code":code,"message":message})))
+}
+
+fn invalid() -> Failure {
+    error(StatusCode::BAD_REQUEST, 50035, "Invalid Form Body")
+}
+
+fn channel<'a>(
+    room: &'a Room,
+    id: &str,
+) -> Result<std::sync::MutexGuard<'a, VecDeque<Value>>, Failure> {
+    let index = match id {
+        "123" => 0,
+        "124" => 1,
+        _ => return Err(error(StatusCode::NOT_FOUND, 10003, "Unknown Channel")),
+    };
+    Ok(room.messages[index].lock().unwrap())
+}
+
+fn content(body: &Value) -> Result<&str, Failure> {
+    body["content"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty() && s.encode_utf16().count() <= 2000)
+        .ok_or_else(invalid)
 }
 
 async fn history(
     State(room): State<Room>,
     Path(id): Path<String>,
 ) -> Result<Json<VecDeque<Value>>, Failure> {
-    channel(&id)?;
-    Ok(Json(room.messages.lock().unwrap().clone()))
+    Ok(Json(channel(&room, &id)?.clone()))
+}
+
+fn insert(room: &Room, id: &str, user: &str, body: &Value) -> Result<Json<Value>, Failure> {
+    static NEXT: AtomicU64 = AtomicU64::new(1000);
+    let mut messages = channel(room, id)?;
+    let content = content(body)?;
+    let bot = user == "1";
+    let message = json!({
+        "id":NEXT.fetch_add(1, Ordering::Relaxed).to_string(), "channel_id":id,"guild_id":"999",
+        "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":[],"mentions":[],
+        "author":{"id":user, "username":if bot {"VIA"} else {"Guest"}, "bot":bot}
+    });
+    messages.push_front(message.clone());
+    messages.truncate(100);
+    Ok(Json(message))
 }
 
 async fn send(
@@ -49,25 +80,79 @@ async fn send(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, Failure> {
-    channel(&id)?;
-    let content = body["content"].as_str().unwrap_or_default();
-    if content.trim().is_empty() || content.chars().count() > 2000 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(json!({"code":50035,"message":"Invalid Form Body"})),
-        ));
+    insert(
+        &room,
+        &id,
+        if headers.contains_key("authorization") {
+            "1"
+        } else {
+            "2"
+        },
+        &body,
+    )
+}
+
+async fn inject(State(room): State<Room>, Json(body): Json<Value>) -> Result<Json<Value>, Failure> {
+    let user = body["user_id"].as_str().ok_or_else(invalid)?;
+    if !user.bytes().all(|b| b.is_ascii_digit())
+        || user.starts_with('0')
+        || user.parse::<u64>().unwrap_or(0) < 2
+    {
+        return Err(invalid());
     }
-    let bot = headers.contains_key("authorization");
-    static NEXT: AtomicU64 = AtomicU64::new(1000);
-    let mut messages = room.messages.lock().unwrap();
-    let message = json!({
-        "id":NEXT.fetch_add(1, Ordering::Relaxed).to_string(), "channel_id":id,"guild_id":"999",
-        "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":[],"mentions":[],
-        "author":{"id":if bot {"1"} else {"2"}, "username":if bot {"VIA"} else {"Guest"}, "bot":bot}
-    });
-    messages.push_front(message.clone());
-    messages.truncate(100);
-    Ok(Json(message))
+    insert(
+        &room,
+        body["channel_id"].as_str().ok_or_else(invalid)?,
+        user,
+        &body,
+    )
+}
+
+async fn reset(State(room): State<Room>, Json(body): Json<Value>) -> Result<Json<Value>, Failure> {
+    let mut messages = channel(&room, body["channel_id"].as_str().ok_or_else(invalid)?)?;
+    let count = messages.len();
+    messages.clear();
+    Ok(Json(json!({"removed": count})))
+}
+
+async fn message(
+    State(room): State<Room>,
+    Path((id, mid)): Path<(String, String)>,
+    method: axum::http::Method,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<axum::response::Response, Failure> {
+    use axum::http::Method;
+    let mut rows = channel(&room, &id)?;
+    let index = rows
+        .iter()
+        .position(|row| row["id"] == mid)
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, 10008, "Unknown Message"))?;
+    match method {
+        Method::DELETE => {
+            rows.remove(index);
+            return Ok(StatusCode::NO_CONTENT.into_response());
+        }
+        Method::PATCH => {
+            let caller = if headers.contains_key("authorization") {
+                "1"
+            } else {
+                "2"
+            };
+            if rows[index]["author"]["id"] != caller {
+                return Err(error(
+                    StatusCode::FORBIDDEN,
+                    50005,
+                    "Cannot edit a message authored by another user",
+                ));
+            }
+            rows[index]["content"] = json!(content(
+                &serde_json::from_slice(&body).map_err(|_| invalid())?
+            )?);
+        }
+        _ => {}
+    }
+    Ok(Json(&rows[index]).into_response())
 }
 
 async fn voice(mut ws: WebSocket, room: Room) {
@@ -111,6 +196,12 @@ async fn main() {
             }),
         )
         .route("/health", get(|| async { Json(json!({"mockcord":1})) }))
+        .route("/api/v10/mock/messages", post(inject))
+        .route("/api/v10/mock/reset", post(reset))
+        .route(
+            "/api/v10/channels/{id}/messages/{mid}",
+            get(message).patch(message).delete(message),
+        )
         .route("/api/v10/channels/{id}/messages", get(history).post(send))
         .route(
             "/voice",

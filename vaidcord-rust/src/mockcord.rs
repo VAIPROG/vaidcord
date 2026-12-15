@@ -1,0 +1,48 @@
+//! Scenario helpers bound exclusively to the loopback MockCord service.
+use crate::{Client, Config, Error, Message};
+use reqwest::Method;
+use serde_json::json;
+
+pub struct MockCord(Client);
+
+impl Default for MockCord {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl MockCord {
+    pub fn new() -> Self {
+        Self(Client::new(Config::for_mode("MOCK", "").unwrap()))
+    }
+
+    pub fn api(&self) -> &Client {
+        &self.0
+    }
+
+    pub async fn inject_message(
+        &self,
+        channel: u64,
+        user: u64,
+        content: &str,
+    ) -> Result<Message, Error> {
+        let body =
+            json!({"channel_id":channel.to_string(),"user_id":user.to_string(),"content":content});
+        self.0
+            .request_json(Method::POST, "/mock/messages", Some(&body))
+            .await
+    }
+
+    pub async fn reset_channel(&self, channel: u64) -> Result<usize, Error> {
+        #[derive(serde::Deserialize)]
+        struct Reset {
+            removed: usize,
+        }
+        let body = json!({"channel_id":channel.to_string()});
+        let result: Reset = self
+            .0
+            .request_json(Method::POST, "/mock/reset", Some(&body))
+            .await?;
+        Ok(result.removed)
+    }
+}

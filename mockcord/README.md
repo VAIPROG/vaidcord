@@ -74,8 +74,8 @@ Use `async with mock as api` for the same lifecycle inside a larger test.
 
 ## Protocol limits
 
-- One guild (999), text channel (123) and voice room. The last 100 messages
-  live in memory, newest first. GET and POST use `/api/v10/channels/123/messages`.
+- One guild (999), channels 123 and 124 and a shared voice room. The last 100 messages per channel
+  live in memory, newest first. GET and POST use `/api/v10/channels/{id}/messages`. Append `/{message_id}` for GET, PATCH or DELETE.
   No pagination, attachments or authentication. Keep sensitive data out.
 - The page supports simple bold, inline code and strikethrough. It polls
   history. Restarting the server clears it.
@@ -83,3 +83,52 @@ Use `async with mock as api` for the same lifecycle inside a larger test.
   mono PCM, 48 kHz, signed 16-bit little-endian (1,920 bytes). The relay
   excludes the sender. Slow peers may miss frames. There is no recording,
   mixing, Discord voice handshake, UDP, Opus or DAVE here.
+
+## Test a conversation
+
+Open `#general` (123) for manual checks. Use `#scenarios` (124) for
+fixtures. The Bun test expects an empty scenarios channel. Use a fresh
+server for tests. Resetting a channel removes all messages there, including
+any you sent from the browser. It leaves the other channel, the shared
+voice room and application FSM storage alone.
+
+| SDK | Connect to an existing server | Write a guest message | Clear history |
+|---|---|---|---|
+| Python | `api = MockCordClient()` | `await api.inject_message(124, 42, "!join")` | `await api.reset_channel(124)` |
+| Rust | `let mock = MockCord::new();` | `mock.inject_message(124, 42, "!join").await?` | `mock.reset_channel(124).await?` |
+| Go | `mock := vaidcord.NewMockCord()` | `mock.InjectMessage(ctx, "124", "42", "!join")` | `mock.ResetChannel(ctx, "124")` |
+| TypeScript | `const mock = new MockCord();` | `await mock.injectMessage("124", "42", "!join")` | `await mock.resetChannel("124")` |
+
+The returned message contains the assigned ID. User 1 is reserved for the
+bot. A bot cannot edit a guest's message. Reset returns the number of removed
+messages. Close standalone Python clients with `await api.close()`.
+
+### Drive the Python dispatcher
+
+Stop the standalone server. From the repository root, run the
+[signup example](../vaidcord-py/examples/mockcord_signup.py) with the debug binary.
+
+```sh
+cargo build --locked --manifest-path mockcord/Cargo.toml
+cd vaidcord-py
+MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run python examples/mockcord_signup.py
+```
+
+`await api.feed_message(app, 124, 42, "!join")` writes a guest message,
+parses it as MESSAGE_CREATE and dispatches it once in the Python process.
+The handler's replies go back into MockCord. Plain injection only writes
+history. Neither operation broadcasts Gateway events.
+
+```python
+Signup = StatesGroup.create("Signup", "name", "confirm")
+await fsm.advance(Signup)  # Signup:name
+await fsm.update_data(name="Luna")
+await fsm.advance(Signup)  # Signup:confirm
+await fsm.rewind(Signup)   # Signup:name, with data preserved
+```
+
+Both methods also accept declarative groups. A boundary returns `None`
+and leaves the current state unchanged. A state outside the group raises
+`ValueError`. Finish with `await fsm.clear()`. Keep group and step names
+stable when persisting state. Serialize updates for the same conversation
+because transitions read and write storage separately.

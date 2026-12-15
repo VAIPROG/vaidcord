@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { Client } from "./index";
+import { Client, MockCord } from "./index";
 
 test("require explicit credentials for production", () => {
   expect(() => new Client("PROD")).toThrow();
@@ -33,4 +33,25 @@ test("voice room relays a PCM frame to the other participant", async () => {
     a.close();
     b.close();
   }
+});
+
+test("guest fixtures and message lifecycle stay in their channel", async () => {
+  const mock = new MockCord();
+  const api = mock.api;
+  const before = await api.listMessages("123");
+  expect(await api.listMessages("124")).toEqual([]);
+  const guest = await mock.injectMessage("124", "42", "!join");
+  expect(guest.author.id).toBe("42");
+  expect(guest.author.bot).toBe(false);
+  await expect(mock.injectMessage("124", "1", "fake bot")).rejects.toThrow("400");
+  await expect(api.editMessage("124", guest.id, "changed")).rejects.toThrow("403");
+  await expect(api.getMessage("123", guest.id)).rejects.toThrow("404");
+  const sent = await api.sendMessage("124", "waiting");
+  await api.editMessage("124", sent.id, "ready");
+  expect((await api.getMessage("124", sent.id)).content).toBe("ready");
+  await api.deleteMessage("124", sent.id);
+  await expect(api.getMessage("124", sent.id)).rejects.toThrow("404");
+  expect(await mock.resetChannel("124")).toBe(1);
+  expect(await api.listMessages("124")).toEqual([]);
+  expect(await api.listMessages("123")).toEqual(before);
 });

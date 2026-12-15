@@ -39,19 +39,20 @@ form button:hover,#tone:hover{background:#c8c1ff;color:#17152c}
 button:disabled{opacity:.5;cursor:default}
 #status{color:#a3efd1}
 #warning{color:#ffb8a3;margin:0 22px 6px}
-@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}nav,aside header,h3,.selected,footer{display:none}aside{flex-direction:row;padding:7px}header small{display:none}}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}nav,aside header,h3,footer{display:none}aside{flex-direction:row;flex-wrap:wrap;padding:7px}aside button{font-size:13px;margin:0;padding:7px}header small{display:none}}
 </style>
 <nav><img alt="MockCord" src="/favicon.svg"></nav>
 <aside>
 <header>MockCord <small id="status">Local</small></header>
-<h3>Text channels</h3><div class="selected">#　general</div>
+<h3>Text channels</h3><button data-channel="123" class="selected" aria-pressed="true">#　general</button>
+<button data-channel="124" aria-pressed="false">#　scenarios</button>
 <h3>Voice channels</h3>
 <button id="join">◖))　Join lounge</button>
 <button id="tone" hidden>Send test tone</button>
 <footer>Guest · User 2<br>Local sandbox</footer>
 </aside>
 <main>
-<header>#　general <small>Guild 999　/　Channel 123</small></header>
+<header><span id="channel">#　general</span><small id="room">Guild 999　/　Channel 123</small></header>
 <section id="feed">
 <div id="intro"><img src="/favicon.svg" alt=""><h1>Welcome to #general</h1>
 <p>Send a message here or from your SDK. Try **bold** or `code`.</p></div>
@@ -62,11 +63,31 @@ button:disabled{opacity:.5;cursor:default}
 </main>
 <script>
 const $ = selector => document.querySelector(selector)
-const url = '/api/v10/channels/123/messages'
+let url = '/api/v10/channels/123/messages'
+for (const button of document.querySelectorAll('[data-channel]')) {
+  button.onclick = () => {
+    const id = button.dataset.channel, name = id === '123' ? 'general' : 'scenarios'
+    url = '/api/v10/channels/' + id + '/messages'
+    for (const item of document.querySelectorAll('[data-channel]')) {
+      item.classList.toggle('selected', item === button)
+      item.setAttribute('aria-pressed', String(item === button))
+    }
+    $('#channel').textContent = '#　' + name
+    $('#room').textContent = 'Guild 999　/　Channel ' + id
+    $('h1').textContent = 'Welcome to #' + name
+    document.title = 'MockCord · #' + name
+    $('input').placeholder = 'Message #' + name
+    $('input').value = ''
+    $('#messages').replaceChildren()
+    last = undefined
+    refresh()
+  }
+}
 let last
 function render(m) {
   const row = document.createElement('article')
   row.innerHTML = m.author.bot ? '<img alt="" src="/favicon.svg"><div><b>VIA</b> <small>BOT</small><p></p></div>' : '<i>G</i><div><b>Guest</b><p></p></div>'
+  if (!m.author.bot) row.querySelector('b').textContent = 'Guest ' + m.author.id
   const p = row.querySelector('p')
   for (const part of m.content.split(/(\*\*[^*]+\*\*|`[^`]+`|~~[^~]+~~)/g)) {
     const tag = part.startsWith('**') && part.endsWith('**') ? 'strong' : part.startsWith('`') && part.endsWith('`') ? 'code' : part.startsWith('~~') && part.endsWith('~~') ? 's' : ''
@@ -79,7 +100,9 @@ function render(m) {
 }
 async function refresh() {
   try {
-    const rows = await (await fetch(url)).json()
+    const source = url
+    const rows = await (await fetch(source)).json()
+    if (source !== url) return
     $('#status').textContent = 'Local'
     const key = JSON.stringify(rows)
     if (key === last) return

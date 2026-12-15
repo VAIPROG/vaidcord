@@ -7,11 +7,16 @@ import (
 )
 
 func main() {
-	config, err := vaidcord.ConfigForMode("MOCK", "")
+	ctx := context.Background()
+	mock := vaidcord.NewMockCord()
+	guest, err := mock.InjectMessage(ctx, "124", "42", "!join")
 	if err != nil {
 		log.Fatal(err)
 	}
-	message, err := vaidcord.NewClient(config, nil).SendMessage(context.Background(), "123", vaidcord.MessagePayload{Content: "**Go** online"})
+	if err := mock.API().DeleteMessage(ctx, "124", guest.ID); err != nil {
+		log.Fatal(err)
+	}
+	message, err := mock.API().SendMessage(ctx, "123", vaidcord.MessagePayload{Content: "**Go** online"})
 	if err != nil {
 		log.Fatal(err)
 	}

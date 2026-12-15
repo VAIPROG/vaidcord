@@ -23,24 +23,64 @@ export class Client {
     }
   }
 
-  async #messages<T>(channel: string, content?: string): Promise<T> {
+  async #messages<T>(channel: string, method: "GET" | "PATCH" | "POST" | "DELETE", content?: string, id?: string): Promise<T> {
     if (!/^[0-9]+$/.test(channel)) throw new Error("Invalid channel ID");
-    const res = await fetch(this.#base + "/channels/" + channel + "/messages", {
-      method: content === undefined ? "GET" : "POST",
+    if (id !== undefined && !/^[0-9]+$/.test(id)) throw new Error("Invalid message ID");
+    const suffix = id === undefined ? "" : "/" + id;
+    const res = await fetch(this.#base + "/channels/" + channel + "/messages" + suffix, {
+      method,
       headers: { Authorization: "Bot " + this.#token, "Content-Type": "application/json" },
       body: content === undefined ? undefined : JSON.stringify({ content, allowed_mentions: { parse: [] } }),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) throw new Error("Message request failed with status " + res.status);
+    if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   }
 
   sendMessage(channel: string, content: string) {
-    return this.#messages<Message>(channel, content);
+    return this.#messages<Message>(channel, "POST", content);
   }
 
   listMessages(channel: string) {
-    return this.#messages<Message[]>(channel);
+    return this.#messages<Message[]>(channel, "GET");
+  }
+
+  getMessage(channel: string, id: string) {
+    return this.#messages<Message>(channel, "GET", undefined, id);
+  }
+
+  editMessage(channel: string, id: string, content: string) {
+    return this.#messages<Message>(channel, "PATCH", content, id);
+  }
+
+  deleteMessage(channel: string, id: string) {
+    return this.#messages<void>(channel, "DELETE", undefined, id);
+  }
+}
+
+/** Scenario controls always use loopback, independent of production clients. */
+export class MockCord {
+  readonly api = new Client("MOCK");
+
+  async #post<T>(action: "messages" | "reset", data: Record<string, string>): Promise<T> {
+    const response = await fetch("http://127.0.0.1:18081/api/v10/mock/" + action, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error("MockCord status " + response.status);
+    return (await response.json()) as T;
+  }
+
+  injectMessage(channel: string, user: string, content: string) {
+    return this.#post<Message>("messages", { channel_id: channel, user_id: user, content });
+  }
+
+  async resetChannel(channel: string) {
+    return (await this.#post<{ removed: number }>("reset", { channel_id: channel })).removed;
   }
 }

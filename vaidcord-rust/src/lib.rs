@@ -18,6 +18,7 @@
 pub mod bot;
 pub mod client;
 pub mod config;
+pub mod mockcord;
 pub mod dispatcher;
 pub mod error;
 pub mod events;
@@ -40,6 +41,7 @@ pub mod voice;
 pub use bot::{Bot, BotBuilder};
 pub use client::{Client, RequestParts};
 pub use config::Config;
+pub use mockcord::MockCord;
 pub use dispatcher::Dispatcher;
 pub use error::{DiscordApiErrorBody, Error};
 mod updates;
