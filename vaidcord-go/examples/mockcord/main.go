@@ -22,6 +22,25 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("%d observed conversations", len(states))
+	if err := mock.IndexPending(ctx, 1, 0); err != nil {
+		log.Fatal(err)
+	}
+	found := false
+	for hit, err := range mock.API().IterSearchHits(ctx, "999", vaidcord.SearchGuildMessagesQuery{
+		AuthorID: vaidcord.QueryParam([]string{"42"}), ChannelID: vaidcord.QueryParam([]string{"124"}),
+		Content: vaidcord.QueryParam("!join"),
+	}) {
+		if err != nil {
+			log.Fatal(err)
+		}
+		if hit["id"] == guest.ID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		log.Fatal("missing guest message")
+	}
 	if err := mock.API().DeleteMessage(ctx, "124", guest.ID); err != nil {
 		log.Fatal(err)
 	}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any
@@ -1270,8 +1271,56 @@ class APIClient(GeneratedRoutes):
         return await self.post(f"/guilds/{guild_id}/bulk-ban", json=payload, **self._audit_kwargs(reason))
 
     # ------------------------------------------------------------------ #
-    # Members & roles                                                    #
+    # Search, members and roles                                           #
     # ------------------------------------------------------------------ #
+
+    @staticmethod
+    async def _wait_for_index(fetch: Callable[[], Awaitable[dict[str, Any]]]) -> dict[str, Any]:
+        remaining = 10
+        for attempt in range(4):
+            page = await fetch()
+            if "retry_after" not in page or "documents_indexed" not in page:
+                return page
+            delay = page["retry_after"]
+            if type(delay) is not int or delay < 0:
+                raise ValueError("Invalid search retry_after")
+            if attempt == 3 or delay > remaining:
+                break
+            remaining -= delay
+            await asyncio.sleep(delay)
+        raise TimeoutError("Discord search index is still pending")
+
+    async def search_guild_messages_ready(self, guild_id: int | str, **query: Any) -> dict[str, Any]:
+        """Wait for indexing with up to three retries and ten seconds of sleep."""
+        return await self._wait_for_index(lambda: self.search_guild_messages(guild_id, **query))
+
+    async def search_threads_ready(self, channel_id: int | str, **query: Any) -> dict[str, Any]:
+        return await self._wait_for_index(lambda: self.search_threads(channel_id, **query))
+
+    async def iter_search_hits(
+        self, guild_id: int | str, *, limit: int = 100, offset: int = 0, **query: Any
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Yield only matching messages, excluding context and repeated IDs."""
+        if limit < 0 or not 0 <= offset <= 9975:
+            raise ValueError("Expected a nonnegative limit and offset in 0..9975")
+        seen: set[str] = set()
+        while len(seen) < limit and offset <= 9975:
+            page = await self.search_guild_messages_ready(
+                guild_id, limit=min(25, limit - len(seen)), offset=offset, **query
+            )
+            groups = page["messages"]
+            if not groups:
+                return
+            for group in groups:
+                for message in group:
+                    if message.get("hit") and message["id"] not in seen:
+                        seen.add(message["id"])
+                        yield message
+                        if len(seen) >= limit:
+                            return
+            offset += len(groups)
+            if offset >= page["total_results"]:
+                return
 
     async def search_guild_members(
         self,

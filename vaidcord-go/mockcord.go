@@ -75,3 +75,7 @@ func (m *MockCord) ReportState(ctx context.Context, message Message, scope FSMSc
 	err := m.api.DoJSON(ctx, "POST", "/mock/fsm", body, &row)
 	return row, err
 }
+
+func (m *MockCord) IndexPending(ctx context.Context, count, retryAfter int) error {
+	return m.fault(ctx, map[string]any{"kind": "index_pending", "count": count, "retry_after": retryAfter})
+}

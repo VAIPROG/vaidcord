@@ -87,6 +87,11 @@ impl MockCord {
             .await
     }
 
+    pub async fn index_pending(&self, count: u8, retry_after: u8) -> Result<(), Error> {
+        self.fault(json!({"kind":"index_pending","count":count,"retry_after":retry_after}))
+            .await
+    }
+
     pub async fn clear_faults(&self) -> Result<(), Error> {
         self.fault(json!({"kind":"clear"})).await
     }

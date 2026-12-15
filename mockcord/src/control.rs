@@ -13,6 +13,7 @@ pub struct Controls {
     seq: u64,
     drop_next: bool,
     http: Option<u16>,
+    indexing: Option<(u64, u64)>,
 }
 
 impl Room {
@@ -163,7 +164,19 @@ pub async fn fault(
             }
             c.http = Some(status as u16);
         }
+        Some("index_pending") => {
+            let count = body["count"]
+                .as_u64()
+                .filter(|n| (1..=20).contains(n))
+                .ok_or_else(invalid)?;
+            let delay = body["retry_after"]
+                .as_u64()
+                .filter(|n| *n <= 60)
+                .ok_or_else(invalid)?;
+            c.indexing = Some((count, delay));
+        }
         Some("clear") => {
+            c.indexing = None;
             c.http = None;
             c.drop_next = false;
         }
@@ -183,17 +196,33 @@ pub async fn inspect(
     next: axum::middleware::Next,
 ) -> axum::response::Response {
     let path = req.uri().path().to_owned();
-    if !path.starts_with("/api/v10/channels/") || !req.headers().contains_key("authorization") {
+    let search = path == "/api/v10/guilds/999/messages/search" && req.method() == "GET";
+    if !(search || path.starts_with("/api/v10/channels/"))
+        || !req.headers().contains_key("authorization")
+    {
         return next.run(req).await;
     }
     let method = req.method().to_string();
-    let status = room.controls.lock().unwrap().http.take();
-    let response = if let Some(code) = status {
+    let (status, pending) = {
+        let mut c = room.controls.lock().unwrap();
+        if search {
+            let delay = c.indexing.map(|(count, delay)| {
+                c.indexing = (count > 1).then_some((count - 1, delay));
+                delay
+            });
+            (None, delay)
+        } else {
+            (c.http.take(), None)
+        }
+    };
+    let response = if let Some(delay) = pending {
+        (StatusCode::ACCEPTED,Json(json!({"code":110000,"message":"Index not ready","documents_indexed":0,"retry_after":delay}))).into_response()
+    } else if let Some(code) = status {
         (StatusCode::from_u16(code).unwrap(),Json(json!({"message":"MockCord injected error","code":if code==403 {50013}else{0},"retry_after":0.1,"global":false}))).into_response()
     } else {
         next.run(req).await
     };
-    room.record("REST",json!({"method":method,"path":path,"status":response.status().as_u16(),"injected":status.is_some()}));
+    room.record("REST",json!({"method":method,"path":path,"status":response.status().as_u16(),"injected":status.is_some() || pending.is_some()}));
     response
 }
 
@@ -291,7 +320,9 @@ pub async fn edit_me(room: State<Room>, body: Json<Value>) -> Result<Json<Value>
 
 pub async fn pending(State(room): State<Room>) -> Json<Value> {
     let c = room.controls.lock().unwrap();
-    Json(json!({"status":c.http,"drop_next":c.drop_next,"connections":room.bus.receiver_count()}))
+    Json(
+        json!({"status":c.http,"index_pending":c.indexing.map(|v|v.0),"drop_next":c.drop_next,"connections":room.bus.receiver_count()}),
+    )
 }
 
 /// Resolve identity from stored messages and accept only state labels from a bot.

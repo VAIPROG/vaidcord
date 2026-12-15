@@ -97,6 +97,53 @@ export class Client {
     return this.#search<{ threads: {id: string; name: string}[]; total_results: number; has_more: boolean }>("channels", channel, options);
   }
 
+  async #ready<T extends object>(fetchPage: () => Promise<T | IndexPending>): Promise<T> {
+    let remaining = 10;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const page = await fetchPage();
+      if (!("documents_indexed" in page && "retry_after" in page)) return page as T;
+      const delay = page.retry_after;
+      if (!Number.isInteger(delay) || delay < 0) throw Error("Invalid search retry_after");
+      if (attempt === 3 || delay > remaining) break;
+      remaining -= delay;
+      await Bun.sleep(delay * 1000);
+    }
+    throw Error("Discord search index is still pending");
+  }
+
+  searchGuildMessagesReady(guild: string, options: MessageSearch = {}) {
+    return this.#ready(() => this.searchGuildMessages(guild, options));
+  }
+
+  searchThreadsReady(channel: string, options: ThreadSearch = {}) {
+    return this.#ready(() => this.searchThreads(channel, options));
+  }
+
+  async *iterSearchHits(guild: string, options: MessageSearch = {}): AsyncGenerator<Message> {
+    const { limit = 100, offset = 0 } = options;
+    if (!Number.isSafeInteger(limit) || limit < 0 || !Number.isInteger(offset) || offset < 0 || offset > 9975) {
+      throw Error("Invalid search limit or offset");
+    }
+    const seen = new Set<string>();
+    let cursor = offset;
+    while (seen.size < limit && cursor <= 9975) {
+      const page = await this.searchGuildMessagesReady(guild, {
+        ...options, offset: cursor, limit: Math.min(25, limit - seen.size),
+      });
+      if (!page.messages.length) return;
+      for (const group of page.messages) {
+        for (const message of group) {
+          if (!message.hit || seen.has(message.id)) continue;
+          seen.add(message.id);
+          yield message;
+          if (seen.size === limit) return;
+        }
+      }
+      cursor += page.messages.length;
+      if (cursor >= page.total_results) return;
+    }
+  }
+
   sendMessage(channel: string, content: string) {
     return this.#messages<Message>(channel, "POST", content);
   }
@@ -162,6 +209,10 @@ export class MockCord {
 
   httpError(status: 403 | 429 | 500 | 503) {
     return this.#post("fault", { kind: "http_error", status });
+  }
+
+  indexPending(count = 1, retryAfter = 0) {
+    return this.#post("fault", { kind: "index_pending", count, retry_after: retryAfter });
   }
 
   clearFaults() {

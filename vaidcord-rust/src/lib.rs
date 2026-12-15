@@ -19,6 +19,7 @@ pub mod bot;
 pub mod client;
 pub mod config;
 pub mod mockcord;
+mod search;
 pub mod dispatcher;
 pub mod error;
 pub mod events;

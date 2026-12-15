@@ -70,6 +70,11 @@ class MockCordClient(APIClient):
     async def http_error(self, status: int) -> None:
         await self.post("/mock/fault", json={"kind": "http_error", "status": status})
 
+    async def index_pending(self, count: int = 1, retry_after: int = 0) -> None:
+        await self.post("/mock/fault", json={
+            "kind": "index_pending", "count": count, "retry_after": retry_after,
+        })
+
     async def clear_faults(self) -> None:
         await self.post("/mock/fault", json={"kind": "clear"})
 

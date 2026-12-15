@@ -240,3 +240,65 @@ Discord preview contract and have no local server equivalent.
 
 Check Discord's authorization requirements for the target application.
 The generated clients serialize these requests without granting access.
+
+### Wait for indexing and stream matches
+
+Use the single-page methods above to inspect the initial response.
+For automatic retries, choose a **Ready** method from the table.
+Each page allows three retries and ten seconds of combined index delay.
+That budget excludes HTTP request time and transport retries. The helper
+stops if the next delay exceeds the remaining budget. Ordinary HTTP errors
+still follow each client's transport policy.
+
+| SDK | Message page | Thread page | Matching messages |
+|---|---|---|---|
+| Python | `search_guild_messages_ready` | `search_threads_ready` | `iter_search_hits` |
+| Rust | `search_guild_messages_ready` | `search_threads_ready` | `iter_search_hits` |
+| Go | `SearchGuildMessagesReady` | `SearchThreadsReady` | `IterSearchHits` |
+| TypeScript | `searchGuildMessagesReady` | `searchThreadsReady` | `iterSearchHits` |
+
+The iterators skip surrounding context and duplicate IDs. Here the limit
+means the total number of unique hits, default 100. Requests fetch up to
+25 groups at a time and stop before the offset exceeds 9975. Breaking the
+loop prevents the next page request. A changing index can shift results
+between pages.
+
+```python
+async for hit in api.iter_search_hits(999, content="join", limit=50):
+    print(hit["id"], hit["content"])
+```
+
+```rust
+use futures_util::{pin_mut, TryStreamExt};
+use vaidcord::resources::SearchGuildMessagesQuery;
+
+let hits = api.iter_search_hits(999, SearchGuildMessagesQuery {
+    content: Some("join".into()),
+    limit: Some(50),
+    ..Default::default()
+});
+pin_mut!(hits);
+while let Some(hit) = hits.try_next().await? {
+    println!("{}", hit["content"]);
+}
+```
+
+```go
+for hit, err := range api.IterSearchHits(ctx, "999", vaidcord.SearchGuildMessagesQuery{
+    Content: vaidcord.QueryParam("join"),
+    Limit:   vaidcord.QueryParam(uint64(50)),
+}) {
+    if err != nil {
+        return err
+    }
+    fmt.Println(hit["content"])
+}
+```
+
+```ts
+for await (const hit of api.iterSearchHits("999", { content: "join", limit: 50 })) {
+  console.log(hit.id, hit.content);
+}
+```
+
+[Reproduce a pending index in MockCord](../mockcord/README.md#test-a-pending-index).

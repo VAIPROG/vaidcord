@@ -103,3 +103,22 @@ test("guild search respects repeated filters and paginates the combined result",
     await mock.api.deleteMessage("124", last.id);
   }
 });
+
+test("wait for a pending index and stream two pages", async () => {
+  const mock = new MockCord();
+  const ids: string[] = [];
+  try {
+    for (let i = 0; i < 26; i++) ids.push((await mock.injectMessage("123", "93", "test")).id);
+    await mock.indexPending(2);
+    const seen: string[] = [];
+    for await (const hit of mock.api.iterSearchHits("999", { author_id: ["93"], limit: 26 })) {
+      seen.push(hit.id);
+    }
+    expect(seen).toEqual([...ids].reverse());
+    await mock.indexPending(1, 11);
+    await expect(mock.api.searchGuildMessagesReady("999")).rejects.toThrow("still pending");
+  } finally {
+    await mock.clearFaults();
+    for (const id of ids) await mock.api.deleteMessage("123", id);
+  }
+});

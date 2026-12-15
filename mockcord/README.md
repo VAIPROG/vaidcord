@@ -314,4 +314,22 @@ against guild 999. The local search scans the two in-memory histories,
 matches case-insensitive substrings and supports repeated author and channel
 IDs, exclusive message ID bounds, timestamp order, limit and offset. It
 returns one hit per group. Unsupported filters return HTTP 400. The mock
-does not simulate relevance ranking, surrounding messages or indexing delays.
+does not simulate relevance ranking or surrounding messages.
+
+### Test a pending index
+
+Click **Delay next search** and make an authenticated search in guild 999.
+The first request returns HTTP 202 with a one-second retry delay. A ready
+helper makes another request after the pause. Check the inspector for
+`REST 202` followed by `REST 200`.
+
+In tests, use `await api.index_pending(count=2, retry_after=0)` from Python,
+`mock.index_pending(2, 0).await?` from Rust, `mock.IndexPending(ctx, 2, 0)`
+from Go or `await mock.indexPending(2, 0)` from TypeScript. The first
+argument selects 1–20 pending responses. The second sets 0–60 seconds
+in the response. The client handles the wait.
+
+The pending counter is shared by local authenticated guild searches.
+Unrelated requests leave it alone. Clear faults resets it. A one-shot
+channel HTTP error remains independent. The mock only implements message
+search, so test thread search with a separate HTTP fixture.

@@ -173,7 +173,7 @@ jobs:
       - working-directory: vaidcord-py
         run: |
           uv sync --extra dev
-          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync pytest -q tests/test_mockcord.py
+          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync pytest -q tests/test_mockcord.py tests/test_search.py
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python examples/mockcord_signup.py
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
           bun test ../mockcord/tests/runner.test.js

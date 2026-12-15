@@ -159,7 +159,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 </section>
 <div class="tools"><select id="kind" aria-label="Filter events"><option value="">All events</option><option>MESSAGE</option><option>REST</option><option>GATEWAY</option><option>USER</option><option>FAULT</option><option>FSM</option></select><button id="clear">Clear view</button></div>
 <div id="log"></div>
-<div id="actions"><button id="drop">Drop Gateway</button><select id="statusCode" aria-label="Error code"><option>429</option><option>403</option><option>500</option><option>503</option></select><button id="fail">Fail next REST</button><button id="undo">Clear faults</button><output></output></div>
+<div id="actions"><button id="drop">Drop Gateway</button><select id="statusCode" aria-label="Error code"><option>429</option><option>403</option><option>500</option><option>503</option></select><button id="fail">Fail next REST</button><button id="indexDelay">Delay next search</button><button id="undo">Clear faults</button><output></output></div>
 <div id="profiles"><h3>Test profiles</h3><div id="members"></div><button id="newuser">＋ New profile</button></div>
 </section>
 <dialog><h2>Edit profile</h2><div id="preview"></div>
@@ -284,7 +284,7 @@ function draw(){
 async function inspect(){
   roster(await request('users'))
   const state = await request('fault')
-  $('output').textContent = [state.connections + ' Gateway connection(s)', state.status && ('Next HTTP ' + state.status), state.drop_next && 'Drop on connect'].filter(Boolean).join(' · ')
+  $('output').textContent = [state.connections + ' Gateway connection(s)', state.status && ('Next HTTP ' + state.status), state.drop_next && 'Drop on connect', state.index_pending && 'Search pending'].filter(Boolean).join(' · ')
   if ($('#panel').classList.contains('editing')) await updateStates()
   if(paused)return
   latest=await request('events')
@@ -302,6 +302,7 @@ async function fault(data,text){
 }
 $('#drop').onclick=()=>fault({kind:'drop_connection'},'Disconnect sent to current Gateway clients.')
 $('#fail').onclick=()=>fault({kind:'http_error',status:Number($('#statusCode').value)},'Armed for the next SDK channel request.')
+$('#indexDelay').onclick=()=>fault({kind:'index_pending',count:1,retry_after:1},'Search pending')
 $('#undo').onclick=()=>fault({kind:'clear'},'Pending faults cleared.')
 
 let url = '/api/v10/channels/123/messages'

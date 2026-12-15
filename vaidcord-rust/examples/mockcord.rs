@@ -1,3 +1,5 @@
+use futures_util::TryStreamExt;
+use vaidcord::resources::SearchGuildMessagesQuery;
 use vaidcord::{MessagePayload, MockCord};
 
 #[tokio::main(flavor = "current_thread")]
@@ -15,6 +17,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .iter()
             .any(|row| row.message_id == report.message_id)
     );
+    mock.index_pending(1, 0).await?;
+    let hits: Vec<_> = api
+        .iter_search_hits(
+            999,
+            SearchGuildMessagesQuery {
+                author_id: Some(vec![42]),
+                channel_id: Some(vec![124]),
+                content: Some("!join".into()),
+                ..Default::default()
+            },
+        )
+        .try_collect()
+        .await?;
+    assert!(hits.iter().any(|hit| hit["id"] == guest.id));
     api.delete_message(124, &guest.id).await?;
     let sent = api
         .send_message(123, &MessagePayload::text("**Rust** online"))
