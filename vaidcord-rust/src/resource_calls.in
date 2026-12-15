@@ -146,4 +146,15 @@
     assert_eq!(client.get_lobby_messages(101, &GetLobbyMessagesQuery { limit: Some(7), }).await.unwrap()[0]["id"], "42");
     assert_eq!(client.create_lobby_message(101, &payload).await.unwrap()["id"], "42");
     client.update_lobby_message_external_moderation_metadata(101, 102, &payload).await.unwrap();
+    assert_eq!(client.get_guild_template("a/b ?#%猫").await.unwrap()["id"], "42");
+    assert_eq!(client.sync_guild_template(101, "a/b ?#%猫").await.unwrap()["id"], "42");
+    assert_eq!(client.delete_guild_template(101, "a/b ?#%猫").await.unwrap()["id"], "42");
+    assert_eq!(client.update_guild_template(101, "a/b ?#%猫", &payload).await.unwrap()["id"], "42");
+    assert_eq!(client.fetch_invite("a/b ?#%猫", &FetchInviteQuery { with_counts: Some(false), guild_scheduled_event_id: Some(42), target_channel_id: Some(42), target_message_id: Some(42), }).await.unwrap()["id"], "42");
+    assert_eq!(client.delete_invite("a/b ?#%猫").await.unwrap()["id"], "42");
+    client.bulk_add_invite_target_users("a/b ?#%猫", &payload).await.unwrap();
+    client.bulk_remove_invite_target_users("a/b ?#%猫", &payload).await.unwrap();
+    assert_eq!(client.get_invite_target_users_job_status("a/b ?#%猫").await.unwrap()["id"], "42");
+    client.add_invite_target_user("a/b ?#%猫", 102).await.unwrap();
+    client.remove_invite_target_user("a/b ?#%猫", 102).await.unwrap();
 }

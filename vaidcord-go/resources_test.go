@@ -41,7 +41,11 @@ func TestResourceContracts(t *testing.T) {
 		fields := strings.Fields(row)
 		t.Run(fields[0], func(t *testing.T) {
 			args := []reflect.Value{reflect.ValueOf(context.Background())}
-			path := slot.ReplaceAllStringFunc(fields[2], func(string) string {
+			path := slot.ReplaceAllStringFunc(fields[2], func(slot string) string {
+				if strings.HasSuffix(slot, "_code}") {
+					args = append(args, reflect.ValueOf("a/b ?#%猫"))
+					return "a%2Fb%20%3F%23%25%E7%8C%AB"
+				}
 				id := fmt.Sprint(100 + len(args))
 				args = append(args, reflect.ValueOf(id))
 				return id
@@ -53,7 +57,7 @@ func TestResourceContracts(t *testing.T) {
 			calls := 0
 			transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				calls++
-				if r.Method != fields[1] || r.URL.Path != "/api/v10"+path {
+				if r.Method != fields[1] || r.URL.EscapedPath() != "/api/v10"+path {
 					t.Fatalf("unexpected %s %s", r.Method, r.URL)
 				}
 				if r.URL.RawQuery != expected.Encode() {

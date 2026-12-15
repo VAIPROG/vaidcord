@@ -79,3 +79,35 @@ err := client.UpdateVoiceChannelStatus(ctx, channelID, map[string]any{"status": 
 
 Pass a JSON null for `status` to clear it. Some lobby and application
 operations require additional access from Discord.
+
+## Try invites and guild templates locally
+
+Run these commands in separate terminals from the repository root.
+The Python mock listens on loopback. The Rust example uses a dummy token.
+
+```sh
+cd vaidcord-py
+uv run python examples/local_stage.py --serve
+```
+
+```sh
+cd vaidcord-rust
+cargo run --locked --example local_invites
+```
+
+The [example](../vaidcord-rust/examples/local_invites.rs) creates an invite
+for channel 123, requests the member count and revokes the invite. Expect
+`Members: 2` on a fresh mock. It then creates a template for guild 999,
+edits the description, syncs the guild snapshot and deletes the template.
+
+| Action | Python and Rust | Go |
+|---|---|---|
+| Look up an invite | `fetch_invite` | `FetchInvite` |
+| Revoke an invite | `delete_invite` | `DeleteInvite` |
+| Read a template | `get_guild_template` | `GetGuildTemplate` |
+| Edit its name or description | `update_guild_template` | `UpdateGuildTemplate` |
+| Refresh its copy of the guild | `sync_guild_template` | `SyncGuildTemplate` |
+
+Pass the code exactly as returned in the `code` field. Each client handles
+URL escaping. The mock stores invites and templates across state exports.
+It does not simulate invite redemption, expiration or target-user jobs.

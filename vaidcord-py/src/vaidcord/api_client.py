@@ -10,7 +10,7 @@ from aiohttp import ClientSession
 
 from vaidcord.http import HTTPClient, HTTPConfig
 from vaidcord.resources_gen import TypedResources
-from vaidcord.routes_gen import GeneratedRoutes
+from vaidcord.routes_gen import GeneratedRoutes, encode_code
 from vaidcord.types.resources import AttachmentFile, Entitlement
 
 
@@ -469,10 +469,10 @@ class APIClient(GeneratedRoutes):
         return await self.put(f"/users/@me/applications/{application_id}/role-connection", json=payload)
 
     async def fetch_invite(self, invite_code: str, **params: Any) -> dict[str, Any]:
-        return await self.get(f"/invites/{invite_code}", params=params or None)
+        return await self.get(f"/invites/{encode_code(invite_code)}", params=params or None)
 
     async def delete_invite(self, invite_code: str) -> dict[str, Any]:
-        return await self.delete(f"/invites/{invite_code}")
+        return await self.delete(f"/invites/{encode_code(invite_code)}")
 
     async def create_webhook(self, channel_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/webhooks", json=payload)

@@ -87,8 +87,11 @@ fn parse_row(row: &str) -> Result<Route, String> {
         .split('/')
     {
         if let Some(id) = part.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-            if !identifier(id) || !id.ends_with("_id") || !names.insert(camel(id)) {
-                return Err(format!("invalid or repeated path ID {id}"));
+            if !identifier(id)
+                || !(id.ends_with("_id") || id.ends_with("_code"))
+                || !names.insert(camel(id))
+            {
+                return Err(format!("invalid or repeated path parameter {id}"));
             }
             ids.push(id.to_owned());
         } else if part.is_empty()

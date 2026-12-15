@@ -145,3 +145,14 @@ create_linked_lobby_guild_invite_for_user POST /lobbies/{lobby_id}/members/{user
 get_lobby_messages GET /lobbies/{lobby_id}/messages - list limit:uint
 create_lobby_message POST /lobbies/{lobby_id}/messages body object
 update_lobby_message_external_moderation_metadata PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata body empty
+get_guild_template GET /guilds/templates/{template_code} - object
+sync_guild_template PUT /guilds/{guild_id}/templates/{template_code} - object
+delete_guild_template DELETE /guilds/{guild_id}/templates/{template_code} - object
+update_guild_template PATCH /guilds/{guild_id}/templates/{template_code} body object
+fetch_invite GET /invites/{invite_code} - object with_counts:bool guild_scheduled_event_id:id target_channel_id:id target_message_id:id
+delete_invite DELETE /invites/{invite_code} - object
+bulk_add_invite_target_users POST /invites/{invite_code}/target-users/bulk-add body empty
+bulk_remove_invite_target_users POST /invites/{invite_code}/target-users/bulk-delete body empty
+get_invite_target_users_job_status GET /invites/{invite_code}/target-users/job-status - object
+add_invite_target_user PUT /invites/{invite_code}/target-users/{user_id} - empty
+remove_invite_target_user DELETE /invites/{invite_code}/target-users/{user_id} - empty

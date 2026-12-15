@@ -23,7 +23,8 @@ async fn resource_contracts() {
             let mut id = 101;
             while let Some(open) = path.find('{') {
                 let end = path.find('}').unwrap();
-                path.replace_range(open..=end, &id.to_string());
+                let sample=if path[open..end].ends_with("_code") { "a%2Fb%20%3F%23%25%E7%8C%AB".to_string() }else{id.to_string()};
+                path.replace_range(open..=end, &sample);
                 id += 1;
             }
             if fields.len() > 5 {

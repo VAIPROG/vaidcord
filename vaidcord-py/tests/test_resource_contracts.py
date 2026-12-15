@@ -22,6 +22,9 @@ async def test_resource_contract(row):
     bot = Bot(token="test")
     client = bot.api_client
     ids = {key: n for n, key in enumerate(re.findall(r"{(\w+)}", path), 101)}
+    for key in ids:
+        if key.endswith("_code"):
+            ids[key] = "a/b ?#%猫"
     payload = {"name": "test"} if body == "body" else None
     kwargs = dict(ids)
     if name == "send_soundboard_sound":
@@ -56,14 +59,15 @@ async def test_resource_contract(row):
             params[key] = "true" if value is True else value
         expected["params"] = params
     assert await getattr(client, name)(**kwargs) == result
-    request.assert_awaited_once_with(method, path.format(**ids), **expected)
+    encoded = {k: "a%2Fb%20%3F%23%25%E7%8C%AB" if k.endswith("_code") else v for k, v in ids.items()}
+    request.assert_awaited_once_with(method, path.format(**encoded), **expected)
     facade = getattr(bot, name, None)
     if facade:
         request.reset_mock()
         if "payload" in kwargs and "payload" in inspect.signature(facade).parameters:
             kwargs.update(kwargs.pop("payload"))
         await facade(**kwargs)
-        request.assert_awaited_once_with(method, path.format(**ids), **expected)
+        request.assert_awaited_once_with(method, path.format(**encoded), **expected)
 
 
 @pytest.mark.asyncio

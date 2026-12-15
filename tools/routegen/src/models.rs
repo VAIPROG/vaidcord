@@ -74,7 +74,8 @@ pub fn parse(text: &str, routes: &[Route]) -> Result<Models, String> {
                 return Err(format!("{name}: duplicate or unsupported route {op}"));
             }
             for (field, id) in bindings {
-                if !r.ids.contains(id)
+                if !id.ends_with("_id")
+                    || !r.ids.contains(id)
                     || !matches!(m.fields.get(field).map(String::as_str), Some("id" | "id?"))
                 {
                     return Err(format!("{op}: invalid binding {field} = {id}"));
@@ -192,7 +193,12 @@ pub fn python(models: &Models, routes: &[Route]) -> String {
         let mut args = r
             .ids
             .iter()
-            .map(|id| format!(", {id}: int"))
+            .map(|id| {
+                format!(
+                    ", {id}: {}",
+                    if id.ends_with("_code") { "str" } else { "int" }
+                )
+            })
             .collect::<String>();
         let mut params = r.ids.clone();
         let mut setup = String::new();

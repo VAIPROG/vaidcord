@@ -4,6 +4,7 @@ package vaidcord
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -1662,4 +1663,138 @@ func (c *Client) CreateLobbyMessage(ctx context.Context, lobbyID string, payload
 // UpdateLobbyMessageExternalModerationMetadata calls PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata.
 func (c *Client) UpdateLobbyMessageExternalModerationMetadata(ctx context.Context, lobbyID string, messageID string, payload map[string]any) error {
 	return c.DoJSON(ctx, http.MethodPut, "/lobbies/"+url.PathEscape(lobbyID)+"/messages/"+url.PathEscape(messageID)+"/moderation-metadata", payload, nil)
+}
+
+// GetGuildTemplate calls GET /guilds/templates/{template_code}.
+func (c *Client) GetGuildTemplate(ctx context.Context, templateCode string) (map[string]any, error) {
+	if templateCode == "" || templateCode == "." || templateCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid template_code")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/guilds/templates/"+url.PathEscape(templateCode), nil, &data)
+	return data, err
+}
+
+// SyncGuildTemplate calls PUT /guilds/{guild_id}/templates/{template_code}.
+func (c *Client) SyncGuildTemplate(ctx context.Context, guildID string, templateCode string) (map[string]any, error) {
+	if templateCode == "" || templateCode == "." || templateCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid template_code")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPut, "/guilds/"+url.PathEscape(guildID)+"/templates/"+url.PathEscape(templateCode), nil, &data)
+	return data, err
+}
+
+// DeleteGuildTemplate calls DELETE /guilds/{guild_id}/templates/{template_code}.
+func (c *Client) DeleteGuildTemplate(ctx context.Context, guildID string, templateCode string) (map[string]any, error) {
+	if templateCode == "" || templateCode == "." || templateCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid template_code")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodDelete, "/guilds/"+url.PathEscape(guildID)+"/templates/"+url.PathEscape(templateCode), nil, &data)
+	return data, err
+}
+
+// UpdateGuildTemplate calls PATCH /guilds/{guild_id}/templates/{template_code}.
+func (c *Client) UpdateGuildTemplate(ctx context.Context, guildID string, templateCode string, payload map[string]any) (map[string]any, error) {
+	if templateCode == "" || templateCode == "." || templateCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid template_code")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/guilds/"+url.PathEscape(guildID)+"/templates/"+url.PathEscape(templateCode), payload, &data)
+	return data, err
+}
+
+// FetchInviteQuery holds query parameters for FetchInvite. Nil fields are omitted.
+type FetchInviteQuery struct {
+	WithCounts            *bool
+	GuildScheduledEventID *string
+	TargetChannelID       *string
+	TargetMessageID       *string
+}
+
+// FetchInvite calls GET /invites/{invite_code}.
+func (c *Client) FetchInvite(ctx context.Context, inviteCode string, opts FetchInviteQuery) (map[string]any, error) {
+	if inviteCode == "" || inviteCode == "." || inviteCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid invite_code")
+	}
+	path := "/invites/" + url.PathEscape(inviteCode)
+	params := url.Values{}
+	if opts.WithCounts != nil {
+		params.Set("with_counts", fmt.Sprint(*opts.WithCounts))
+	}
+	if opts.GuildScheduledEventID != nil {
+		params.Set("guild_scheduled_event_id", fmt.Sprint(*opts.GuildScheduledEventID))
+	}
+	if opts.TargetChannelID != nil {
+		params.Set("target_channel_id", fmt.Sprint(*opts.TargetChannelID))
+	}
+	if opts.TargetMessageID != nil {
+		params.Set("target_message_id", fmt.Sprint(*opts.TargetMessageID))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// DeleteInvite calls DELETE /invites/{invite_code}.
+func (c *Client) DeleteInvite(ctx context.Context, inviteCode string) (map[string]any, error) {
+	if inviteCode == "" || inviteCode == "." || inviteCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid invite_code")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodDelete, "/invites/"+url.PathEscape(inviteCode), nil, &data)
+	return data, err
+}
+
+// BulkAddInviteTargetUsers calls POST /invites/{invite_code}/target-users/bulk-add.
+func (c *Client) BulkAddInviteTargetUsers(ctx context.Context, inviteCode string, payload map[string]any) error {
+	if inviteCode == "" || inviteCode == "." || inviteCode == ".." {
+		return errors.New("invalid invite_code")
+	}
+	return c.DoJSON(ctx, http.MethodPost, "/invites/"+url.PathEscape(inviteCode)+"/target-users/bulk-add", payload, nil)
+}
+
+// BulkRemoveInviteTargetUsers calls POST /invites/{invite_code}/target-users/bulk-delete.
+func (c *Client) BulkRemoveInviteTargetUsers(ctx context.Context, inviteCode string, payload map[string]any) error {
+	if inviteCode == "" || inviteCode == "." || inviteCode == ".." {
+		return errors.New("invalid invite_code")
+	}
+	return c.DoJSON(ctx, http.MethodPost, "/invites/"+url.PathEscape(inviteCode)+"/target-users/bulk-delete", payload, nil)
+}
+
+// GetInviteTargetUsersJobStatus calls GET /invites/{invite_code}/target-users/job-status.
+func (c *Client) GetInviteTargetUsersJobStatus(ctx context.Context, inviteCode string) (map[string]any, error) {
+	if inviteCode == "" || inviteCode == "." || inviteCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid invite_code")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/invites/"+url.PathEscape(inviteCode)+"/target-users/job-status", nil, &data)
+	return data, err
+}
+
+// AddInviteTargetUser calls PUT /invites/{invite_code}/target-users/{user_id}.
+func (c *Client) AddInviteTargetUser(ctx context.Context, inviteCode string, userID string) error {
+	if inviteCode == "" || inviteCode == "." || inviteCode == ".." {
+		return errors.New("invalid invite_code")
+	}
+	return c.DoJSON(ctx, http.MethodPut, "/invites/"+url.PathEscape(inviteCode)+"/target-users/"+url.PathEscape(userID), nil, nil)
+}
+
+// RemoveInviteTargetUser calls DELETE /invites/{invite_code}/target-users/{user_id}.
+func (c *Client) RemoveInviteTargetUser(ctx context.Context, inviteCode string, userID string) error {
+	if inviteCode == "" || inviteCode == "." || inviteCode == ".." {
+		return errors.New("invalid invite_code")
+	}
+	return c.DoJSON(ctx, http.MethodDelete, "/invites/"+url.PathEscape(inviteCode)+"/target-users/"+url.PathEscape(userID), nil, nil)
 }

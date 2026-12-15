@@ -155,6 +155,15 @@ pub struct GetLobbyMessagesQuery {
     pub limit: Option<u64>,
 }
 
+/// Query parameters for [`Client::fetch_invite`].
+#[derive(Debug, Clone, Default)]
+pub struct FetchInviteQuery {
+    pub with_counts: Option<bool>,
+    pub guild_scheduled_event_id: Option<u64>,
+    pub target_channel_id: Option<u64>,
+    pub target_message_id: Option<u64>,
+}
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct Emoji {
     pub animated: Option<bool>,
@@ -2554,6 +2563,211 @@ impl Client {
             reqwest::Method::PUT,
             &format!("/lobbies/{lobby_id}/messages/{message_id}/moderation-metadata"),
             Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/templates/{template_code}`
+    pub async fn get_guild_template(&self, template_code: &str) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/templates/{template_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /guilds/{guild_id}/templates/{template_code}`
+    pub async fn sync_guild_template(
+        &self,
+        guild_id: u64,
+        template_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::PUT,
+            &format!("/guilds/{guild_id}/templates/{template_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /guilds/{guild_id}/templates/{template_code}`
+    pub async fn delete_guild_template(
+        &self,
+        guild_id: u64,
+        template_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::DELETE,
+            &format!("/guilds/{guild_id}/templates/{template_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /guilds/{guild_id}/templates/{template_code}`
+    pub async fn update_guild_template(
+        &self,
+        guild_id: u64,
+        template_code: &str,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/guilds/{guild_id}/templates/{template_code}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /invites/{invite_code}`
+    pub async fn fetch_invite(
+        &self,
+        invite_code: &str,
+        opts: &FetchInviteQuery,
+    ) -> Result<Value, Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        let mut path = format!("/invites/{invite_code}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.with_counts {
+            params.append_pair("with_counts", &value.to_string());
+        }
+        if let Some(value) = &opts.guild_scheduled_event_id {
+            params.append_pair("guild_scheduled_event_id", &value.to_string());
+        }
+        if let Some(value) = &opts.target_channel_id {
+            params.append_pair("target_channel_id", &value.to_string());
+        }
+        if let Some(value) = &opts.target_message_id {
+            params.append_pair("target_message_id", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `DELETE /invites/{invite_code}`
+    pub async fn delete_invite(&self, invite_code: &str) -> Result<Value, Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_json(
+            reqwest::Method::DELETE,
+            &format!("/invites/{invite_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /invites/{invite_code}/target-users/bulk-add`
+    pub async fn bulk_add_invite_target_users(
+        &self,
+        invite_code: &str,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::POST,
+            &format!("/invites/{invite_code}/target-users/bulk-add"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `POST /invites/{invite_code}/target-users/bulk-delete`
+    pub async fn bulk_remove_invite_target_users(
+        &self,
+        invite_code: &str,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::POST,
+            &format!("/invites/{invite_code}/target-users/bulk-delete"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /invites/{invite_code}/target-users/job-status`
+    pub async fn get_invite_target_users_job_status(
+        &self,
+        invite_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/invites/{invite_code}/target-users/job-status"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /invites/{invite_code}/target-users/{user_id}`
+    pub async fn add_invite_target_user(
+        &self,
+        invite_code: &str,
+        user_id: u64,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/invites/{invite_code}/target-users/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /invites/{invite_code}/target-users/{user_id}`
+    pub async fn remove_invite_target_user(
+        &self,
+        invite_code: &str,
+        user_id: u64,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/invites/{invite_code}/target-users/{user_id}"),
+            None::<&Value>,
         )
         .await
     }

@@ -23,7 +23,7 @@ pub fn export(routes: &[Route]) -> Value {
         let mut params: Vec<_> = r
             .ids
             .iter()
-            .map(|id| json!({"name":id,"in":"path","required":true,"schema":schema(Kind::Id)}))
+            .map(|id| json!({"name":id,"in":"path","required":true,"schema":if id.ends_with("_code"){json!({"type":"string","minLength":1,"not":{"enum":[".",".."]}})}else{schema(Kind::Id)}}))
             .collect();
         params.extend(r.query.iter().map(
             |f| json!({"name":f.name,"in":"query","required":f.required,"schema":schema(f.kind)}),
@@ -46,4 +46,19 @@ pub fn export(routes: &[Route]) -> Value {
         doc["paths"][&r.path][r.verb.to_ascii_lowercase()] = op;
     }
     doc
+}
+
+#[test]
+fn template_codes_allow_letters_while_guild_ids_remain_numeric() {
+    let routes = crate::schema::parse(
+        "sync_guild_template PUT /guilds/{guild_id}/templates/{template_code} - object",
+    )
+    .unwrap();
+    let doc = export(&routes);
+    let params = &doc["paths"]["/guilds/{guild_id}/templates/{template_code}"]["put"]["parameters"];
+    assert_eq!(params[0]["schema"]["pattern"], "^[0-9]+$");
+    assert_eq!(
+        params[1]["schema"],
+        json!({"type":"string","minLength":1,"not":{"enum":[".",".."]}})
+    );
 }

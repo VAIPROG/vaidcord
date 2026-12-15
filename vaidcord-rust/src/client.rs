@@ -810,7 +810,7 @@ impl Client {
 }
 
 /// Percent-encode a path segment (used for reaction emoji).
-fn encode_path_segment(segment: &str) -> String {
+pub(crate) fn encode_path_segment(segment: &str) -> String {
     let mut out = String::with_capacity(segment.len() * 3);
     for byte in segment.bytes() {
         match byte {

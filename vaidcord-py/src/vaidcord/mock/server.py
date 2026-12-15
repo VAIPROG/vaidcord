@@ -139,6 +139,8 @@ class MockDiscordServer:
     typing_events: list[dict[str, Any]] = field(default_factory=list, init=False)
     users: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
     channels: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
+    invites: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
+    templates: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
     guilds: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
     denied_channels: set[str] = field(default_factory=set, init=False)
     _reaction_rows: dict[str, list[dict[str, Any]]] = field(default_factory=dict, init=False)
@@ -201,6 +203,16 @@ class MockDiscordServer:
         router.add_get("/api/v10/users/@me", self._get_current_user)
         router.add_get("/api/v10/users/{user_id}", self._get_user)
         router.add_get("/api/v10/users/@me/guilds", self._list_current_user_guilds)
+        for path, methods, handler in (
+            ("/guilds/{guild_id}/templates", "GET POST", self._guild_templates),
+            ("/guilds/templates/{template_code}", "GET", self._guild_templates),
+            ("/guilds/{guild_id}/templates/{template_code}", "PUT PATCH DELETE", self._guild_templates),
+            ("/channels/{channel_id}/invites", "GET POST", self._invites),
+            ("/guilds/{guild_id}/invites", "GET", self._invites),
+            ("/invites/{invite_code}", "GET DELETE", self._invites),
+        ):
+            for method in methods.split():
+                router.add_route(method, "/api/v10" + path, handler)
         router.add_get("/api/v10/guilds/{guild_id}", self._get_guild)
         router.add_get("/api/v10/guilds/{guild_id}/channels", self._list_guild_channels)
         router.add_post("/api/v10/users/@me/channels", self._create_dm)
@@ -235,6 +247,8 @@ class MockDiscordServer:
     # ------------------------------------------------------------------ #
 
     def _seed_state(self) -> None:
+        self.templates.clear()
+        self.invites.clear()
         self.requests = []
         self.messages = []
         self.typing_events = []
@@ -1005,6 +1019,8 @@ class MockDiscordServer:
             {
                 "version": 1,
                 "reaction_rows": self._reaction_rows,
+                "invites": self.invites,
+                "templates": self.templates,
                 "exported_at": _utc_now_iso(),
                 "current_user": self._current_user,
                 "users": list(self.users.values()),
@@ -1038,6 +1054,22 @@ class MockDiscordServer:
                 ) for rows in reaction_rows.values()
             ):
                 raise TypeError
+            invites = payload.get("invites", {})
+            templates = payload.get("templates", {})
+            for rows in (invites, templates):
+                if not isinstance(rows, dict) or any(
+                    not isinstance(row, dict) or row.get("code") != code
+                    for code, row in rows.items()
+                ):
+                    raise TypeError
+            for row in invites.values():
+                if row["guild"]["id"] not in guilds or row["channel"]["id"] not in channels:
+                    raise TypeError
+                row["guild"] = guilds[row["guild"]["id"]]
+                row["channel"] = channels[row["channel"]["id"]]
+            for row in templates.values():
+                if row["source_guild_id"] not in guilds or "description" not in row:
+                    raise TypeError
             messages_by_id = {str(message["id"]): message for message in messages}
         except (TypeError, KeyError):
             return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
@@ -1050,6 +1082,8 @@ class MockDiscordServer:
             )
         self.users = users
         self.channels = channels
+        self.templates = templates
+        self.invites = invites
         self.guilds = guilds
         self.messages = messages
         self.typing_events = typing_events
@@ -1273,6 +1307,98 @@ class MockDiscordServer:
     async def _list_current_user_guilds(self, request: web.Request) -> web.Response:
         self._record_request(request)
         return web.json_response(list(self.guilds.values()))
+
+    async def _guild_templates(self, request: web.Request) -> web.Response:
+        guild_id = request.match_info.get("guild_id")
+        code = request.match_info.get("template_code")
+        data = {}
+        if request.method in ("POST", "PATCH"):
+            data, error = await self._read_json(request)
+            if error is not None:
+                return error
+        self._record_request(request, payload=data)
+        if guild_id is not None and guild_id not in self.guilds:
+            return _discord_error(404, "Unknown Guild", 10004)
+        if code is None:
+            rows = [t for t in self.templates.values() if t["source_guild_id"] == guild_id]
+            if request.method == "GET":
+                return web.json_response(rows)
+            if rows:
+                return _discord_error(400, "Guild already has a template", 30031)
+            code = uuid.uuid4().hex[:10]
+            row = {
+                "code": code, "source_guild_id": guild_id, "usage_count": 0,
+                "creator_id": self._current_user["id"], "creator": self._current_user,
+                "created_at": _utc_now_iso(), "description": None,
+            }
+        else:
+            row = self.templates.get(code)
+            if row is None or (guild_id and row["source_guild_id"] != guild_id):
+                return _discord_error(404, "Unknown Guild Template", 10057)
+            if request.method == "GET":
+                return web.json_response(row)
+            if request.method == "DELETE":
+                return web.json_response(self.templates.pop(code))
+        name = data.get("name", row.get("name"))
+        description = data.get("description", row["description"])
+        if not isinstance(name, str) or not 1 <= len(name) <= 100 or (
+            description is not None and (not isinstance(description, str) or len(description) > 120)
+        ):
+            return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
+        if request.method in ("PUT", "POST"):
+            channels = [c for c in self.channels.values() if c.get("guild_id") == guild_id]
+            row["serialized_source_guild"] = _copy_payload(
+                {**self.guilds[guild_id], "channels": channels}
+            )
+            row["is_dirty"] = False
+        row.update(name=name, description=description, updated_at=_utc_now_iso())
+        self.templates[code] = row
+        return web.json_response(row)
+
+    async def _invites(self, request: web.Request) -> web.Response:
+        channel_id = request.match_info.get("channel_id")
+        guild_id = request.match_info.get("guild_id")
+        code = request.match_info.get("invite_code")
+        data = {}
+        if request.method == "POST":
+            data, error = await self._read_json(request)
+            if error is not None:
+                return error
+        self._record_request(request, payload=data)
+        if code is not None:
+            if code not in self.invites:
+                return _discord_error(404, "Unknown Invite", 10006)
+            if request.method == "DELETE":
+                return web.json_response(self.invites.pop(code))
+            result = dict(self.invites[code])
+            if request.query.get("with_counts") == "true":
+                result["approximate_member_count"] = result["guild"].get("member_count", 0)
+            return web.json_response(result)
+        if channel_id:
+            channel = self.channels.get(channel_id)
+            if not channel or not channel.get("guild_id"):
+                return _discord_error(404, "Unknown Channel", 10003)
+            guild_id = channel["guild_id"]
+        if guild_id not in self.guilds:
+            return _discord_error(404, "Unknown Guild", 10004)
+        if request.method == "GET":
+            return web.json_response([
+                row for row in self.invites.values() if row["guild"]["id"] == guild_id
+                and (not channel_id or row["channel"]["id"] == channel_id)
+            ])
+        age, uses = data.get("max_age", 86400), data.get("max_uses", 0)
+        temporary = data.get("temporary", False)
+        if (type(age) is not int or not 0 <= age <= 604800
+                or type(uses) is not int or not 0 <= uses <= 100
+                or not isinstance(temporary, bool)):
+            return _discord_error(400, "Invalid Form Body", ERROR_INVALID_FORM_BODY)
+        code = uuid.uuid4().hex[:10]
+        self.invites[code] = {
+            "type": 0, "code": code, "guild": self.guilds[guild_id], "channel": channel,
+            "inviter": self._current_user, "uses": 0, "created_at": _utc_now_iso(),
+            "max_age": age, "max_uses": uses, "temporary": temporary,
+        }
+        return web.json_response(self.invites[code])
 
     async def _get_guild(self, request: web.Request) -> web.Response:
         self._record_request(request)

@@ -92,7 +92,9 @@ without an explicit async method on `APIClient`. Handwritten methods take
 precedence for multipart uploads and other specialized calls. Keep the
 method name and indentation consistent with existing APIClient methods.
 
-Path placeholders are snowflakes ending in `_id`. Use `body` for a JSON
+Use `_id` for snowflakes and `_code` for invite and template codes.
+Pass the raw code. Each SDK escapes it as one URL segment and rejects
+empty strings, `.` and `..` before sending the request. Use `body` for a JSON
 object and `-` for no body. Responses can be `object`, `list` or `empty`.
 Query fields use `str`, `uint`, `id` or `bool`. Append `!` to make a field
 non-optional. Callers must provide a meaningful value for a required string.
