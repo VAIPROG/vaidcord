@@ -1,4 +1,5 @@
 mod control;
+mod identity;
 mod rich;
 mod search;
 use axum::{
@@ -211,6 +212,11 @@ async fn main() {
         bus: broadcast::channel(128).0,
     };
     let app = Router::new()
+        .route("/api/v10/oauth2/@me",get(identity::oauth))
+        .route("/api/v10/oauth2/keys",get(identity::oauth))
+        .route("/api/v10/oauth2/userinfo",get(identity::oauth))
+        .route("/api/v10/oauth2/applications/@me",get(identity::oauth))
+        .route("/api/v10/guilds/{id}/widget.png",get(identity::widget))
         .route("/api/v10/users/@me",get(control::me).patch(control::edit_me))
         .route("/api/v10/users/{id}",get(control::public_user))
         .route("/api/v10/mock/users",get(control::profiles))

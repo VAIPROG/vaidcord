@@ -114,3 +114,6 @@ func (r *Router) OnSuperReaction(key string) *RouteBuilder {
 func (r *Router) OnReactionRemove(key string) *RouteBuilder {
 	return r.On(EventReactionRemove, ReactionEmoji(key))
 }
+
+func (r *Router) OnResumed() *RouteBuilder     { return r.On(EventResumed) }
+func (r *Router) OnRateLimited() *RouteBuilder { return r.On(EventRateLimited) }

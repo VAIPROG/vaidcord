@@ -34,6 +34,7 @@ from vaidcord.types import (
     DeletedMessage,
     Event,
     EventType,
+    GatewayRateLimit,
     Guild,
     Message,
     MessagePin,
@@ -108,6 +109,11 @@ class EventParser:
             event.ready = self.parse_ready(data)
             event.user = event.ready.user
             event.payload = event.object = event.ready
+        elif event_type == EventType.RATE_LIMITED:
+            event.rate_limit = GatewayRateLimit(
+                opcode=data.get("opcode", 0), retry_after=data.get("retry_after", 0.0), meta=data.get("meta") or {},
+            )
+            event.payload = event.object = event.rate_limit
         elif event_type == EventType.RESUMED:
             event.resume = Resume(
                 session_id=host._session_id,

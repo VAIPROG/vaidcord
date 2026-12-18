@@ -48,8 +48,9 @@ and [Go](../vaidcord-go/examples/mockcord/main.go).
 
 ## Split a bot into feature modules
 
-The TypeScript preview has no Gateway router yet. To run an interactive
-local flow in Bun, use [the confirmation example](../vaidcord-ts/examples/confirm.ts).
+For Bun, register handlers on the same [Gateway](../vaidcord-ts/examples/gateway.ts)
+from each module before calling `start()`. The router examples below use the
+Python, Rust and Go dispatchers.
 
 Try a meetup in one channel. Send `!join` twice, then `!count`. You should
 see one guest. Send `!leave` and the count returns to zero. These are text

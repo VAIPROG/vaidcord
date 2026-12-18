@@ -1,3 +1,4 @@
+import { Gateway, type GatewayOptions } from "./gateway";
 import { resources } from "./resources.gen";
 export type Mode = "MOCK" | "PROD";
 
@@ -86,10 +87,12 @@ export interface IndexPending {
 
 export class Client {
   readonly rest = resources(<T>(path: string, method: string, body?: object) => this.#request<T>(path, method, body));
+  readonly #mode: Mode;
   readonly #base: string;
   readonly #token: string;
 
   constructor(mode: Mode = "MOCK", token = "") {
+    this.#mode = mode;
     if (mode === "MOCK") {
       this.#base = "http://127.0.0.1:18081/api/v10";
       this.#token = "local";
@@ -99,6 +102,10 @@ export class Client {
     } else {
       throw new Error("Expected MOCK or PROD with a token");
     }
+  }
+
+  gateway(options: Omit<GatewayOptions, "mode" | "token">) {
+    return new Gateway({ ...options, mode: this.#mode, token: this.#token });
   }
 
   async #messages<T>(channel: string, method: "GET" | "PATCH" | "POST" | "DELETE", content?: string | MessagePayload, id?: string): Promise<T> {
@@ -113,17 +120,35 @@ export class Client {
     return { ...(typeof message === "string" ? { content: message } : message), allowed_mentions: { parse: [] } };
   }
 
-  async #request<T>(path: string, method: string, body?: object): Promise<T> {
+  async #request<T>(path: string, method: string, body?: object, bearer?: string, png = false): Promise<T> {
     const res = await fetch(this.#base + path, {
       method,
-      headers: { Authorization: "Bot " + this.#token, "Content-Type": "application/json" },
+      headers: { Authorization: bearer === undefined ? "Bot " + this.#token : "Bearer " + bearer, Accept: png ? "image/png" : "application/json", "Content-Type": "application/json" },
       body: JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) throw new Error("Message request failed with status " + res.status);
+    if (png) {
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (![137,80,78,71,13,10,26,10].every((v,i) => bytes[i] === v)) throw new Error("Expected a PNG widget");
+      return bytes as T;
+    }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
+  }
+
+  #bearer(path: string, token: string) {
+    if (!token || /\s/.test(token)) throw new TypeError("Expected an OAuth2 access token");
+    return this.#request<Record<string, unknown>>(path, "GET", undefined, token);
+  }
+
+  getCurrentAuthorization(token: string) { return this.#bearer("/oauth2/@me", token); }
+  getUserInfo(token: string) { return this.#bearer("/oauth2/userinfo", token); }
+
+  getGuildWidgetPng(guild: string, style: "shield" | "banner1" | "banner2" | "banner3" | "banner4" = "shield") {
+    if (!/^\d+$/.test(guild) || !/^(shield|banner[1-4])$/.test(style)) throw new TypeError("Invalid guild or style");
+    return this.#request<Uint8Array>(`/guilds/${guild}/widget.png?style=${style}`, "GET", undefined, undefined, true);
   }
 
   async #search<T>(resource: "guilds" | "channels", id: string, options: MessageSearch | ThreadSearch) {
@@ -328,3 +353,6 @@ export function confirm(text: string, key: string): MessagePayload {
     components: [actionRow(button("Confirm", key + ":yes", 3), button("Cancel", key + ":no", 2))],
   };
 }
+
+export { Gateway, type GatewayOptions };
+export type { DispatchMap, DispatchName } from "./dispatch";

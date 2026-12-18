@@ -4,14 +4,54 @@
 
 # Route Gateway updates
 
-| Event | Python decorator | Rust handler | Go route |
-|---|---|---|---|
-| Typing | `@router.on_typing_start()` | `on_typing` | `router.On(vaidcord.EventTypingStart)` |
-| Voice state | `@router.on_voice_state_update()` | `on_voice_state` | `router.On(vaidcord.EventVoiceStateUpdate)` |
-| Voice server | `@router.on_voice_server_update()` | `on_voice_server` | `router.On(vaidcord.EventVoiceServerUpdate)` |
+## Try a reconnect
 
-TypeScript can [wait for a local button click](sdk.md#ask-for-confirmation).
-That helper reads the MockCord log. It cannot subscribe to Discord Gateway events.
+Start [MockCord](README.md#send-a-message-and-click-a-button), then run
+`bun vaidcord-ts/examples/gateway.ts` in a second terminal. Send `!ping` to
+#general, click **Drop Gateway** in the inspector and send it again once
+the terminal reports a resumed session. Both messages should get a reply.
+
+| Event | Python decorator | Rust handler | Go route | TypeScript |
+|---|---|---|---|---|
+| Session resumed | `@router.on_resumed()` | `on_resumed` | `router.OnResumed()` | `gateway.on("RESUMED", handler)` |
+| Gateway limit | `@router.on_rate_limited()` | `on_rate_limited` | `router.OnRateLimited()` | `gateway.on("RATE_LIMITED", handler)` |
+| Typing | `@router.on_typing_start()` | `on_typing` | `router.On(vaidcord.EventTypingStart)` | `gateway.on("TYPING_START", handler)` |
+| Voice state | `@router.on_voice_state_update()` | `on_voice_state` | `router.On(vaidcord.EventVoiceStateUpdate)` | `gateway.on("VOICE_STATE_UPDATE", handler)` |
+| Voice server | `@router.on_voice_server_update()` | `on_voice_server` | `router.On(vaidcord.EventVoiceServerUpdate)` | `gateway.on("VOICE_SERVER_UPDATE", handler)` |
+
+`RESUMED` can carry an empty object. Keep the session ID from READY.
+`RATE_LIMITED` reports a Gateway command limit. Wait `retry_after` seconds
+before trying that opcode again. For opcode 8, match `meta.guild_id` and the
+optional `meta.nonce` to your request. REST 429 responses use the HTTP client.
+
+## Connect from TypeScript
+
+```ts
+import { Client } from "./vaidcord-ts/index";
+const client = new Client("MOCK");
+const gateway = client.gateway({ intents: 1 | 512 | 32768 });
+gateway.on("MESSAGE_CREATE", async message => {
+  if (!message.channel_id || message.author?.bot || message.content !== "!ping") return;
+  await client.sendMessage(message.channel_id, "Pong!");
+});
+await gateway.start();
+```
+
+For Discord use `new Client("PROD", process.env.DISCORD_BOT_TOKEN)` on the server.
+Enable Message Content in the Developer Portal for this example.
+The mask requests Guilds, Guild Messages and Message Content. Requesting all
+members also requires the Guild Members intent. Handle errors with the
+`onError` option and stop with `gateway.stop()` or an AbortSignal.
+
+Each Bun Gateway runs one JSON WebSocket. It handles Hello, Identify,
+heartbeats, ACKs, reconnect requests, invalid sessions and resume.
+Use `shard: [index, total]` for one shard. The caller coordinates multiple
+shards and Discord's session-start limits. Compression, ETF and Discord voice
+are outside this implementation. Async callbacks can overlap.
+
+[Dispatch inventory](../tools/COVERAGE.md#gateway) counts named events.
+Payloads expose selected fields. Preserve partial updates and check optional
+values before using them.
 
 ## Inspect an update offline in Rust
 

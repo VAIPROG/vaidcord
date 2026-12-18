@@ -54,6 +54,46 @@ impl Client {
         }
     }
 
+    async fn bearer_get(&self, path: &str, token: &str) -> Result<Value, Error> {
+        if token.is_empty() || token.contains(char::is_whitespace) {
+            return Err(Error::Other("Expected an OAuth2 access token".into()));
+        }
+        let data = self
+            .request_bytes::<Value>(reqwest::Method::GET, path, None, Some(token))
+            .await?;
+        Ok(serde_json::from_slice(&data)?)
+    }
+    pub async fn get_current_authorization(&self, token: &str) -> Result<Value, Error> {
+        self.bearer_get("/oauth2/@me", token).await
+    }
+    pub async fn get_user_info(&self, token: &str) -> Result<Value, Error> {
+        self.bearer_get("/oauth2/userinfo", token).await
+    }
+    pub async fn get_bot_application_info(&self) -> Result<Value, Error> {
+        self.request_json::<Value, Value>(reqwest::Method::GET, "/oauth2/applications/@me", None)
+            .await
+    }
+    pub async fn get_guild_widget_png(&self, guild_id: u64, style: &str) -> Result<Vec<u8>, Error> {
+        if !matches!(
+            style,
+            "shield" | "banner1" | "banner2" | "banner3" | "banner4"
+        ) {
+            return Err(Error::Other("Unknown widget style".into()));
+        }
+        let data = self
+            .request_bytes::<Value>(
+                reqwest::Method::GET,
+                &format!("/guilds/{guild_id}/widget.png?style={style}"),
+                None,
+                None,
+            )
+            .await?;
+        if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return Err(Error::Other("Expected a PNG widget".into()));
+        }
+        Ok(data)
+    }
+
     pub fn config(&self) -> &Config {
         &self.config
     }
@@ -82,27 +122,43 @@ impl Client {
         }
     }
 
-    fn request_builder(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+    fn request_builder(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        bearer: Option<&str>,
+    ) -> reqwest::RequestBuilder {
         self.http
             .request(method, self.endpoint(path))
             .header(
                 reqwest::header::AUTHORIZATION,
-                format!("Bot {}", self.config.token),
+                bearer.map_or_else(
+                    || format!("Bot {}", self.config.token),
+                    |t| format!("Bearer {t}"),
+                ),
             )
             .header(reqwest::header::USER_AGENT, USER_AGENT)
-            .header(reqwest::header::ACCEPT, "application/json")
+            .header(
+                reqwest::header::ACCEPT,
+                if path.contains("/widget.png?") {
+                    "image/png"
+                } else {
+                    "application/json"
+                },
+            )
     }
 
     /// Perform a request and return the raw response body on success.
     ///
     /// Handles rate limiting (bucket wait, 429 sleep-and-retry via
     /// `retry_after`) and retries 5xx/transport errors with backoff.
-    async fn request_text<B>(
+    async fn request_bytes<B>(
         &self,
         method: reqwest::Method,
         path: &str,
         body: Option<&B>,
-    ) -> Result<String, Error>
+        bearer: Option<&str>,
+    ) -> Result<Vec<u8>, Error>
     where
         B: Serialize + ?Sized,
     {
@@ -113,7 +169,7 @@ impl Client {
         for attempt in 0..MAX_ATTEMPTS {
             self.rate_limiter.acquire(&bucket_key).await;
 
-            let mut request = self.request_builder(method.clone(), path);
+            let mut request = self.request_builder(method.clone(), path, bearer);
             if let Some(body) = body {
                 request = request.json(body);
             }
@@ -134,7 +190,11 @@ impl Client {
             let status = response.status();
             let rate_info = parse_rate_limit_headers(response.headers());
             self.rate_limiter.update(&bucket_key, &rate_info).await;
-            let text = response.text().await.unwrap_or_default();
+            let bytes = response.bytes().await?;
+            if status.is_success() {
+                return Ok(bytes.to_vec());
+            }
+            let text = String::from_utf8_lossy(&bytes).into_owned();
 
             if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
                 let retry_after = rate_info
@@ -166,7 +226,7 @@ impl Client {
                 continue;
             }
 
-            if !status.is_success() {
+            {
                 let decoded = serde_json::from_str::<DiscordApiErrorBody>(&text).ok();
                 return Err(Error::Api {
                     status,
@@ -175,7 +235,6 @@ impl Client {
                     body: text,
                 });
             }
-            return Ok(text);
         }
         Err(last_error.unwrap_or_else(|| Error::Other("request retries exhausted".to_string())))
     }
@@ -191,8 +250,8 @@ impl Client {
         T: DeserializeOwned,
         B: Serialize + ?Sized,
     {
-        let text = self.request_text(method, path, body).await?;
-        Ok(serde_json::from_str(&text)?)
+        let text = self.request_bytes(method, path, body, None).await?;
+        Ok(serde_json::from_slice(&text)?)
     }
 
     /// Perform a request whose success response has no useful body (204s).
@@ -205,7 +264,9 @@ impl Client {
     where
         B: Serialize + ?Sized,
     {
-        self.request_text(method, path, body).await.map(|_| ())
+        self.request_bytes(method, path, body, None)
+            .await
+            .map(|_| ())
     }
 
     // ------------------------------------------------------------------ //
@@ -344,11 +405,14 @@ impl Client {
         }
         let emoji = encode_path_segment(emoji);
         let kind = u8::from(query.super_only);
-        let mut path = format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}?type={kind}&limit={limit}");
+        let mut path = format!(
+            "/channels/{channel_id}/messages/{message_id}/reactions/{emoji}?type={kind}&limit={limit}"
+        );
         if let Some(after) = query.after {
             path.push_str(&format!("&after={after}"));
         }
-        self.request_json(reqwest::Method::GET, &path, None::<&Value>).await
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
     }
 
     /// Remove everyone's reactions for one emoji. Requires Manage Messages.
@@ -363,7 +427,8 @@ impl Client {
             reqwest::Method::DELETE,
             &format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}"),
             None,
-        ).await
+        )
+        .await
     }
 
     /// `PUT /channels/{c}/messages/{m}/reactions/{emoji}/@me`

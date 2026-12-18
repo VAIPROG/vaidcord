@@ -116,6 +116,131 @@ func ParseDispatch(dispatch GatewayDispatch) (Event, bool) {
 	event := Event{Type: EventType(dispatch.Type), Raw: dispatch.Data}
 	// Keep raw dispatches usable if a newly introduced payload cannot be decoded.
 	switch event.Type {
+	case EventResumed:
+		event.Resumed = decodeUpdate[ResumedDispatch](dispatch.Data)
+	case EventRateLimited:
+		event.RateLimited = decodeUpdate[RateLimitedDispatch](dispatch.Data)
+	case EventApplicationCommandPermissionsUpdate:
+		event.ApplicationCommandPermissionsUpdate = decodeUpdate[ApplicationCommandPermissionsUpdateDispatch](dispatch.Data)
+	case EventAutoModerationRuleCreate:
+		event.AutoModerationRuleCreate = decodeUpdate[AutoModerationRuleCreateDispatch](dispatch.Data)
+	case EventAutoModerationRuleUpdate:
+		event.AutoModerationRuleUpdate = decodeUpdate[AutoModerationRuleUpdateDispatch](dispatch.Data)
+	case EventAutoModerationRuleDelete:
+		event.AutoModerationRuleDelete = decodeUpdate[AutoModerationRuleDeleteDispatch](dispatch.Data)
+	case EventAutoModerationActionExecution:
+		event.AutoModerationActionExecution = decodeUpdate[AutoModerationActionExecutionDispatch](dispatch.Data)
+	case EventChannelCreate:
+		event.ChannelCreate = decodeUpdate[ChannelCreateDispatch](dispatch.Data)
+	case EventChannelUpdate:
+		event.ChannelUpdate = decodeUpdate[ChannelUpdateDispatch](dispatch.Data)
+	case EventChannelDelete:
+		event.ChannelDelete = decodeUpdate[ChannelDeleteDispatch](dispatch.Data)
+	case EventChannelInfo:
+		event.ChannelInfo = decodeUpdate[ChannelInfoDispatch](dispatch.Data)
+	case EventChannelPinsUpdate:
+		event.ChannelPinsUpdate = decodeUpdate[ChannelPinsUpdateDispatch](dispatch.Data)
+	case EventThreadCreate:
+		event.ThreadCreate = decodeUpdate[ThreadCreateDispatch](dispatch.Data)
+	case EventThreadUpdate:
+		event.ThreadUpdate = decodeUpdate[ThreadUpdateDispatch](dispatch.Data)
+	case EventThreadDelete:
+		event.ThreadDelete = decodeUpdate[ThreadDeleteDispatch](dispatch.Data)
+	case EventThreadListSync:
+		event.ThreadListSync = decodeUpdate[ThreadListSyncDispatch](dispatch.Data)
+	case EventThreadMemberUpdate:
+		event.ThreadMemberUpdate = decodeUpdate[ThreadMemberUpdateDispatch](dispatch.Data)
+	case EventThreadMembersUpdate:
+		event.ThreadMembersUpdate = decodeUpdate[ThreadMembersUpdateDispatch](dispatch.Data)
+	case EventEntitlementCreate:
+		event.EntitlementCreate = decodeUpdate[EntitlementCreateDispatch](dispatch.Data)
+	case EventEntitlementUpdate:
+		event.EntitlementUpdate = decodeUpdate[EntitlementUpdateDispatch](dispatch.Data)
+	case EventEntitlementDelete:
+		event.EntitlementDelete = decodeUpdate[EntitlementDeleteDispatch](dispatch.Data)
+	case EventGuildUpdate:
+		event.GuildUpdate = decodeUpdate[GuildUpdateDispatch](dispatch.Data)
+	case EventGuildDelete:
+		event.GuildDelete = decodeUpdate[GuildDeleteDispatch](dispatch.Data)
+	case EventGuildAuditLogEntryCreate:
+		event.GuildAuditLogEntryCreate = decodeUpdate[GuildAuditLogEntryCreateDispatch](dispatch.Data)
+	case EventGuildBanAdd:
+		event.GuildBanAdd = decodeUpdate[GuildBanAddDispatch](dispatch.Data)
+	case EventGuildBanRemove:
+		event.GuildBanRemove = decodeUpdate[GuildBanRemoveDispatch](dispatch.Data)
+	case EventGuildEmojisUpdate:
+		event.GuildEmojisUpdate = decodeUpdate[GuildEmojisUpdateDispatch](dispatch.Data)
+	case EventGuildStickersUpdate:
+		event.GuildStickersUpdate = decodeUpdate[GuildStickersUpdateDispatch](dispatch.Data)
+	case EventGuildIntegrationsUpdate:
+		event.GuildIntegrationsUpdate = decodeUpdate[GuildIntegrationsUpdateDispatch](dispatch.Data)
+	case EventGuildMemberAdd:
+		event.GuildMemberAdd = decodeUpdate[GuildMemberAddDispatch](dispatch.Data)
+	case EventGuildMemberRemove:
+		event.GuildMemberRemove = decodeUpdate[GuildMemberRemoveDispatch](dispatch.Data)
+	case EventGuildMemberUpdate:
+		event.GuildMemberUpdate = decodeUpdate[GuildMemberUpdateDispatch](dispatch.Data)
+	case EventGuildMembersChunk:
+		event.GuildMembersChunk = decodeUpdate[GuildMembersChunkDispatch](dispatch.Data)
+	case EventGuildRoleCreate:
+		event.GuildRoleCreate = decodeUpdate[GuildRoleCreateDispatch](dispatch.Data)
+	case EventGuildRoleUpdate:
+		event.GuildRoleUpdate = decodeUpdate[GuildRoleUpdateDispatch](dispatch.Data)
+	case EventGuildRoleDelete:
+		event.GuildRoleDelete = decodeUpdate[GuildRoleDeleteDispatch](dispatch.Data)
+	case EventGuildScheduledEventCreate:
+		event.GuildScheduledEventCreate = decodeUpdate[GuildScheduledEventCreateDispatch](dispatch.Data)
+	case EventGuildScheduledEventUpdate:
+		event.GuildScheduledEventUpdate = decodeUpdate[GuildScheduledEventUpdateDispatch](dispatch.Data)
+	case EventGuildScheduledEventDelete:
+		event.GuildScheduledEventDelete = decodeUpdate[GuildScheduledEventDeleteDispatch](dispatch.Data)
+	case EventGuildScheduledEventUserAdd:
+		event.GuildScheduledEventUserAdd = decodeUpdate[GuildScheduledEventUserAddDispatch](dispatch.Data)
+	case EventGuildScheduledEventUserRemove:
+		event.GuildScheduledEventUserRemove = decodeUpdate[GuildScheduledEventUserRemoveDispatch](dispatch.Data)
+	case EventGuildSoundboardSoundCreate:
+		event.GuildSoundboardSoundCreate = decodeUpdate[GuildSoundboardSoundCreateDispatch](dispatch.Data)
+	case EventGuildSoundboardSoundUpdate:
+		event.GuildSoundboardSoundUpdate = decodeUpdate[GuildSoundboardSoundUpdateDispatch](dispatch.Data)
+	case EventGuildSoundboardSoundDelete:
+		event.GuildSoundboardSoundDelete = decodeUpdate[GuildSoundboardSoundDeleteDispatch](dispatch.Data)
+	case EventGuildSoundboardSoundsUpdate:
+		event.GuildSoundboardSoundsUpdate = decodeUpdate[GuildSoundboardSoundsUpdateDispatch](dispatch.Data)
+	case EventSoundboardSounds:
+		event.SoundboardSounds = decodeUpdate[SoundboardSoundsDispatch](dispatch.Data)
+	case EventIntegrationCreate:
+		event.IntegrationCreate = decodeUpdate[IntegrationCreateDispatch](dispatch.Data)
+	case EventIntegrationUpdate:
+		event.IntegrationUpdate = decodeUpdate[IntegrationUpdateDispatch](dispatch.Data)
+	case EventIntegrationDelete:
+		event.IntegrationDelete = decodeUpdate[IntegrationDeleteDispatch](dispatch.Data)
+	case EventInviteCreate:
+		event.InviteCreate = decodeUpdate[InviteCreateDispatch](dispatch.Data)
+	case EventInviteDelete:
+		event.InviteDelete = decodeUpdate[InviteDeleteDispatch](dispatch.Data)
+	case EventPresenceUpdate:
+		event.PresenceUpdate = decodeUpdate[PresenceUpdateDispatch](dispatch.Data)
+	case EventStageInstanceCreate:
+		event.StageInstanceCreate = decodeUpdate[StageInstanceCreateDispatch](dispatch.Data)
+	case EventStageInstanceUpdate:
+		event.StageInstanceUpdate = decodeUpdate[StageInstanceUpdateDispatch](dispatch.Data)
+	case EventStageInstanceDelete:
+		event.StageInstanceDelete = decodeUpdate[StageInstanceDeleteDispatch](dispatch.Data)
+	case EventSubscriptionCreate:
+		event.SubscriptionCreate = decodeUpdate[SubscriptionCreateDispatch](dispatch.Data)
+	case EventSubscriptionUpdate:
+		event.SubscriptionUpdate = decodeUpdate[SubscriptionUpdateDispatch](dispatch.Data)
+	case EventSubscriptionDelete:
+		event.SubscriptionDelete = decodeUpdate[SubscriptionDeleteDispatch](dispatch.Data)
+	case EventUserUpdate:
+		event.UserUpdate = decodeUpdate[UserUpdateDispatch](dispatch.Data)
+	case EventVoiceChannelStartTimeUpdate:
+		event.VoiceChannelStartTimeUpdate = decodeUpdate[VoiceChannelStartTimeUpdateDispatch](dispatch.Data)
+	case EventVoiceChannelStatusUpdate:
+		event.VoiceChannelStatusUpdate = decodeUpdate[VoiceChannelStatusUpdateDispatch](dispatch.Data)
+	case EventWebhooksUpdate:
+		event.WebhooksUpdate = decodeUpdate[WebhooksUpdateDispatch](dispatch.Data)
+
 	case EventReactionAdd, EventReactionRemove:
 		event.Reaction = decodeUpdate[Reaction](dispatch.Data)
 	case EventReactionRemoveAll, EventReactionRemoveEmoji:

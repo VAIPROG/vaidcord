@@ -132,6 +132,17 @@ fallback. Discord-specific selectors, layout rules, web fonts and imports are ig
 For a browser smoke test, install Playwright and Chromium, start a fresh server and
 run `python mockcord/tests/appearance.py`.
 
+## Gateway and identity fixtures
+
+Use [the Bun ping example](../vaidcord-ts/examples/gateway.ts) with **Drop Gateway**
+to test session resumption. MockCord accepts opcode 8 for guild 999 with a
+username prefix, limit and nonce. A second request on the same connection within
+one second receives `RATE_LIMITED`. The mock sends a single member chunk.
+It does not replay missed messages or enforce actual Discord intent grants.
+
+The [OAuth2 and widget guide](../docs/oauth.md) uses a synthetic access token,
+an empty key set and a one-pixel PNG. Keep real credentials out of MockCord.
+
 ## Protocol limits
 
 - One guild (999), channels 123 and 124 and a shared voice room. The last 100 messages per channel

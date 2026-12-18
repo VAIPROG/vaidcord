@@ -34,6 +34,31 @@ class APIClient(GeneratedRoutes):
             session_closer=session_closer,
         )
 
+    async def _bearer_get(self, path: str, access_token: str) -> dict[str, Any]:
+        if not access_token or any(c.isspace() for c in access_token):
+            raise ValueError("Expected an OAuth2 access token")
+        return await self.get(path, headers={"Authorization": f"Bearer {access_token}"}, allow_redirects=False)
+
+    async def get_current_authorization(self, access_token: str) -> dict[str, Any]:
+        return await self._bearer_get("/oauth2/@me", access_token)
+
+    async def get_user_info(self, access_token: str) -> dict[str, Any]:
+        """Read OpenID Connect claims with an access token scoped for openid."""
+        return await self._bearer_get("/oauth2/userinfo", access_token)
+
+    async def get_bot_application_info(self) -> dict[str, Any]:
+        return await self.get("/oauth2/applications/@me")
+
+    async def get_guild_widget_png(self, guild_id: int, style: str = "shield") -> bytes:
+        if style not in {"shield", "banner1", "banner2", "banner3", "banner4"}:
+            raise ValueError("Unknown guild widget style")
+        data = await self._http.get_bytes(
+            f"/guilds/{int(guild_id)}/widget.png", params={"style": style}, headers={"Accept": "image/png"},
+        )
+        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Expected a PNG widget")
+        return data
+
     def set_bot_id(self, bot_id: str | int | None) -> None:
         """Attach bot identity to lower-level HTTP logs."""
         self._http.set_bot_id(bot_id)

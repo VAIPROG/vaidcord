@@ -92,7 +92,9 @@ Use the bearer token helpers when you want to inspect the current session:
 - `get_current_user(access_token)` fetches the user identity.
 - `get_user_connections(access_token)` lists linked connections.
 - `get_user_guilds(access_token)` lists guilds the user can see.
-- `get_bot_application_info(access_token)` fetches the app info endpoint.
+- `get_bot_application_info(bot_token)` now sends Bot authentication. If you used a user access token here, switch to the raw bot token.
+- `get_user_info(access_token)` reads OpenID Connect claims with the `openid` scope.
+- `get_public_keys()` retrieves Discord's public keys. See the [four SDK examples](../../docs/oauth.md).
 
 ## A practical flow
 

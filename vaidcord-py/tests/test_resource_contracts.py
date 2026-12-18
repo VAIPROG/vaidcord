@@ -149,3 +149,14 @@ async def test_welcome_and_lobby_bulk_contracts():
     request.return_value = members
     assert await client.bulk_update_lobby_members(7, members) == members
     request.assert_awaited_with("POST", "/lobbies/7/members/bulk", json=members)
+
+
+@pytest.mark.asyncio
+async def test_gateway_rate_limit_fields():
+    bot = Bot(token="local")
+    event = await bot._parse_event(EventType.RATE_LIMITED, {
+        "opcode": 8, "retry_after": 1.25, "meta": {"guild_id": "999", "nonce": "batch"},
+    })
+    assert event.rate_limit.opcode == 8
+    assert event.rate_limit.retry_after == 1.25
+    assert event.rate_limit.meta["nonce"] == "batch"

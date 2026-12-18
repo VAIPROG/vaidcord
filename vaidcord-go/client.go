@@ -73,6 +73,10 @@ func (c *Client) setHeaders(req *http.Request, hasBody bool) {
 // DoJSON performs a JSON request/response cycle against a Discord route with
 // rate limiting and retries. out may be nil for endpoints without a body.
 func (c *Client) DoJSON(ctx context.Context, method string, path string, body any, out any) error {
+	return c.requestData(ctx, method, path, body, out, "")
+}
+
+func (c *Client) requestData(ctx context.Context, method string, path string, body any, out any, bearer string) error {
 	var payload []byte
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -100,6 +104,12 @@ func (c *Client) DoJSON(ctx context.Context, method string, path string, body an
 			return err
 		}
 		c.setHeaders(req, payload != nil)
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		if _, ok := out.(*widgetPNG); ok {
+			req.Header.Set("Accept", "image/png")
+		}
 
 		resp, err := c.http.Do(req)
 		if err != nil {
@@ -136,6 +146,10 @@ func (c *Client) DoJSON(ctx context.Context, method string, path string, body an
 			}
 			if readErr != nil {
 				return readErr
+			}
+			if data, ok := out.(*widgetPNG); ok {
+				*data = respBody
+				return nil
 			}
 			return json.Unmarshal(respBody, out)
 		default:
@@ -441,4 +455,45 @@ func (c *Client) ClearEmoji(ctx context.Context, channelID, messageID, emoji str
 // GetMessages uses the same name as the Python and Rust history helpers.
 func (c *Client) GetMessages(ctx context.Context, channelID string, limit int) ([]Message, error) {
 	return c.GetChannelMessages(ctx, channelID, limit)
+}
+
+type widgetPNG []byte
+
+func (c *Client) bearerGet(ctx context.Context, path, token string) (map[string]any, error) {
+	if token == "" || strings.ContainsAny(token, " \t\n\r") {
+		return nil, errors.New("expected an OAuth2 access token")
+	}
+	var data map[string]any
+	err := c.requestData(ctx, "GET", path, nil, &data, token)
+	return data, err
+}
+
+func (c *Client) GetCurrentAuthorization(ctx context.Context, token string) (map[string]any, error) {
+	return c.bearerGet(ctx, "/oauth2/@me", token)
+}
+func (c *Client) GetUserInfo(ctx context.Context, token string) (map[string]any, error) {
+	return c.bearerGet(ctx, "/oauth2/userinfo", token)
+}
+func (c *Client) GetBotApplicationInfo(ctx context.Context) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, "GET", "/oauth2/applications/@me", nil, &data)
+	return data, err
+}
+func (c *Client) GetGuildWidgetPNG(ctx context.Context, guildID, style string) ([]byte, error) {
+	if _, err := strconv.ParseUint(guildID, 10, 64); err != nil {
+		return nil, err
+	}
+	switch style {
+	case "shield", "banner1", "banner2", "banner3", "banner4":
+	default:
+		return nil, errors.New("unknown widget style")
+	}
+	var data widgetPNG
+	if err := c.requestData(ctx, "GET", "/guilds/"+guildID+"/widget.png?style="+style, nil, &data, ""); err != nil {
+		return nil, err
+	}
+	if !bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
+		return nil, errors.New("expected a PNG widget")
+	}
+	return data, nil
 }

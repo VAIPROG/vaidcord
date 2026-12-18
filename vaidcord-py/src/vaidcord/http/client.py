@@ -83,6 +83,12 @@ class HTTPClient:
         await self._transport.close()
 
     async def request(self, method: str, endpoint: str, **kwargs: Any) -> dict[str, Any]:
+        return cast(dict[str, Any], await self._response(method, endpoint, **kwargs))
+
+    async def get_bytes(self, endpoint: str, **kwargs: Any) -> bytes:
+        return cast(bytes, await self._response("GET", endpoint, binary=True, **kwargs))
+
+    async def _response(self, method: str, endpoint: str, *, binary: bool = False, **kwargs: Any) -> Any:
         await self._rate_limits.wait_for_global()
 
         request_id = str(uuid.uuid4())
@@ -121,6 +127,8 @@ class HTTPClient:
             )
             raise discord_error
 
+        if binary:
+            return response.body
         if response.status == 204:
             return {}
         if not response.body:

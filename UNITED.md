@@ -8,7 +8,7 @@
 
 Python, Rust and Go implement the bot runtime described below. The
 [TypeScript preview](vaidcord-ts/README.md) shares the REST generator and MockCord
-with the other SDKs. It runs on Bun 1.4.4+ and has no production Gateway yet.
+with the other SDKs. It runs on Bun 1.4.4+ and exposes [Gateway handlers](docs/updates.md) for JSON dispatches.
 
 ---
 

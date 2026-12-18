@@ -88,6 +88,24 @@ pub fn report(
             {
                 "respond".into()
             }
+            None if verb == "GET"
+                && path == "/oauth2/userinfo"
+                && bun.contains("  getUserInfo(") =>
+            {
+                "getUserInfo".into()
+            }
+            None if verb == "GET"
+                && path == "/oauth2/@me"
+                && bun.contains("  getCurrentAuthorization(") =>
+            {
+                "getCurrentAuthorization".into()
+            }
+            None if verb == "GET"
+                && path == "/guilds/{guild_id}/widget.png"
+                && bun.contains("  getGuildWidgetPng(") =>
+            {
+                "getGuildWidgetPng".into()
+            }
             None => "-".into(),
         };
         names.push(ts);
@@ -127,11 +145,15 @@ pub fn report(
     writeln!(out,"\n{matches} of {} shared routes match the snapshot. Count one helper per HTTP verb and normalized path. Parameter names, aliases and query combinations do not add operations. The denominator includes deprecated, OAuth and partner routes. A match says nothing about permission grants, request options, model completeness or live verification. Raw HTTP calls are excluded. Manual bindings are reviewed in [the inventory](discord-v10.txt).\n",routes.len()).unwrap();
     let python = read("vaidcord-py/src/vaidcord/types/__init__.py")?;
     let rust = read("vaidcord-rust/src/events.rs")?;
-    let go = read("vaidcord-go/router.go")? + &read("vaidcord-go/updates.go")?;
+    let go = read("vaidcord-go/router.go")?
+        + &read("vaidcord-go/updates.go")?
+        + &read("vaidcord-go/dispatch.go")?;
+    let ts_events = read("vaidcord-ts/dispatch.ts")?;
     let parser = read("vaidcord-go/bot.go")?;
-    let mut gateway =
-        String::from("| Dispatch | Python name | Rust model | Go model |\n|---|---|---|---|\n");
-    let mut counts = [0usize; 3];
+    let mut gateway = String::from(
+        "| Dispatch | Python name | Rust model | Go model | TypeScript handler |\n|---|---|---|---|---|\n",
+    );
+    let mut counts = [0usize; 4];
     let events = read("tools/gateway-events.txt")?;
     let mut event_names = HashSet::new();
     for event in events.lines() {
@@ -144,7 +166,7 @@ pub fn report(
         let typed = go
             .lines()
             .filter(|line| line.ends_with(&quoted))
-            .filter_map(|line| line.split_whitespace().next())
+            .filter_map(|line| line.trim_start_matches("const ").split_whitespace().next())
             .any(|name| {
                 parser
                     .lines()
@@ -155,7 +177,10 @@ pub fn report(
                     })
             });
         write!(gateway, "| `{event}` |").unwrap();
-        for (i, yes) in [py, rs, typed].into_iter().enumerate() {
+        let ts = ts_events
+            .lines()
+            .any(|l| l.trim_start().starts_with(&format!("{event}: ")));
+        for (i, yes) in [py, rs, typed, ts].into_iter().enumerate() {
             if yes {
                 counts[i] += 1;
                 gateway.push_str(" yes |")
@@ -165,7 +190,7 @@ pub fn report(
         }
         gateway.push('\n');
     }
-    writeln!(out,"## Gateway\n\n{} [receive events](https://docs.discord.com/developers/events/gateway-events#receive-events) excluding Hello, Reconnect and Invalid Session control frames. Python declares {} event names. Rust decodes {} dispatch names into dedicated variants and Go decodes {} into dedicated fields. Names and models measure different things. Unmodeled events can still arrive as raw payloads.\n\n{gateway}\n## REST methods\n\n{table}",events.lines().count(),counts[0],counts[1],counts[2]).unwrap();
+    writeln!(out,"## Gateway\n\n{} [receive events](https://docs.discord.com/developers/events/gateway-events#receive-events) excluding Hello, Reconnect and Invalid Session control frames. Python declares {} event names. Rust decodes {} dispatch names into dedicated variants and Go decodes {} into dedicated fields. TypeScript exposes {} typed handler names. Models cover selected fields. These counts measure dispatch support, not protocol opcodes, intents, full payload schemas or live verification. See [Gateway examples](../docs/updates.md).\n\n{gateway}\n## REST methods\n\n{table}",events.lines().count(),counts[0],counts[1],counts[2],counts[3]).unwrap();
     Ok(format!("{}\n", out.trim_end()))
 }
 

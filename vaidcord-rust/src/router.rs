@@ -237,6 +237,16 @@ impl Router {
         });
     }
 
+    typed_route!(
+        on_resumed,
+        Resumed,
+        crate::events::dispatch::ResumedDispatch
+    );
+    typed_route!(
+        on_rate_limited,
+        RateLimited,
+        crate::events::dispatch::RateLimitedDispatch
+    );
     typed_route!(on_poll_vote_add, PollVoteAdd, crate::PollVote);
     typed_route!(on_poll_vote_remove, PollVoteRemove, crate::PollVote);
     typed_route!(on_voice_state, VoiceStateUpdate, crate::VoiceStateUpdate);
@@ -435,7 +445,8 @@ mod tests {
             Ok(())
         });
         let root = Router::new().with_routers([Router::new(), child]);
-        root.dispatch_message(&message("!NOTE\t hello world")).unwrap();
+        root.dispatch_message(&message("!NOTE\t hello world"))
+            .unwrap();
         root.dispatch_message(&message("!notebook")).unwrap();
         assert_eq!(count.load(Ordering::Relaxed), 1);
     }

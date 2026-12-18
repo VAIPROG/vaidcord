@@ -272,6 +272,7 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
     let mut events = room.bus.subscribe();
     let mut seq = 0u64;
     let mut ready = false;
+    let mut last_members: Option<std::time::Instant> = None;
     if ws
         .send(Message::Text(
             json!({"op":10,"d":{"heartbeat_interval":10000}})
@@ -298,6 +299,21 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
                         ready=true;
                         room.record("READY",json!({}));
                         json!({"op":0,"t":"READY","d":{"v":10,"session_id":"mockcord","resume_gateway_url":URL,"user":room.profile("1"),"guilds":[],"application":{"id":"1","flags":0}}})
+                    }
+                    Some(8) if ready && frame["d"]["guild_id"]=="999"=>{
+                        let nonce=&frame["d"]["nonce"];
+                        let elapsed=last_members.map(|t|t.elapsed().as_secs_f64()).unwrap_or(1.0);
+                        if elapsed<1.0{
+                            json!({"op":0,"t":"RATE_LIMITED","d":{"opcode":8,"retry_after":1.0-elapsed,"meta":{"guild_id":"999","nonce":nonce}}})
+                        }else{
+                            last_members=Some(std::time::Instant::now());
+                            let users=profiles(State(room.clone())).await.0;
+                            let query=frame["d"]["query"].as_str().unwrap_or_default().to_lowercase();
+                            let limit=frame["d"]["limit"].as_u64().filter(|v| *v>0).unwrap_or(1000);
+                            let members:Vec<_>=users.iter().filter(|u|u["username"].as_str().unwrap_or_default().to_lowercase().starts_with(&query))
+                                .take(limit as usize).map(|u|json!({"user":room.profile(u["id"].as_str().unwrap()),"roles":[]})).collect();
+                            json!({"op":0,"t":"GUILD_MEMBERS_CHUNK","d":{"guild_id":"999","chunk_index":0,"chunk_count":1,"members":members,"nonce":nonce}})
+                        }
                     }
                     Some(6) if !ready=>{
                         ready=true;

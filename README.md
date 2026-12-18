@@ -18,7 +18,7 @@ Write bots in Python, Rust or Go, or use the TypeScript REST client on Bun.
 | [Python](vaidcord-py/README.md) | [Commands, FSM and audio](vaidcord-py/examples) | Gateway, playback, recording and DAVE |
 | [Rust](vaidcord-rust/README.md) | [Routers, events and calls](vaidcord-rust/examples) | Gateway and full-duplex DAVE with the voice feature |
 | [Go](vaidcord-go/README.md) | [Modules and transport](vaidcord-go/examples) | Gateway and RTP helpers. No bundled DAVE backend. |
-| [TypeScript](vaidcord-ts/README.md) | [Bun 1.4.4+ examples](vaidcord-ts/examples) | REST and MockCord. Production Gateway and voice are pending. |
+| [TypeScript](vaidcord-ts/README.md) | [Bun 1.4.4+ examples](vaidcord-ts/examples) | REST, JSON Gateway v10 and MockCord. No Discord voice client yet. |
 
 ## Documentation
 
@@ -26,6 +26,8 @@ Write bots in Python, Rust or Go, or use the TypeScript REST client on Bun.
 - [SDK cookbook](docs/sdk.md) compares method names across languages.
 - [REST lookup](tools/COVERAGE.md#rest-methods) maps each Discord path to its SDK methods.
 - [MockCord](mockcord/README.md) lets you switch test users, inspect events and simulate failures.
+- [Gateway](docs/updates.md) covers event handlers, reconnects and command limits.
+- [OAuth2 and widgets](docs/oauth.md) covers access tokens, application info, keys and PNG downloads.
 - [Voice](docs/voice.md) explains codecs, encryption and live checks.
 - [Architecture](UNITED.md) and [code generation](tools/README.md) cover the implementation.
 

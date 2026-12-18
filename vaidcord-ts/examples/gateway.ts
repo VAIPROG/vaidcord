@@ -1,0 +1,16 @@
+import { Client } from "../index";
+
+const client = new Client("MOCK");
+// GUILDS | GUILD_MESSAGES | MESSAGE_CONTENT
+const gateway = client.gateway({ intents: 1 | 512 | 32768 });
+gateway.on("READY", () => console.log("Send !ping in #general"));
+gateway.on("RESUMED", (_, seq) => console.log("Resumed at", seq));
+gateway.on("RATE_LIMITED", ({ opcode, retry_after, meta }) => {
+  console.warn("Wait", retry_after, "seconds before retrying opcode", opcode, meta.nonce);
+});
+gateway.on("MESSAGE_CREATE", async message => {
+  if (message.author?.bot || message.content !== "!ping" || !message.channel_id) return;
+  await client.sendMessage(message.channel_id, "Pong!");
+});
+process.once("SIGINT", () => gateway.stop());
+await gateway.start();

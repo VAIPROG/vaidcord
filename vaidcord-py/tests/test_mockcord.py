@@ -230,3 +230,18 @@ async def test_confirmation_gateway():
                 assert (await socket.receive_json(timeout=2))["d"]["content"] == "Joined!"
 
     await scenario()
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_oauth_and_widget():
+    async with MockCord(os.environ["MOCKCORD_BIN"]) as api:
+        assert "openid" in (await api.get_current_authorization("mock-user"))["scopes"]
+        assert (await api.get_user_info("mock-user"))["sub"] == "2"
+        assert (await api.get_bot_application_info())["id"] == "1"
+        assert await api.get_public_keys() == {"keys": []}
+        assert (await api.get_guild_widget_png(999, "banner3")).startswith(b"\x89PNG\r\n\x1a\n")
+        with pytest.raises(ValueError):
+            await api.get_guild_widget_png(999, "bad")
+        with pytest.raises(ValueError):
+            await api.get_user_info("")

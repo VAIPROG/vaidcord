@@ -9,7 +9,7 @@
 | Python | `await api.create_reaction(channel, message, "👍")` | `@router.on_reaction_add()` |
 | Rust | `client.create_reaction(channel, message, "👍").await?` | [Reaction router](../vaidcord-rust/examples/reaction_router.rs) |
 | Go | `client.CreateReaction(ctx, channel, message, "👍")` | `router.OnReaction("👍")` |
-| TypeScript | `await client.rest.addReaction(channel, message, "👍")` | REST only. Read votes with `client.rest.listReactions`. |
+| TypeScript | `await client.rest.addReaction(channel, message, "👍")` | `gateway.on("MESSAGE_REACTION_ADD", handler)` |
 
 Use channel and message IDs from the same server. For offline voting, run
 [the Python example](../vaidcord-py/examples/local_reactions.py) or follow the Rust walkthrough below.

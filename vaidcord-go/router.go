@@ -23,6 +23,69 @@ const (
 )
 
 type Event struct {
+	Resumed                             *ResumedDispatch
+	RateLimited                         *RateLimitedDispatch
+	ApplicationCommandPermissionsUpdate *ApplicationCommandPermissionsUpdateDispatch
+	AutoModerationRuleCreate            *AutoModerationRuleCreateDispatch
+	AutoModerationRuleUpdate            *AutoModerationRuleUpdateDispatch
+	AutoModerationRuleDelete            *AutoModerationRuleDeleteDispatch
+	AutoModerationActionExecution       *AutoModerationActionExecutionDispatch
+	ChannelCreate                       *ChannelCreateDispatch
+	ChannelUpdate                       *ChannelUpdateDispatch
+	ChannelDelete                       *ChannelDeleteDispatch
+	ChannelInfo                         *ChannelInfoDispatch
+	ChannelPinsUpdate                   *ChannelPinsUpdateDispatch
+	ThreadCreate                        *ThreadCreateDispatch
+	ThreadUpdate                        *ThreadUpdateDispatch
+	ThreadDelete                        *ThreadDeleteDispatch
+	ThreadListSync                      *ThreadListSyncDispatch
+	ThreadMemberUpdate                  *ThreadMemberUpdateDispatch
+	ThreadMembersUpdate                 *ThreadMembersUpdateDispatch
+	EntitlementCreate                   *EntitlementCreateDispatch
+	EntitlementUpdate                   *EntitlementUpdateDispatch
+	EntitlementDelete                   *EntitlementDeleteDispatch
+	GuildUpdate                         *GuildUpdateDispatch
+	GuildDelete                         *GuildDeleteDispatch
+	GuildAuditLogEntryCreate            *GuildAuditLogEntryCreateDispatch
+	GuildBanAdd                         *GuildBanAddDispatch
+	GuildBanRemove                      *GuildBanRemoveDispatch
+	GuildEmojisUpdate                   *GuildEmojisUpdateDispatch
+	GuildStickersUpdate                 *GuildStickersUpdateDispatch
+	GuildIntegrationsUpdate             *GuildIntegrationsUpdateDispatch
+	GuildMemberAdd                      *GuildMemberAddDispatch
+	GuildMemberRemove                   *GuildMemberRemoveDispatch
+	GuildMemberUpdate                   *GuildMemberUpdateDispatch
+	GuildMembersChunk                   *GuildMembersChunkDispatch
+	GuildRoleCreate                     *GuildRoleCreateDispatch
+	GuildRoleUpdate                     *GuildRoleUpdateDispatch
+	GuildRoleDelete                     *GuildRoleDeleteDispatch
+	GuildScheduledEventCreate           *GuildScheduledEventCreateDispatch
+	GuildScheduledEventUpdate           *GuildScheduledEventUpdateDispatch
+	GuildScheduledEventDelete           *GuildScheduledEventDeleteDispatch
+	GuildScheduledEventUserAdd          *GuildScheduledEventUserAddDispatch
+	GuildScheduledEventUserRemove       *GuildScheduledEventUserRemoveDispatch
+	GuildSoundboardSoundCreate          *GuildSoundboardSoundCreateDispatch
+	GuildSoundboardSoundUpdate          *GuildSoundboardSoundUpdateDispatch
+	GuildSoundboardSoundDelete          *GuildSoundboardSoundDeleteDispatch
+	GuildSoundboardSoundsUpdate         *GuildSoundboardSoundsUpdateDispatch
+	SoundboardSounds                    *SoundboardSoundsDispatch
+	IntegrationCreate                   *IntegrationCreateDispatch
+	IntegrationUpdate                   *IntegrationUpdateDispatch
+	IntegrationDelete                   *IntegrationDeleteDispatch
+	InviteCreate                        *InviteCreateDispatch
+	InviteDelete                        *InviteDeleteDispatch
+	PresenceUpdate                      *PresenceUpdateDispatch
+	StageInstanceCreate                 *StageInstanceCreateDispatch
+	StageInstanceUpdate                 *StageInstanceUpdateDispatch
+	StageInstanceDelete                 *StageInstanceDeleteDispatch
+	SubscriptionCreate                  *SubscriptionCreateDispatch
+	SubscriptionUpdate                  *SubscriptionUpdateDispatch
+	SubscriptionDelete                  *SubscriptionDeleteDispatch
+	UserUpdate                          *UserUpdateDispatch
+	VoiceChannelStartTimeUpdate         *VoiceChannelStartTimeUpdateDispatch
+	VoiceChannelStatusUpdate            *VoiceChannelStatusUpdateDispatch
+	WebhooksUpdate                      *WebhooksUpdateDispatch
+
 	Reaction      *Reaction
 	ReactionClear *ReactionClear
 	PollVote      *PollVote

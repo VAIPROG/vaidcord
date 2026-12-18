@@ -20,7 +20,7 @@ empty. A matching shared route fills all four SDK columns at generation time.
 Python already have hand-written methods. [typescript-extra.txt](typescript-extra.txt)
 adds Bun methods for existing operations in the other clients.
 Bun exposes these helpers under `client.rest` and the report also counts
-`client.respond` for interaction callbacks. The contract test in
+the hand-written callback, Bearer and widget helpers on `client`. The contract test in
 [rest.test.ts](../vaidcord-ts/rest.test.ts) checks generated calls against
 all three input files. The shared OpenAPI export covers `routes.txt` only.
 For example, the SKU list is implemented but absent from the snapshot,
@@ -36,7 +36,7 @@ behavior. The four SDK contract suites check shared routes with mock requests.
 [Gateway dispatch names](gateway-events.txt) come from the Discord
 [Receive Events table](https://docs.discord.com/developers/events/gateway-events#receive-events).
 Refresh this list independently of REST. The report scans Python event
-constants, Rust parser arms and Go dispatch cases. It excludes raw fallback
+constants, Rust parser arms, Go dispatch cases and TypeScript dispatch types. It excludes raw fallback
 handlers from the Rust and Go model counts.
 
 ## Regenerate and check a change
