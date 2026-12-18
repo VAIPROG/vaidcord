@@ -1,9 +1,10 @@
 ![The VaidCord heroine and robot trace three API routes](assets/routegen.webp)
 
-[VaidCord](../README.md) · [Local setup](local.md) · [Voice](voice.md) · [REST models](../tools/RESOURCES.md)
+[Guides](README.md) · [SDK cookbook](sdk.md) · [MockCord](../mockcord/README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods)
 
 # Switch between SDKs
 
+TypeScript uses camelCase and keeps generated calls on `client.rest`.
 Python and Rust use snake_case. Go exports the same words in
 PascalCase and takes a context as the first argument for network calls.
 
@@ -46,6 +47,9 @@ The wait helper only works with MockCord. See complete examples for
 and [Go](../vaidcord-go/examples/mockcord/main.go).
 
 ## Split a bot into feature modules
+
+The TypeScript preview has no Gateway router yet. To run an interactive
+local flow in Bun, use [the confirmation example](../vaidcord-ts/examples/confirm.ts).
 
 Try a meetup in one channel. Send `!join` twice, then `!count`. You should
 see one guest. Send `!leave` and the count returns to zero. These are text
@@ -118,6 +122,9 @@ router.OnCommand("admin", vaidcord.AuthorID(deps.OwnerID)).Handle(handleAdmin)
 
 ## Render a message without connecting
 
+The formatting helpers below are available in Python, Rust and Go.
+For Bun, pass Discord Markdown strings to `client.sendMessage` directly.
+
 From the repository root, choose a command. Each prints
 [the same five lines](../tools/message-card.txt). CI compares all three outputs.
 
@@ -147,16 +154,16 @@ Use Python's `APIClient`, Rust's `Client` or Go's `Client`. Python's older
 `fetch_message`, `list_messages`, `add_reaction` and `clear_reaction` still work.
 Go keeps `GetChannelMessages`. Python takes the history limit by keyword.
 
-| Operation | Python and Rust | Go |
-| --- | --- | --- |
-| Post and edit | `send_message`, `edit_message` | `SendMessage`, `EditMessage` |
-| Fetch one or many | `get_message`, `get_messages` | `GetMessage`, `GetMessages` |
-| Delete one | `delete_message` | `DeleteMessage` |
-| Vote | `create_reaction` | `CreateReaction` |
-| Read a page | `list_reactions` | `ListReactions` |
-| Undo the bot's vote | `delete_own_reaction` | `DeleteOwnReaction` |
-| Remove another vote | `delete_user_reaction` | `DeleteUserReaction` |
-| Clear one emoji or all | `clear_emoji`, `delete_all_reactions` | `ClearEmoji`, `DeleteAllReactions` |
+| Operation | Python and Rust | Go | TypeScript |
+| --- | --- | --- | --- |
+| Post and edit | `send_message`, `edit_message` | `SendMessage`, `EditMessage` | `sendMessage`, `editMessage` |
+| Fetch one or many | `get_message`, `get_messages` | `GetMessage`, `GetMessages` | `getMessage`, `listMessages` |
+| Delete one | `delete_message` | `DeleteMessage` | `deleteMessage` |
+| Vote | `create_reaction` | `CreateReaction` | `rest.addReaction` |
+| Read a page | `list_reactions` | `ListReactions` | `rest.listReactions` |
+| Undo the bot's vote | `delete_own_reaction` | `DeleteOwnReaction` | `rest.deleteOwnReaction` |
+| Remove another vote | `delete_user_reaction` | `DeleteUserReaction` | `rest.deleteUserReaction` |
+| Clear one emoji or all | `clear_emoji`, `delete_all_reactions` | `ClearEmoji`, `DeleteAllReactions` | `rest.clearReaction`, `rest.clearReactions` |
 
 For super reactions, pass `type=1` in Python, `ReactionQuery { super_only: true,
 ..Default::default() }` in Rust, or `ReactionQuery{SuperOnly: true}` in Go.
@@ -186,6 +193,10 @@ client.update_voice_channel_status(channel_id, &serde_json::json!({"status": "So
 err := client.UpdateVoiceChannelStatus(ctx, channelID, map[string]any{"status": "Sound check"})
 ```
 
+```ts
+await client.rest.updateVoiceChannelStatus(channelId, { status: "Sound check" });
+```
+
 Pass a JSON null for `status` to clear it. Some lobby and application
 operations require additional access from Discord.
 
@@ -209,13 +220,13 @@ for channel 123, requests the member count and revokes the invite. Expect
 `Members: 2` on a fresh mock. It then creates a template for guild 999,
 edits the description, syncs the guild snapshot and deletes the template.
 
-| Action | Python and Rust | Go |
-|---|---|---|
-| Look up an invite | `fetch_invite` | `FetchInvite` |
-| Revoke an invite | `delete_invite` | `DeleteInvite` |
-| Read a template | `get_guild_template` | `GetGuildTemplate` |
-| Edit its name or description | `update_guild_template` | `UpdateGuildTemplate` |
-| Refresh its copy of the guild | `sync_guild_template` | `SyncGuildTemplate` |
+| Action | Python and Rust | Go | TypeScript |
+|---|---|---| --- |
+| Look up an invite | `fetch_invite` | `FetchInvite` | `rest.fetchInvite` |
+| Revoke an invite | `delete_invite` | `DeleteInvite` | `rest.deleteInvite` |
+| Read a template | `get_guild_template` | `GetGuildTemplate` | `rest.getGuildTemplate` |
+| Edit its name or description | `update_guild_template` | `UpdateGuildTemplate` | `rest.updateGuildTemplate` |
+| Refresh its copy of the guild | `sync_guild_template` | `SyncGuildTemplate` | `rest.syncGuildTemplate` |
 
 Pass the code exactly as returned in the `code` field. Each client handles
 URL escaping. The mock stores invites and templates across state exports.
@@ -270,11 +281,11 @@ Search a channel's threads with `search_threads`, `SearchThreads` or
 Thread search and the following additional generated helpers use the
 Discord preview contract and have no local server equivalent.
 
-| Python and Rust | Go |
-|---|---|
-| `count_guild_scheduled_event_users` | `CountGuildScheduledEventUsers` |
-| `get_current_user_application_entitlements` | `GetCurrentUserApplicationEntitlements` |
-| `get_public_keys` | `GetPublicKeys` |
+| Python and Rust | Go | TypeScript |
+|---|---| --- |
+| `count_guild_scheduled_event_users` | `CountGuildScheduledEventUsers` | `rest.countGuildScheduledEventUsers` |
+| `get_current_user_application_entitlements` | `GetCurrentUserApplicationEntitlements` | `rest.getCurrentUserApplicationEntitlements` |
+| `get_public_keys` | `GetPublicKeys` | `rest.getPublicKeys` |
 
 Check Discord's authorization requirements for the target application.
 The generated clients serialize these requests without granting access.

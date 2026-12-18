@@ -1,10 +1,10 @@
 ![The VaidCord heroine and robot at a laptop](assets/local.webp)
 
-[VaidCord](../README.md) · [Rust reactions](reactions.md) · [REST models](../tools/RESOURCES.md)
+[Guides](README.md) · [SDK cookbook](sdk.md) · [MockCord](../mockcord/README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods)
 
-# Read a stage from three local clients
+# Read a stage from four local clients
 
-All three examples ask for channel 42. The server listens on loopback
+All four examples ask for channel 42. The server listens on loopback
 and returns the stage from [models.json](../tools/models.json). The string
 `local` fills the token argument. Leave it as written.
 
@@ -29,13 +29,14 @@ http://127.0.0.1:18080/api
 Without `--serve`, Python picks a free port, runs the checks and exits.
 Use that mode for a quick check or when another server owns port 18080.
 
-## Try Go and Rust
+## Try Go, Rust or TypeScript
 
-Open a second terminal at the repository root. Run either command or both.
+Open a second terminal at the repository root. Pick a command. TypeScript requires Bun 1.4.4+.
 
 ```sh
 (cd vaidcord-go && go run ./examples/local-stage)
 (cd vaidcord-rust && cargo run --locked --example local_stage)
+bun vaidcord-ts/examples/local-stage.ts
 ```
 
 Each prints `42 Sound check`. Press Ctrl+C in the first terminal when
@@ -45,6 +46,7 @@ you finish. The first build may download dependencies.
 | --- | --- | --- |
 | [Python](../vaidcord-py/examples/local_stage.py) | `42` | `stage.topic` |
 | [Go](../vaidcord-go/examples/local-stage/main.go) | `"42"` | `stage.Topic` |
+| [TypeScript](../vaidcord-ts/examples/local-stage.ts) | `"42"` | `stage.topic` |
 | [Rust](../vaidcord-rust/examples/local_stage.rs) | `42` | `stage.topic` |
 
 To see the wire format, run this while the server is up.

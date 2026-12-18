@@ -36,6 +36,11 @@ func TestResourceContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	extra, err := os.ReadFile("../tools/go-extra.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes = append(routes, extra...)
 	slot := regexp.MustCompile(`\{\w+\}`)
 	for _, row := range strings.Split(strings.TrimSpace(string(routes)), "\n") {
 		fields := strings.Fields(row)

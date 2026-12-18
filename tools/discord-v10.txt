@@ -120,7 +120,7 @@ PUT /guilds/{guild_id}/members/{user_id} add_guild_member - -
 DELETE /guilds/{guild_id}/members/{user_id}/roles/{role_id} remove_guild_member_role remove_guild_member_role -
 PUT /guilds/{guild_id}/members/{user_id}/roles/{role_id} add_guild_member_role add_guild_member_role -
 GET /guilds/{guild_id}/messages/search - - -
-GET /guilds/{guild_id}/new-member-welcome - - -
+GET /guilds/{guild_id}/new-member-welcome get_guild_new_member_welcome - -
 GET /guilds/{guild_id}/onboarding - - -
 PUT /guilds/{guild_id}/onboarding - - -
 GET /guilds/{guild_id}/permissions/member/{user_id} - - -
@@ -195,7 +195,7 @@ PATCH /lobbies/{lobby_id} - - -
 PATCH /lobbies/{lobby_id}/channel-linking - - -
 DELETE /lobbies/{lobby_id}/members/@me - - -
 POST /lobbies/{lobby_id}/members/@me/invites - - -
-POST /lobbies/{lobby_id}/members/bulk - - -
+POST /lobbies/{lobby_id}/members/bulk bulk_update_lobby_members - -
 DELETE /lobbies/{lobby_id}/members/{user_id} - - -
 PUT /lobbies/{lobby_id}/members/{user_id} - - -
 POST /lobbies/{lobby_id}/members/{user_id}/invites - - -

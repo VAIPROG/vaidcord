@@ -79,7 +79,7 @@ class MockCordClient(APIClient):
         await self.post("/mock/fault", json={"kind": "clear"})
 
     async def set_profile(self, user_id: int, **fields: Any) -> dict[str, Any]:
-        """Patch username or avatar (PNG/JPEG/WebP data URI, None to clear)."""
+        """Set username, global_name, local bio or avatar (PNG/JPEG/WebP data URI)."""
         return await self.patch(f"/mock/users/{int(user_id)}", json=fields)
 
     async def feed_message(

@@ -1,0 +1,8 @@
+remove_guild_ban DELETE /guilds/{guild_id}/bans/{user_id} - empty
+create_guild_ban PUT /guilds/{guild_id}/bans/{user_id} body empty
+remove_guild_member DELETE /guilds/{guild_id}/members/{user_id} - empty
+remove_guild_member_role DELETE /guilds/{guild_id}/members/{user_id}/roles/{role_id} - empty
+add_guild_member_role PUT /guilds/{guild_id}/members/{user_id}/roles/{role_id} - empty
+create_guild_role POST /guilds/{guild_id}/roles body object
+delete_guild_role DELETE /guilds/{guild_id}/roles/{role_id} - empty
+modify_guild_role PATCH /guilds/{guild_id}/roles/{role_id} body object

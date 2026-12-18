@@ -222,6 +222,22 @@ pub struct GetCurrentUserApplicationEntitlementsQuery {
     pub exclude_consumed: Option<bool>,
 }
 
+/// Query parameters for [`Client::get_poll_answer_voters`].
+#[derive(Debug, Clone, Default)]
+pub struct GetPollAnswerVotersQuery {
+    pub after: Option<u64>,
+    pub limit: Option<u64>,
+}
+
+/// Query parameters for [`Client::get_current_user_guilds`].
+#[derive(Debug, Clone, Default)]
+pub struct GetCurrentUserGuildsQuery {
+    pub before: Option<u64>,
+    pub after: Option<u64>,
+    pub limit: Option<u64>,
+    pub with_counts: Option<bool>,
+}
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct Emoji {
     pub animated: Option<bool>,
@@ -3050,5 +3066,184 @@ impl Client {
     pub async fn get_public_keys(&self) -> Result<Value, Error> {
         self.request_json(reqwest::Method::GET, "/oauth2/keys", None::<&Value>)
             .await
+    }
+
+    /// `GET /applications/{application_id}/activity-instances/{instance_code}`
+    pub async fn get_activity_instance(
+        &self,
+        application_id: u64,
+        instance_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(instance_code, "" | "." | "..") {
+            return Err(Error::Other("invalid instance_code".into()));
+        }
+        let instance_code = crate::client::encode_path_segment(instance_code);
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/applications/{application_id}/activity-instances/{instance_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /channels/{channel_id}/followers`
+    pub async fn follow_news_channel(
+        &self,
+        channel_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/channels/{channel_id}/followers"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `POST /channels/{channel_id}/messages/bulk-delete`
+    pub async fn bulk_delete_messages(
+        &self,
+        channel_id: u64,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::POST,
+            &format!("/channels/{channel_id}/messages/bulk-delete"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /channels/{channel_id}/pins`
+    pub async fn list_pins(&self, channel_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/channels/{channel_id}/pins"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /channels/{channel_id}/pins/{message_id}`
+    pub async fn unpin_message(&self, channel_id: u64, message_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/channels/{channel_id}/pins/{message_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /channels/{channel_id}/pins/{message_id}`
+    pub async fn pin_message(&self, channel_id: u64, message_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/channels/{channel_id}/pins/{message_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /channels/{channel_id}/polls/{message_id}/answers/{answer_id}`
+    pub async fn get_poll_answer_voters(
+        &self,
+        channel_id: u64,
+        message_id: u64,
+        answer_id: u64,
+        opts: &GetPollAnswerVotersQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/polls/{message_id}/answers/{answer_id}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `DELETE /channels/{channel_id}/recipients/{user_id}`
+    pub async fn group_dm_remove_recipient(
+        &self,
+        channel_id: u64,
+        user_id: u64,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/channels/{channel_id}/recipients/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /users/@me/channels`
+    pub async fn create_dm(&self, payload: &Value) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::POST, "/users/@me/channels", Some(payload))
+            .await
+    }
+
+    /// `GET /users/@me/guilds`
+    pub async fn get_current_user_guilds(
+        &self,
+        opts: &GetCurrentUserGuildsQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path = String::from("/users/@me/guilds");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.with_counts {
+            params.append_pair("with_counts", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /webhooks/{webhook_id}`
+    pub async fn fetch_webhook(&self, webhook_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/webhooks/{webhook_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /webhooks/{webhook_id}`
+    pub async fn modify_webhook(&self, webhook_id: u64, payload: &Value) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/webhooks/{webhook_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /webhooks/{webhook_id}`
+    pub async fn delete_webhook_resource(&self, webhook_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/webhooks/{webhook_id}"),
+            None::<&Value>,
+        )
+        .await
     }
 }

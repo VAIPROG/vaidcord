@@ -162,4 +162,17 @@
     assert_eq!(client.count_guild_scheduled_event_users(101, 102, &CountGuildScheduledEventUsersQuery { guild_scheduled_event_exception_ids: Some(vec![42,43]), }).await.unwrap()["id"], "42");
     assert_eq!(client.get_current_user_application_entitlements(101, &GetCurrentUserApplicationEntitlementsQuery { sku_ids: Some(vec![42,43]), exclude_consumed: Some(false), }).await.unwrap()[0]["id"], "42");
     assert_eq!(client.get_public_keys().await.unwrap()["id"], "42");
+    assert_eq!(client.get_activity_instance(101, "a/b ?#%猫").await.unwrap()["id"], "42");
+    assert_eq!(client.follow_news_channel(101, &payload).await.unwrap()["id"], "42");
+    client.bulk_delete_messages(101, &payload).await.unwrap();
+    assert_eq!(client.list_pins(101).await.unwrap()[0]["id"], "42");
+    client.unpin_message(101, 102).await.unwrap();
+    client.pin_message(101, 102).await.unwrap();
+    assert_eq!(client.get_poll_answer_voters(101, 102, 103, &GetPollAnswerVotersQuery { after: Some(42), limit: Some(7), }).await.unwrap()["id"], "42");
+    client.group_dm_remove_recipient(101, 102).await.unwrap();
+    assert_eq!(client.create_dm(&payload).await.unwrap()["id"], "42");
+    assert_eq!(client.get_current_user_guilds(&GetCurrentUserGuildsQuery { before: Some(42), after: Some(42), limit: Some(7), with_counts: Some(false), }).await.unwrap()[0]["id"], "42");
+    assert_eq!(client.fetch_webhook(101).await.unwrap()["id"], "42");
+    assert_eq!(client.modify_webhook(101, &payload).await.unwrap()["id"], "42");
+    client.delete_webhook_resource(101).await.unwrap();
 }

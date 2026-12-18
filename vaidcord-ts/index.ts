@@ -1,3 +1,4 @@
+import { resources } from "./resources.gen";
 export type Mode = "MOCK" | "PROD";
 
 export interface Embed {
@@ -84,6 +85,7 @@ export interface IndexPending {
 }
 
 export class Client {
+  readonly rest = resources(<T>(path: string, method: string, body?: object) => this.#request<T>(path, method, body));
   readonly #base: string;
   readonly #token: string;
 
@@ -232,6 +234,16 @@ export class MockCord {
     });
     if (!response.ok) throw new Error("MockCord status " + response.status);
     return (await response.json()) as T;
+  }
+
+  async setProfile(user: string, fields: { username?: string; global_name?: string | null; bio?: string | null; avatar?: string | null }) {
+    if (!/^[1-9]\d*$/.test(user)) throw new TypeError("Expected a user ID");
+    const res = await fetch("http://127.0.0.1:18081/api/v10/mock/users/" + user, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields),
+      redirect: "error", signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw new Error("MockCord status " + res.status);
+    return await res.json() as Message["author"] & { global_name?: string | null; bio?: string; avatar?: string | null };
   }
 
   clickButton(message: Pick<Message, "channel_id" | "id">, customId: string, user = "2") {

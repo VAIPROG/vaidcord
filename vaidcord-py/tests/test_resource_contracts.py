@@ -33,6 +33,15 @@ async def test_resource_contract(row):
     elif name == "bulk_guild_ban":
         kwargs["user_ids"] = [41, 42]
         payload = {"user_ids": ["41", "42"], "delete_message_seconds": 0}
+    elif name == "follow_news_channel":
+        kwargs["webhook_channel_id"] = 42
+        payload = {"webhook_channel_id": "42"}
+    elif name == "bulk_delete_messages":
+        kwargs["message_ids"] = [41, 42]
+        payload = {"messages": ["41", "42"]}
+    elif name == "create_dm":
+        kwargs["recipient_id"] = 42
+        payload = {"recipient_id": "42"}
     elif payload:
         kwargs["payload"] = payload
     reply = {
@@ -127,3 +136,16 @@ async def test_query_params_reach_http_without_changing_input():
             assert result == {"query": "Я +&猫", "limit": "7"}
         finally:
             await client.close()
+
+
+@pytest.mark.asyncio
+async def test_welcome_and_lobby_bulk_contracts():
+    client = Bot(token="local").api_client
+    request = AsyncMock(return_value={})
+    client._http.request = request
+    assert await client.get_guild_new_member_welcome(999) == {}
+    request.assert_awaited_once_with("GET", "/guilds/999/new-member-welcome")
+    members = [{"id": "42"}]
+    request.return_value = members
+    assert await client.bulk_update_lobby_members(7, members) == members
+    request.assert_awaited_with("POST", "/lobbies/7/members/bulk", json=members)

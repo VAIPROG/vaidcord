@@ -1,8 +1,19 @@
 ![The VaidCord heroine and robot trace three API routes](assets/routegen.webp)
 
-[VaidCord](../README.md) · [SDK names](sdk.md) · [Reactions](reactions.md) · [Voice](voice.md)
+[Guides](README.md) · [SDK cookbook](sdk.md) · [MockCord](../mockcord/README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods)
 
-# Handle Gateway updates in Rust
+# Route Gateway updates
+
+| Event | Python decorator | Rust handler | Go route |
+|---|---|---|---|
+| Typing | `@router.on_typing_start()` | `on_typing` | `router.On(vaidcord.EventTypingStart)` |
+| Voice state | `@router.on_voice_state_update()` | `on_voice_state` | `router.On(vaidcord.EventVoiceStateUpdate)` |
+| Voice server | `@router.on_voice_server_update()` | `on_voice_server` | `router.On(vaidcord.EventVoiceServerUpdate)` |
+
+TypeScript can [wait for a local button click](sdk.md#ask-for-confirmation).
+That helper reads the MockCord log. It cannot subscribe to Discord Gateway events.
+
+## Inspect an update offline in Rust
 
 Run the [offline example](../vaidcord-rust/examples/gateway_updates.rs) with
 `cargo run --locked --example gateway_updates` from `vaidcord-rust`. It

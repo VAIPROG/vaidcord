@@ -157,3 +157,14 @@ test("wait for a particular guest's button on a fresh prompt", async () => {
   expect(await pending).toEqual(accepted);
   await expect(mock.waitForButton(sent, { customId: "missing", timeout: 30 })).rejects.toThrow();
 });
+
+test("public user data excludes test notes", async () => {
+  const mock = new MockCord();
+  const local = await mock.setProfile("61", { username: "Nora", global_name: "N", bio: "Local only" });
+  expect(local.bio).toBe("Local only");
+  const user = await mock.api.rest.fetchUser("61");
+  expect(user?.global_name).toBe("N");
+  expect(user).not.toHaveProperty("bio");
+  await expect(mock.setProfile("61", { bio: "a".repeat(191) })).rejects.toThrow("400");
+  await expect(mock.api.rest.fetchUser("6144444")).rejects.toThrow("404");
+});

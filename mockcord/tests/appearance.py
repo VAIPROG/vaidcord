@@ -46,6 +46,27 @@ def check(page):
     assert not page.is_visible("article")
     page.fill("#find", "")
     assert page.is_visible("article")
+    page.click("#self")
+    page.fill("#displayName", "Alice")
+    page.fill("#bio", "First line\n<test>")
+    page.set_input_files("#file", {
+        "name": "avatar.png", "mimeType": "image/png",
+        "buffer": __import__("base64").b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        ),
+    })
+    page.wait_for_selector("#preview img")
+    page.click("#save")
+    page.wait_for_selector("#self img")
+    page.wait_for_selector("article b:text('Alice')")
+    page.click("#home")
+    page.fill("#query", "Alice")
+    assert page.locator("#list p").text_content() == "First line\n<test>"
+    page.click("#list button")
+    page.click("#remove")
+    page.click("#save")
+    page.wait_for_selector("#self span.avatar")
+    page.click("#guild")
     page.click("#scenarioLink")
     page.wait_for_selector("#sample")
     page.click("#hide")

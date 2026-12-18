@@ -6,6 +6,11 @@ use vaidcord::{MessagePayload, MockCord};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mock = MockCord::new();
     let api = mock.api();
+    mock.set_profile(
+        42,
+        &serde_json::json!({"username":"Luna","global_name":"Luna","bio":"Local voice check"}),
+    )
+    .await?;
     let prompt = MessagePayload::confirm("Join the lounge?", "lounge")?;
     let message = api.send_message(124, &prompt).await?;
     let click = mock

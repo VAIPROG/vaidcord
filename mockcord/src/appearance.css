@@ -1,11 +1,11 @@
 :root {
   --bg:#05060b; --card:#16171e; --hover:#21222b; --line:#ffffff16;
-  --text:#f2f3f5; --soft:#aaaab6; --accent:#a8b5ff; --brand:#5865f2;
+  --text:#f2f3f5; --soft:#aaaab6; --accent:#b7c6df; --brand:#4958d5;
   --face:"Segoe UI",Arial,sans-serif;
   --rail:72px; --side:clamp(218px,17vw,303px); --members:clamp(218px,16vw,265px);
 }
 body {
-  font:15px/1.4 var(--face); background:radial-gradient(ellipse at bottom right,#10635018,transparent 60%),var(--bg);
+  font:15px/1.4 var(--face); background:var(--bg);
   color:var(--text); grid-template-columns:var(--rail) var(--side) minmax(0,1fr) var(--members);
   grid-template-rows:32px minmax(0,1fr);
 }
@@ -29,10 +29,10 @@ header,#panel header{box-shadow:none;border-bottom:1px solid var(--line);height:
 header svg,aside button svg{color:var(--soft);width:19px}
 aside header{margin-bottom:12px}
 aside button{font-weight:500;height:32px;flex-shrink:0;gap:8px;color:var(--soft);border-radius:7px}
-h3{font-weight:500;text-transform:none;font-size:13px;margin:18px 15px 4px}
+:is(aside,#profiles,#scenario,#contacts) h2{font-weight:500;text-transform:none;font-size:13px;margin:18px 15px 4px}
 .selected,.selected:hover,#directory [aria-pressed=true]{background:var(--card);color:var(--text);font-weight:600}
 button:hover,article:hover,summary:hover,.tools button:hover{background:var(--hover)}
-footer{position:fixed;left:8px;bottom:8px;width:calc(var(--rail) + var(--side) - 16px);height:58px;border-radius:9px;border:1px solid var(--line);background:linear-gradient(110deg,#ba368217,#ae317057),var(--bg);z-index:2}
+footer{position:fixed;left:8px;bottom:8px;width:calc(var(--rail) + var(--side) - 16px);height:58px;border-radius:9px;border:1px solid var(--line);background:var(--card);z-index:2}
 footer button{height:40px;margin:0}
 #gear{flex:none;color:var(--text);padding:8px}
 #self strong{max-width:calc(var(--side) - 108px);color:var(--text)}
@@ -43,7 +43,7 @@ footer button{height:40px;margin:0}
 article b,article.bot b,article p{color:var(--text)}
 article{gap:16px}
 article small{font-size:11px}
-.avatar{width:32px;height:32px;background:linear-gradient(135deg,#915bba,#4149be);color:white}
+.avatar{width:32px;height:32px;background:#434a54;color:white}
 article .avatar{width:40px;height:40px}
 form{height:58px;margin:0 8px 8px;flex:none}
 form input{font-size:15px}
@@ -61,7 +61,7 @@ form input{font-size:15px}
 .person{position:relative;padding:5px 8px;font-weight:500}
 .person:after{content:"";position:absolute;left:29px;top:25px;width:10px;height:10px;background:#43a56b;border:2px solid var(--bg);border-radius:50%}
 .person small,#newuser{font-size:13px;color:var(--soft)}
-.person .badge{margin-left:0;font-size:10px;color:white}
+.person .badge{margin-left:0;font-size:11px;color:white}
 #panel{display:none;background:var(--bg);border-color:var(--line)}
 #panel.open{display:flex}
 #hide{display:block!important}
@@ -73,7 +73,7 @@ dialog{background:var(--bg);color:var(--text);border-color:var(--line)}
 #directory header{grid-column:1/-1}
 #directory header button{padding:6px 12px}
 #contacts,#activity{overflow:auto;padding:18px 22px}
-#contacts h3{margin:22px 0 14px}
+#contacts h2{margin:22px 0 14px}
 #query{width:100%}
 #list button,#activity section{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);width:100%;min-height:62px;overflow-wrap:anywhere}
 #list span:last-child{margin-left:auto;color:var(--soft);font-size:13px}
@@ -107,3 +107,11 @@ body:has(#directory[hidden]) #shortcuts{display:none}
   #find{width:40%}
   article{gap:9px}
 }
+
+::placeholder{color:var(--soft);opacity:1}
+#bio{display:block;resize:vertical;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0 14px}
+#list button{text-align:left}
+#list p{font-size:14px;white-space:pre-wrap}
+#list div{min-width:0}
+#preview{margin-bottom:10px}
+#status{color:var(--soft)}

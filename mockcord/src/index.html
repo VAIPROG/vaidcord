@@ -24,8 +24,8 @@ aside,#panel{background:#2b2d31}
 header,footer,.person,.tools,aside button,form,dialog label{display:flex;align-items:center;gap:10px}
 header{height:50px;flex:none;padding:0 16px;box-shadow:0 1px 2px #10111580;font-weight:650;font-size:16px}
 header small{margin-left:auto}
-small,footer,h3,.tools{color:var(--soft);font-size:12px;font-weight:500}
-h3{font-weight:700;text-transform:uppercase;letter-spacing:.35px;margin:24px 14px 7px}
+small,footer,h2,.tools{color:var(--soft);font-size:12px;font-weight:500}
+h2{font-weight:700;text-transform:uppercase;letter-spacing:.35px;margin:24px 14px 7px}
 aside button{margin:1px 8px;text-align:left;color:#b5bac1;font-weight:550;height:35px}
 aside button svg{color:#949ba4}
 .selected,.selected:hover{background:#41434a;color:white}
@@ -45,7 +45,7 @@ article p{color:#e0e1e5;white-space:pre-wrap}
 article b{color:#8be1c0;font-weight:600}
 article.bot b{color:#b6baff}
 article small{margin-left:8px}
-.badge{background:#5865f2;color:white;font-size:10px;font-weight:700;border-radius:3px;padding:1px 4px;vertical-align:2px}
+.badge{background:#5865f2;color:white;font-size:11px;font-weight:700;border-radius:3px;padding:1px 4px;vertical-align:2px}
 .avatar{display:grid;place-items:center;width:35px;height:35px;object-fit:cover;border-radius:50%;background:#89e3bd;color:#214235;font-weight:700;flex:none}
 article .avatar{width:41px;height:41px}
 code,pre{background:#1e1f22;border-radius:4px;padding:2px 5px}
@@ -71,7 +71,7 @@ summary.bad:before{background:#f58689}
 summary small{margin-left:auto;font-size:11px}
 pre{padding:10px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 #profiles{border-top:1px solid var(--line);max-height:34%;overflow:auto;padding:0 9px 12px}
-#profiles h3{margin:14px 8px 6px}
+#profiles h2{margin:14px 8px 6px}
 .person{width:100%;padding:6px 8px;overflow-wrap:anywhere;text-align:left}
 .person small{margin-left:auto;flex:none}
 #actions{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:6px;font-size:12px;flex-wrap:wrap}
@@ -85,7 +85,7 @@ dialog h2{margin:0 0 16px}
 dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 
 @media(max-width:1080px){body{grid-template-columns:62px 192px minmax(0,1fr)}#panel{display:none;position:fixed;inset:0 0 0 auto;width:min(330px,100%);box-shadow:-8px 0 30px #0005}#panel.open{display:flex}#toggle{display:flex;margin-left:auto}}
-@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}nav,aside header,aside h3,footer,main header small{display:none}aside{flex-direction:row;flex-wrap:wrap;padding:5px}aside button{font-size:13px;margin:0;padding:5px}article{gap:10px}}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}nav,aside header,aside h2,footer,main header small{display:none}aside{flex-direction:row;flex-wrap:wrap;padding:5px}aside button{font-size:13px;margin:0;padding:5px}article{gap:10px}}
 [hidden]{display:none!important}
 #log{font-size:13px;color:var(--soft)}
 #self strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:118px}
@@ -98,7 +98,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 #states,#report{font-size:13px;padding:0 12px 8px;color:var(--soft);overflow-wrap:anywhere}
 #states{max-height:18vh;overflow:auto;flex:none}
 #states div{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
-#scenario h3{margin:14px 12px 4px}
+#scenario h2{margin:14px 12px 4px}
 #scenario .tools{border-top:1px solid var(--line)}
 #run{background:#5865f2;color:white;margin-left:auto;padding-inline:18px}
 #steps{overflow:auto;counter-reset:step;padding:0 12px 10px}
@@ -123,13 +123,13 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <button id="guild" title="MockCord" aria-label="MockCord"><img alt="" src="/favicon.svg"></button><button id="add" title="New test profile"><svg><use href="#user"/></svg></button></nav>
 <aside>
 <header>MockCord <small id="status">Local</small></header>
-<div id="shortcuts"><button id="backChat"><svg><use href="#hash"/></svg>Back to chat</button><h3>Send as</h3><div></div></div>
+<div id="shortcuts"><button id="backChat"><svg><use href="#hash"/></svg>Back to chat</button><h2>Send as</h2><div></div></div>
 <button id="inspectLink"><svg><use href="#pulse"/></svg>Event inspector</button>
 <button id="scenarioLink"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 9l5 3-5 3z"/></svg>Scenario runner</button>
-<hr><h3>⌄　Text channels</h3>
+<hr><h2>⌄　Text channels</h2>
 <button data-channel="123" class="selected" aria-pressed="true"><svg><use href="#hash"/></svg>general</button>
 <button data-channel="124" aria-pressed="false"><svg><use href="#hash"/></svg>scenarios</button>
-<h3>⌄　Voice channels</h3>
+<h2>⌄　Voice channels</h2>
 <button id="join"><svg><use href="#sound"/></svg><span>Join lounge</span></button>
 <button id="tone" hidden>Send test tone</button>
 <footer><button id="self"></button><button id="gear" aria-label="Appearance" title="Appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M9 4l1-2h4l1 2 3 2 3 1 1 4-2 2-1 3 1 2-4 3-3-1h-2l-3 1-4-3 1-3-2-3-1-1 1-4 3-1z"/></svg></button></footer>
@@ -144,12 +144,12 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <div id="warning" role="alert"></div>
 <form><input maxlength="2000" required placeholder="Message #general" aria-label="Message" autocomplete="off"><button aria-label="Send"><svg viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 3-9zm3 9h15"/></svg></button></form>
 </main>
-<section id="profiles"><h3>Test profiles</h3><div id="members"></div><button id="newuser">＋ New profile</button></section>
+<section id="profiles"><h2>Test profiles</h2><div id="members"></div><button id="newuser">＋ New profile</button></section>
 <section id="panel">
 <header><svg><use href="#pulse"/></svg>Event inspector <button id="pause">Pause</button><button id="hide" aria-label="Close inspector">✕</button></header>
 <div id="tabs"><button id="eventsTab" aria-pressed="true">Events</button><button id="scenarioTab" aria-pressed="false">Scenario</button></div>
 <section id="scenario">
-<h3>Last observed states</h3>
+<h2>Last observed states</h2>
 <div id="states"></div>
 <div class="tools"><button id="sample">Load signup</button><button id="append">＋ Step</button><button id="run">Run</button></div>
 <div class="tools"><button id="import">Import JSON</button><button id="export">Export JSON</button><input id="scriptFile" type="file" hidden accept=".json"></div>
@@ -171,7 +171,10 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 </section>
 <dialog><h2>Edit profile</h2><div id="preview"></div>
 <label for="uid">User ID</label><input id="uid" inputmode="numeric">
-<label for="name">Display name</label><input id="name" maxlength="32">
+<label for="name">Username</label><input id="name" maxlength="32">
+<label for="displayName">Display name</label><input id="displayName" maxlength="32" placeholder="Defaults to username">
+<label for="bio">About me · MockCord only</label>
+<textarea id="bio" rows="3" maxlength="190" placeholder="Describe this test profile"></textarea>
 <label for="file">Avatar · PNG, JPEG or WebP · 128 KiB</label><input id="file" type="file" accept="image/png,image/jpeg,image/webp">
 <div id="problem" role="alert"></div>
 <button id="use">Send as</button><button id="save">Save</button><button id="remove">Reset avatar</button><button id="cancel">Cancel</button></dialog>
@@ -184,7 +187,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <button id="resetTheme">Restore default</button><button id="done">Done</button></dialog>
 <section id="directory" hidden>
 <header>Test profiles<button id="all" aria-pressed="true">All</button><button id="people" aria-pressed="false">Users</button><button id="create">New profile</button></header>
-<div id="contacts"><input id="query" type="search" placeholder="Search profiles" aria-label="Search profiles"><h3></h3><div id="list"></div></div>
+<div id="contacts"><input id="query" type="search" placeholder="Search profiles" aria-label="Search profiles"><h2></h2><div id="list"></div></div>
 <section id="activity"><h2>Recent activity</h2><div></div></section>
 </section>
 <script src="/appearance.js"></script>
@@ -210,7 +213,7 @@ function avatar(user) {
 function pick(user) {
   actor=user.id
   const name=document.createElement('strong')
-  name.textContent=user.username
+  name.textContent=user.global_name||user.username
   $('#self').replaceChildren(avatar(user), name, '⌄')
   $('#self').onclick=()=>edit(user)
   $('#self').title='Sending as '+user.username+' · Edit profile'
@@ -223,17 +226,17 @@ function roster(users) {
   directory()
   $('#shortcuts div').replaceChildren(...users.filter(u => !u.bot).map(user=>{
     const btn=node('button','')
-    btn.append(avatar(user),user.username)
+    btn.append(avatar(user),user.global_name||user.username)
     btn.onclick=()=>{pick(user);$('#guild').click();$('form input').focus()}
     return btn
   }))
-  $('#profiles h3').textContent='Test profiles — '+users.length
+  $('#profiles h2').textContent='Test profiles — '+users.length
   $('#members').replaceChildren(...users.map(user=>{
     const btn=document.createElement('button'), id=document.createElement('small')
     btn.className='person'
     id.textContent=user.bot?'APP':'#'+user.id
     if(user.bot)id.className='badge'
-    btn.append(avatar(user),user.username,id)
+    btn.append(avatar(user),user.global_name||user.username,id)
     btn.onclick=()=>edit(user)
     return btn
   }))
@@ -244,6 +247,8 @@ function edit(user) {
   $('#uid').disabled=!!user
   $('#uid').value=user?.id||''
   $('#name').value=user?.username||''
+  $('#displayName').value=user?.global_name||''
+  $('#bio').value=user?.bio||''
   $('#problem').textContent=''
   $('#preview').replaceChildren(avatar(user||{username:'?'}))
   $('#file').value=''
@@ -284,7 +289,7 @@ $('#save').onclick=async()=>{
   try{
     if(!/^[1-9][0-9]*$/.test(id) || !$('#name').value.trim()) throw Error('Enter a numeric ID and name.')
     if(!$('#uid').disabled && profiles.some(u=>u.id===id)) throw Error('This ID is already in use.')
-    await request('users/'+id,{username:$('#name').value,avatar:photo},'PATCH')
+    await request('users/'+id,{username:$('#name').value,global_name:$('#displayName').value,bio:$('#bio').value,avatar:photo},'PATCH')
     $('dialog').close()
     await inspect()
     await refresh()
@@ -362,7 +367,8 @@ function render(m) {
   row.className = m.author.bot ? 'bot':''
   row.innerHTML='<div><b></b><p></p></div>'
   row.prepend(avatar(m.author))
-  row.querySelector('b').textContent=m.author.username
+  row.querySelector('b').textContent=m.author.global_name||m.author.username
+  row.querySelector('b').title='@'+m.author.username
   if(m.author.bot) row.querySelector('b').insertAdjacentHTML('afterend','<small class="badge">APP</small>')
   const id=document.createElement('small')
   id.textContent='ID '+m.author.id

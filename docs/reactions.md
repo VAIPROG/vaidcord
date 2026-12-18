@@ -1,8 +1,20 @@
 ![The VaidCord heroine and robot at a laptop](assets/local.webp)
 
-[VaidCord](../README.md) · [Local setup](local.md) · [REST models](../tools/RESOURCES.md)
+[Guides](README.md) · [SDK cookbook](sdk.md) · [MockCord](../mockcord/README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods)
 
-# Handle Discord reactions in Rust
+# Add and handle reactions
+
+| SDK | Add the bot’s reaction | Handle a new vote |
+|---|---|---|
+| Python | `await api.create_reaction(channel, message, "👍")` | `@router.on_reaction_add()` |
+| Rust | `client.create_reaction(channel, message, "👍").await?` | [Reaction router](../vaidcord-rust/examples/reaction_router.rs) |
+| Go | `client.CreateReaction(ctx, channel, message, "👍")` | `router.OnReaction("👍")` |
+| TypeScript | `await client.rest.addReaction(channel, message, "👍")` | REST only. Read votes with `client.rest.listReactions`. |
+
+Use channel and message IDs from the same server. For offline voting, run
+[the Python example](../vaidcord-py/examples/local_reactions.py) or follow the Rust walkthrough below.
+
+## Rust walkthrough
 
 The examples use the Rust SDK in this repository. The published 0.3.0 crate
 predates reaction routing.

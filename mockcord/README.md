@@ -1,4 +1,6 @@
-# MockCord preview
+# MockCord local test server
+
+[First run](../docs/README.md) · [Profiles](#profiles-and-appearance) · [Buttons](#try-a-button-in-the-browser) · [Faults](#break-a-connection-on-purpose)
 
 ![Chat with an embed and clickable buttons](../docs/assets/mockcord.png)
 
@@ -94,6 +96,21 @@ See [confirmation helpers in four SDKs](../docs/sdk.md#ask-for-confirmation).
 
 Click the people icon above the server to search profiles, switch senders or view
 recent messages and clicks. The channel search filters loaded messages only.
+
+Click a name in the member list or select your own profile beside the gear.
+Set **Username**, an optional **Display name**, and **About me**. Upload a PNG,
+JPEG or WebP of up to 128 KiB. Save, then send a message as that user.
+The display name maps to `global_name`. `GET /users/{id}` and message authors
+include the avatar hash. The local `bio` field is visible to other MockCord
+tabs through `/mock/users`. It stays out of Discord user responses and events.
+Use up to 190 UTF-16 units and pass null to clear it.
+
+| SDK | Change the test profile | Read the public fields |
+|---|---|---|
+| Python | `await api.set_profile(42, username="Luna", bio="Local")` | `await api.fetch_user(42)` |
+| Rust | `mock.set_profile(42, &serde_json::json!({"username":"Luna","bio":"Local"})).await?` | `mock.api().fetch_user(42).await?` |
+| Go | `mock.SetProfile(ctx, "42", map[string]any{"username":"Luna","bio":"Local"})` | `mock.API().FetchUser(ctx, "42")` |
+| TypeScript | `await mock.setProfile("42", { username: "Luna", bio: "Local" })` | `await mock.api.rest.fetchUser("42")` |
 
 ![Local test profiles and recent events](../docs/assets/mockcord-profiles.png)
 

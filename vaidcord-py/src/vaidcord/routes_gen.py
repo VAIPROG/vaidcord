@@ -515,3 +515,11 @@ class GeneratedRoutes:
         self,
     ) -> dict[str, Any]:
         return await self.request("GET", "/oauth2/keys")
+
+    async def get_activity_instance(
+        self,
+        application_id: int | str,
+        instance_code: str,
+    ) -> dict[str, Any]:
+        instance_code = encode_code(instance_code)
+        return await self.request("GET", f"/applications/{application_id}/activity-instances/{instance_code}")

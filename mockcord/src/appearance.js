@@ -50,11 +50,14 @@ function filterChat() {
 function directory() {
   const q = $('#query').value.toLowerCase().trim()
   const users = profiles.filter(u => (!u.bot || $('#all').ariaPressed === 'true') &&
-    (u.username.toLowerCase().includes(q) || u.id.includes(q)))
-  $('#contacts h3').textContent = 'Profiles — ' + users.length
+    ([u.username,u.global_name].some(name => name?.toLowerCase().includes(q)) || u.id.includes(q)))
+  $('#contacts h2').textContent = 'Profiles — ' + users.length
   $('#list').replaceChildren(...users.map(u => {
     const btn = node('button','')
-    btn.append(avatar(u),node('strong',u.username),node('small',u.bot?'App':'User #'+u.id),node('span','Edit'))
+    const info = node('div','')
+    info.append(node('strong',u.global_name || u.username),node('small',' @'+u.username))
+    if (u.bio) info.append(node('p',u.bio))
+    btn.append(avatar(u),info,node('span','Edit'))
     btn.onclick = () => edit(u)
     return btn
   }))
@@ -66,7 +69,7 @@ function activity() {
   $('#activity div').replaceChildren(...entries.slice(0,6).map(e => {
     const u = e.data.author || e.data.member.user
     const entry = node('section','')
-    entry.append(avatar(u),node('strong',u.username),node('small',new Date(e.time).toLocaleTimeString()),
+    entry.append(avatar(u),node('strong',u.global_name||u.username),node('small',new Date(e.time).toLocaleTimeString()),
       node('p',e.data.content || e.data.data?.custom_id || 'Rich message'))
     return entry
   }))

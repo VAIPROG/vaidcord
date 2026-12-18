@@ -1,6 +1,6 @@
 ![The VaidCord heroine and robot at a laptop](assets/local.webp)
 
-[VaidCord](../README.md) · [SDK names](sdk.md) · [Local setup](local.md)
+[Guides](README.md) · [SDK cookbook](sdk.md) · [MockCord](../mockcord/README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods)
 
 # Check a voice call
 
@@ -11,6 +11,9 @@
 | Receive | `listen`, `record_wav` | `recv` returns a sender ID when known and one Opus frame | `Listen` |
 | Leave | Exit the context manager | `disconnect().await` | `Close()` |
 | DAVE | Native adapter with the voice extra | v1 with the voice feature | No bundled MLS backend |
+
+**TypeScript** can test the [local PCM relay](../vaidcord-ts/mockcord.test.ts) with two WebSockets.
+The Bun SDK does not implement Discord voice negotiation, Opus or DAVE.
 
 ## First test without Discord
 

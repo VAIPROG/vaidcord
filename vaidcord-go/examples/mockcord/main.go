@@ -9,6 +9,9 @@ import (
 func main() {
 	ctx := context.Background()
 	mock := vaidcord.NewMockCord()
+	if _, err := mock.SetProfile(ctx, "42", map[string]any{"username": "Luna", "global_name": "Luna", "bio": "Local voice check"}); err != nil {
+		log.Fatal(err)
+	}
 	prompt, err := vaidcord.Confirm("Join the lounge?", "lounge")
 	if err != nil {
 		log.Fatal(err)

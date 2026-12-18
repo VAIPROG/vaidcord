@@ -166,6 +166,13 @@ async def test_mockcord_profiles_and_retry():
             await api.set_profile(42, avatar=None)
             async with session.get(url) as response:
                 assert response.status == 404
+        local = await api.set_profile(42, global_name="月", bio="Only in MockCord")
+        assert local["bio"] == "Only in MockCord"
+        public = await api.fetch_user(42)
+        assert public["global_name"] == "月" and "bio" not in public
+        assert (await api.list_messages(123))[0]["author"] == public
+        assert "Only in MockCord" not in str(await api.events())
+        assert "bio" not in await api.set_profile(42, bio=None)
         await api.modify_current_user({"username": "VIA test"})
         assert (await api.get_current_user())["username"] == "VIA test"
         await api.http_error(429)

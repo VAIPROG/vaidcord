@@ -161,3 +161,16 @@ search_threads GET /channels/{channel_id}/threads/search - object name:str slop:
 count_guild_scheduled_event_users GET /guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts - object guild_scheduled_event_exception_ids:ids
 get_current_user_application_entitlements GET /users/@me/applications/{application_id}/entitlements - list sku_ids:ids exclude_consumed:bool
 get_public_keys GET /oauth2/keys - object
+get_activity_instance GET /applications/{application_id}/activity-instances/{instance_code} - object
+follow_news_channel POST /channels/{channel_id}/followers body object
+bulk_delete_messages POST /channels/{channel_id}/messages/bulk-delete body empty
+list_pins GET /channels/{channel_id}/pins - list
+unpin_message DELETE /channels/{channel_id}/pins/{message_id} - empty
+pin_message PUT /channels/{channel_id}/pins/{message_id} - empty
+get_poll_answer_voters GET /channels/{channel_id}/polls/{message_id}/answers/{answer_id} - object after:id limit:uint
+group_dm_remove_recipient DELETE /channels/{channel_id}/recipients/{user_id} - empty
+create_dm POST /users/@me/channels body object
+get_current_user_guilds GET /users/@me/guilds - list before:id after:id limit:uint with_counts:bool
+fetch_webhook GET /webhooks/{webhook_id} - object
+modify_webhook PATCH /webhooks/{webhook_id} body object
+delete_webhook_resource DELETE /webhooks/{webhook_id} - empty

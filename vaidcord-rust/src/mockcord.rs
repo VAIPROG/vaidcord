@@ -20,6 +20,17 @@ impl MockCord {
         &self.0
     }
 
+    /// Patch a local profile. Pass JSON null to clear an avatar or bio.
+    pub async fn set_profile(
+        &self,
+        user: u64,
+        fields: &serde_json::Value,
+    ) -> Result<serde_json::Value, Error> {
+        self.0
+            .request_json(Method::PATCH, &format!("/mock/users/{user}"), Some(fields))
+            .await
+    }
+
     pub async fn inject_message(
         &self,
         channel: u64,

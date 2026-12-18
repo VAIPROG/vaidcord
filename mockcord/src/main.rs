@@ -212,6 +212,7 @@ async fn main() {
     };
     let app = Router::new()
         .route("/api/v10/users/@me",get(control::me).patch(control::edit_me))
+        .route("/api/v10/users/{id}",get(control::public_user))
         .route("/api/v10/mock/users",get(control::profiles))
         .route("/api/v10/guilds/{id}/messages/search",get(search::search))
         .route("/api/v10/mock/events",get(control::events))

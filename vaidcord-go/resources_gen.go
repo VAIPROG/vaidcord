@@ -2053,3 +2053,174 @@ func (c *Client) GetPublicKeys(ctx context.Context) (map[string]any, error) {
 	err := c.DoJSON(ctx, http.MethodGet, "/oauth2/keys", nil, &data)
 	return data, err
 }
+
+// GetActivityInstance calls GET /applications/{application_id}/activity-instances/{instance_code}.
+func (c *Client) GetActivityInstance(ctx context.Context, applicationID string, instanceCode string) (map[string]any, error) {
+	if instanceCode == "" || instanceCode == "." || instanceCode == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid instance_code")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/applications/"+url.PathEscape(applicationID)+"/activity-instances/"+url.PathEscape(instanceCode), nil, &data)
+	return data, err
+}
+
+// FollowNewsChannel calls POST /channels/{channel_id}/followers.
+func (c *Client) FollowNewsChannel(ctx context.Context, channelID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/followers", payload, &data)
+	return data, err
+}
+
+// BulkDeleteMessages calls POST /channels/{channel_id}/messages/bulk-delete.
+func (c *Client) BulkDeleteMessages(ctx context.Context, channelID string, payload map[string]any) error {
+	return c.DoJSON(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages/bulk-delete", payload, nil)
+}
+
+// ListPins calls GET /channels/{channel_id}/pins.
+func (c *Client) ListPins(ctx context.Context, channelID string) ([]map[string]any, error) {
+	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/channels/"+url.PathEscape(channelID)+"/pins", nil, &data)
+	return data, err
+}
+
+// UnpinMessage calls DELETE /channels/{channel_id}/pins/{message_id}.
+func (c *Client) UnpinMessage(ctx context.Context, channelID string, messageID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/channels/"+url.PathEscape(channelID)+"/pins/"+url.PathEscape(messageID), nil, nil)
+}
+
+// PinMessage calls PUT /channels/{channel_id}/pins/{message_id}.
+func (c *Client) PinMessage(ctx context.Context, channelID string, messageID string) error {
+	return c.DoJSON(ctx, http.MethodPut, "/channels/"+url.PathEscape(channelID)+"/pins/"+url.PathEscape(messageID), nil, nil)
+}
+
+// GetPollAnswerVotersQuery holds query parameters for GetPollAnswerVoters. Nil fields are omitted.
+type GetPollAnswerVotersQuery struct {
+	After *string
+	Limit *uint64
+}
+
+// GetPollAnswerVoters calls GET /channels/{channel_id}/polls/{message_id}/answers/{answer_id}.
+func (c *Client) GetPollAnswerVoters(ctx context.Context, channelID string, messageID string, answerID string, opts GetPollAnswerVotersQuery) (map[string]any, error) {
+	path := "/channels/" + url.PathEscape(channelID) + "/polls/" + url.PathEscape(messageID) + "/answers/" + url.PathEscape(answerID)
+	params := url.Values{}
+	if opts.After != nil {
+		params.Set("after", fmt.Sprint(*opts.After))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// GroupDmRemoveRecipient calls DELETE /channels/{channel_id}/recipients/{user_id}.
+func (c *Client) GroupDmRemoveRecipient(ctx context.Context, channelID string, userID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/channels/"+url.PathEscape(channelID)+"/recipients/"+url.PathEscape(userID), nil, nil)
+}
+
+// CreateDm calls POST /users/@me/channels.
+func (c *Client) CreateDm(ctx context.Context, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/users/@me/channels", payload, &data)
+	return data, err
+}
+
+// GetCurrentUserGuildsQuery holds query parameters for GetCurrentUserGuilds. Nil fields are omitted.
+type GetCurrentUserGuildsQuery struct {
+	Before     *string
+	After      *string
+	Limit      *uint64
+	WithCounts *bool
+}
+
+// GetCurrentUserGuilds calls GET /users/@me/guilds.
+func (c *Client) GetCurrentUserGuilds(ctx context.Context, opts GetCurrentUserGuildsQuery) ([]map[string]any, error) {
+	path := "/users/@me/guilds"
+	params := url.Values{}
+	if opts.Before != nil {
+		params.Set("before", fmt.Sprint(*opts.Before))
+	}
+	if opts.After != nil {
+		params.Set("after", fmt.Sprint(*opts.After))
+	}
+	if opts.Limit != nil {
+		params.Set("limit", fmt.Sprint(*opts.Limit))
+	}
+	if opts.WithCounts != nil {
+		params.Set("with_counts", fmt.Sprint(*opts.WithCounts))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data []map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// FetchWebhook calls GET /webhooks/{webhook_id}.
+func (c *Client) FetchWebhook(ctx context.Context, webhookID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/webhooks/"+url.PathEscape(webhookID), nil, &data)
+	return data, err
+}
+
+// ModifyWebhook calls PATCH /webhooks/{webhook_id}.
+func (c *Client) ModifyWebhook(ctx context.Context, webhookID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/webhooks/"+url.PathEscape(webhookID), payload, &data)
+	return data, err
+}
+
+// DeleteWebhookResource calls DELETE /webhooks/{webhook_id}.
+func (c *Client) DeleteWebhookResource(ctx context.Context, webhookID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/webhooks/"+url.PathEscape(webhookID), nil, nil)
+}
+
+// RemoveGuildBan calls DELETE /guilds/{guild_id}/bans/{user_id}.
+func (c *Client) RemoveGuildBan(ctx context.Context, guildID string, userID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/guilds/"+url.PathEscape(guildID)+"/bans/"+url.PathEscape(userID), nil, nil)
+}
+
+// CreateGuildBan calls PUT /guilds/{guild_id}/bans/{user_id}.
+func (c *Client) CreateGuildBan(ctx context.Context, guildID string, userID string, payload map[string]any) error {
+	return c.DoJSON(ctx, http.MethodPut, "/guilds/"+url.PathEscape(guildID)+"/bans/"+url.PathEscape(userID), payload, nil)
+}
+
+// RemoveGuildMember calls DELETE /guilds/{guild_id}/members/{user_id}.
+func (c *Client) RemoveGuildMember(ctx context.Context, guildID string, userID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/guilds/"+url.PathEscape(guildID)+"/members/"+url.PathEscape(userID), nil, nil)
+}
+
+// RemoveGuildMemberRole calls DELETE /guilds/{guild_id}/members/{user_id}/roles/{role_id}.
+func (c *Client) RemoveGuildMemberRole(ctx context.Context, guildID string, userID string, roleID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/guilds/"+url.PathEscape(guildID)+"/members/"+url.PathEscape(userID)+"/roles/"+url.PathEscape(roleID), nil, nil)
+}
+
+// AddGuildMemberRole calls PUT /guilds/{guild_id}/members/{user_id}/roles/{role_id}.
+func (c *Client) AddGuildMemberRole(ctx context.Context, guildID string, userID string, roleID string) error {
+	return c.DoJSON(ctx, http.MethodPut, "/guilds/"+url.PathEscape(guildID)+"/members/"+url.PathEscape(userID)+"/roles/"+url.PathEscape(roleID), nil, nil)
+}
+
+// CreateGuildRole calls POST /guilds/{guild_id}/roles.
+func (c *Client) CreateGuildRole(ctx context.Context, guildID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPost, "/guilds/"+url.PathEscape(guildID)+"/roles", payload, &data)
+	return data, err
+}
+
+// DeleteGuildRole calls DELETE /guilds/{guild_id}/roles/{role_id}.
+func (c *Client) DeleteGuildRole(ctx context.Context, guildID string, roleID string) error {
+	return c.DoJSON(ctx, http.MethodDelete, "/guilds/"+url.PathEscape(guildID)+"/roles/"+url.PathEscape(roleID), nil, nil)
+}
+
+// ModifyGuildRole calls PATCH /guilds/{guild_id}/roles/{role_id}.
+func (c *Client) ModifyGuildRole(ctx context.Context, guildID string, roleID string, payload map[string]any) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodPatch, "/guilds/"+url.PathEscape(guildID)+"/roles/"+url.PathEscape(roleID), payload, &data)
+	return data, err
+}

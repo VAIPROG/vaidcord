@@ -1,6 +1,10 @@
 package vaidcord
 
-import "context"
+import (
+	"context"
+	"errors"
+	"strconv"
+)
 
 // MockCord keeps scenario commands on loopback even when a production client exists.
 type MockCord struct{ api *Client }
@@ -86,5 +90,15 @@ func (m *MockCord) ClickButton(ctx context.Context, channel, message, customID, 
 	err := m.api.DoJSON(ctx, "POST", "/mock/click", map[string]string{
 		"channel_id": channel, "message_id": message, "custom_id": customID, "user_id": user,
 	}, &result)
+	return result, err
+}
+
+// SetProfile patches a local profile. Set avatar or bio to nil to clear it.
+func (m *MockCord) SetProfile(ctx context.Context, user string, fields map[string]any) (map[string]any, error) {
+	var result map[string]any
+	if id, err := strconv.ParseUint(user, 10, 64); err != nil || id == 0 || user[0] == '0' {
+		return nil, errors.New("expected a user ID")
+	}
+	err := m.api.DoJSON(ctx, "PATCH", "/mock/users/"+user, fields, &result)
 	return result, err
 }

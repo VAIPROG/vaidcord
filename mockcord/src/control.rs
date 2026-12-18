@@ -19,8 +19,14 @@ pub struct Controls {
 
 impl Room {
     pub fn profile(&self, id: &str) -> Value {
+        let mut user = self.local_profile(id);
+        user.as_object_mut().unwrap().remove("bio");
+        user
+    }
+
+    fn local_profile(&self, id: &str) -> Value {
         self.controls.lock().unwrap().profiles.get(id).cloned().unwrap_or_else(||json!({
-            "id":id,"username":if id=="1" {"VIA"} else {"Guest"},"bot":id=="1","avatar":null,"discriminator":"0"
+            "id":id,"username":if id=="1" {"VIA"} else {"Guest"},"bot":id=="1","avatar":null,"global_name":null,"discriminator":"0"
         }))
     }
 
@@ -48,7 +54,19 @@ pub async fn events(State(room): State<Room>) -> Json<VecDeque<Value>> {
 }
 
 pub async fn profile(State(room): State<Room>, Path(id): Path<String>) -> Json<Value> {
-    Json(room.profile(&id))
+    Json(room.local_profile(&id))
+}
+
+pub async fn public_user(
+    State(room): State<Room>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Failure> {
+    if !matches!(id.as_str(), "1" | "2")
+        && !room.controls.lock().unwrap().profiles.contains_key(&id)
+    {
+        return Err(error(StatusCode::NOT_FOUND, 10013, "Unknown User"));
+    }
+    Ok(Json(room.profile(&id)))
 }
 
 pub async fn image(
@@ -84,7 +102,28 @@ pub async fn update(
     {
         return Err(invalid());
     }
-    let mut user = room.profile(&id);
+    let mut user = room.local_profile(&id);
+    for (field, limit) in [("global_name", 32), ("bio", 190)] {
+        if let Some(raw) = body.get(field) {
+            let text = if raw.is_null() {
+                ""
+            } else {
+                raw.as_str().ok_or_else(invalid)?.trim()
+            };
+            if text.encode_utf16().count() > limit {
+                return Err(invalid());
+            }
+            if field == "bio" && text.is_empty() {
+                user.as_object_mut().unwrap().remove(field);
+            } else {
+                user[field] = if text.is_empty() {
+                    Value::Null
+                } else {
+                    json!(text)
+                };
+            }
+        }
+    }
     if let Some(name) = body.get("username") {
         let text = name.as_str().ok_or_else(invalid)?.trim();
         if text.is_empty() || text.chars().count() > 32 {
@@ -127,6 +166,8 @@ pub async fn update(
     }
     c.profiles.insert(id.clone(), user.clone());
     drop(c);
+    let local = user.clone();
+    user.as_object_mut().unwrap().remove("bio");
     for channel in &room.messages {
         for msg in channel
             .lock()
@@ -142,7 +183,7 @@ pub async fn update(
     } else {
         room.record("USER_PROFILE", user.clone());
     }
-    Ok(Json(user))
+    Ok(Json(local))
 }
 
 pub async fn fault(
@@ -293,7 +334,7 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
 }
 
 pub async fn profiles(State(room): State<Room>) -> Json<Vec<Value>> {
-    let mut rows = vec![room.profile("1"), room.profile("2")];
+    let mut rows = vec![room.local_profile("1"), room.local_profile("2")];
     let c = room.controls.lock().unwrap();
     rows.extend(
         c.profiles
@@ -316,7 +357,12 @@ pub async fn me(State(room): State<Room>) -> Json<Value> {
 }
 
 pub async fn edit_me(room: State<Room>, body: Json<Value>) -> Result<Json<Value>, Failure> {
-    update(room, Path("1".into()), body).await
+    let mut data = body.0;
+    if let Some(fields) = data.as_object_mut() {
+        fields.retain(|k, _| matches!(k.as_str(), "avatar" | "username"));
+    }
+    let _ = update(room.clone(), Path("1".into()), Json(data)).await?;
+    Ok(Json(room.0.profile("1")))
 }
 
 pub async fn pending(State(room): State<Room>) -> Json<Value> {

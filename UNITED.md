@@ -1,34 +1,20 @@
 ![The VaidCord heroine and robot trace three API routes](docs/assets/routegen.webp)
 
-[VaidCord](README.md) · [Local setup](docs/local.md) · [Rust reactions](docs/reactions.md) · [REST models](tools/RESOURCES.md)
+[VaidCord](README.md) · [Local setup](docs/local.md) · [Reactions](docs/reactions.md) · [REST models](tools/RESOURCES.md)
 
-# VaidCord — Unified Documentation
+# SDK architecture
 
-VaidCord is a high-performance Discord framework available for three host
-languages from a single repository:
+[Start with a runnable example](docs/README.md) or [compare REST methods](tools/COVERAGE.md#rest-methods).
 
-| SDK         | Path              | Status   |
-|-------------|-------------------|----------|
-| Python      | `vaidcord-py/`    | Beta     |
-| Rust        | `vaidcord-rust/`  | Beta     |
-| Go          | `vaidcord-go/`    | Beta     |
-
-**TypeScript is planned after Go.** Target Bun 1.4.4 or newer for the runtime,
-package manager and test runner. Check the minimum version and the latest
-stable Bun in CI. Before publishing speed comparisons, run each client
-against the same [local stage](docs/local.md) with identical concurrency
-and payloads. Report cold start separately from warm request latency
-(p50 and p95), throughput and peak memory.
-
-This document is the single point of truth for the framework's architecture
-and conventions. Each section ends with quick links to the more detailed,
-language-specific docs in the respective subproject.
+Python, Rust and Go implement the bot runtime described below. The
+[TypeScript preview](vaidcord-ts/README.md) shares the REST generator and MockCord
+with the other SDKs. It runs on Bun 1.4.4+ and has no production Gateway yet.
 
 ---
 
 ## 1. Mental model
 
-Every SDK exposes the same conceptual layers:
+The Python, Rust and Go bot runtimes share these layers.
 
 1. **Gateway** — websocket pipe to Discord. Speaks opcodes, sequence ids,
    IDENTIFY/RESUME, heartbeats, sharding.
@@ -282,7 +268,7 @@ deterministic.
 
 ## 7. Cross-language contract guarantees
 
-The three SDKs intentionally share these guarantees:
+The contracts below apply to Python, Rust and Go.
 
 * **Filter ordering.** Filters run in the order written; the first reject
   short-circuits the route. Handlers run only when every filter passes.
@@ -302,8 +288,8 @@ The three SDKs intentionally share these guarantees:
   4014, 4016, 4017}, rejoin {4006, 4009}, resume otherwise).
 * **Voice DAVE compatibility.** All three SDKs use the same opcode
   numeric values and treat close code 4017 as "DAVE required but
-  unavailable". The Python SDK ships a working reference backend; Rust and
-  Go expose the constants and configuration carriers.
+  unavailable". Python has a native adapter and Rust supports DAVE v1 with the voice feature.
+  Go exposes configuration and constants without a bundled MLS backend.
 
 ---
 

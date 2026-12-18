@@ -351,6 +351,16 @@ class APIClient(GeneratedRoutes):
     async def fetch_guild(self, guild_id: int) -> dict[str, Any]:
         return await self.get(f"/guilds/{guild_id}")
 
+    async def get_guild_new_member_welcome(self, guild_id: int) -> dict[str, Any]:
+        """Read the guild welcome settings. An empty response means none are configured."""
+        return await self.get(f"/guilds/{guild_id}/new-member-welcome")
+
+    async def bulk_update_lobby_members(
+        self, lobby_id: int, members: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Send the member list as the JSON request body."""
+        return await self.post(f"/lobbies/{lobby_id}/members/bulk", json=members)
+
     async def fetch_guild_preview(self, guild_id: int) -> dict[str, Any]:
         return await self.get(f"/guilds/{guild_id}/preview")
 
