@@ -68,6 +68,22 @@ pub struct MessagePayload {
 }
 
 impl MessagePayload {
+    /// Prompt with key:yes and key:no buttons and no mention notifications.
+    pub fn confirm(text: impl Into<String>, key: &str) -> Result<Self, &'static str> {
+        if key.trim().is_empty() || key.encode_utf16().count() > 96 {
+            return Err("expected a key of 1–96 UTF-16 units");
+        }
+        let mut payload = Self::text(text);
+        payload.allowed_mentions = Some(serde_json::json!({"parse":[]}));
+        payload
+            .components
+            .push(serde_json::json!({"type":1,"components":[
+                {"type":2,"style":3,"label":"Confirm","custom_id":format!("{key}:yes")},
+                {"type":2,"style":2,"label":"Cancel","custom_id":format!("{key}:no")}
+            ]}));
+        Ok(payload)
+    }
+
     pub fn text(content: impl Into<String>) -> Self {
         Self {
             content: Some(content.into()),
@@ -82,6 +98,14 @@ impl MessagePayload {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn confirmation_keys() {
+        let p = MessagePayload::confirm("Join?", "room").unwrap();
+        assert_eq!(p.components[0]["components"][0]["custom_id"], "room:yes");
+        assert_eq!(p.components[0]["components"][1]["custom_id"], "room:no");
+        assert!(MessagePayload::confirm("Join?", &"🎵".repeat(49)).is_err());
+    }
 
     #[test]
     fn message_payload_omits_empty_fields() {

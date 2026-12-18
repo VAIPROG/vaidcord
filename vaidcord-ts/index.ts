@@ -1,6 +1,47 @@
 export type Mode = "MOCK" | "PROD";
 
-export interface Message {
+export interface Embed {
+  title?: string;
+  description?: string;
+  color?: number;
+  fields?: { name: string; value: string; inline?: boolean }[];
+}
+
+export interface Button {
+  type: 2;
+  label: string;
+  custom_id: string;
+  style: 1 | 2 | 3 | 4;
+  disabled?: boolean;
+}
+
+export function button(label: string, customId: string, style: Button["style"] = 1): Button {
+  if (!label.trim() || label.length > 80 || !customId.trim() || customId.length > 100)
+    throw new RangeError("Expected a label of 1–80 characters and a custom ID of 1–100");
+  return { type: 2, label, custom_id: customId, style };
+}
+
+export function actionRow(...buttons: Button[]) {
+  if (!buttons.length || buttons.length > 5) throw new RangeError("Expected 1–5 buttons");
+  return { type: 1 as const, components: buttons };
+}
+
+export interface MessagePayload {
+  content?: string;
+  embeds?: Embed[];
+  components?: ReturnType<typeof actionRow>[];
+}
+
+export interface ButtonInteraction {
+  id: string;
+  token: string;
+  type: 3;
+  data: { component_type: 2; custom_id: string };
+  message: Message;
+  member: { user: Message["author"] };
+}
+
+export interface Message extends MessagePayload {
   id: string;
   channel_id: string;
   content: string;
@@ -58,18 +99,23 @@ export class Client {
     }
   }
 
-  async #messages<T>(channel: string, method: "GET" | "PATCH" | "POST" | "DELETE", content?: string, id?: string): Promise<T> {
+  async #messages<T>(channel: string, method: "GET" | "PATCH" | "POST" | "DELETE", content?: string | MessagePayload, id?: string): Promise<T> {
     if (!/^[0-9]+$/.test(channel)) throw new Error("Invalid channel ID");
     if (id !== undefined && !/^[0-9]+$/.test(id)) throw new Error("Invalid message ID");
     const suffix = id === undefined ? "" : "/" + id;
-    return this.#request<T>("/channels/" + channel + "/messages" + suffix, method, content);
+    const data = content === undefined ? undefined : this.#payload(content);
+    return this.#request<T>("/channels/" + channel + "/messages" + suffix, method, data);
   }
 
-  async #request<T>(path: string, method: string, content?: string): Promise<T> {
+  #payload(message: string | MessagePayload) {
+    return { ...(typeof message === "string" ? { content: message } : message), allowed_mentions: { parse: [] } };
+  }
+
+  async #request<T>(path: string, method: string, body?: object): Promise<T> {
     const res = await fetch(this.#base + path, {
       method,
       headers: { Authorization: "Bot " + this.#token, "Content-Type": "application/json" },
-      body: content === undefined ? undefined : JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
@@ -144,7 +190,14 @@ export class Client {
     }
   }
 
-  sendMessage(channel: string, content: string) {
+  respond(interaction: Pick<ButtonInteraction, "id" | "token">, reply: string | MessagePayload) {
+    if (!/^\d+$/.test(interaction.id) || !/^[A-Za-z0-9._-]+$/.test(interaction.token) || /^\.{1,2}$/.test(interaction.token))
+      throw new Error("Invalid interaction");
+    const data = this.#payload(reply);
+    return this.#request<void>(`/interactions/${interaction.id}/${interaction.token}/callback`, "POST", { type: 4, data });
+  }
+
+  sendMessage(channel: string, content: string | MessagePayload) {
     return this.#messages<Message>(channel, "POST", content);
   }
 
@@ -156,7 +209,7 @@ export class Client {
     return this.#messages<Message>(channel, "GET", undefined, id);
   }
 
-  editMessage(channel: string, id: string, content: string) {
+  editMessage(channel: string, id: string, content: string | MessagePayload) {
     return this.#messages<Message>(channel, "PATCH", content, id);
   }
 
@@ -169,16 +222,22 @@ export class Client {
 export class MockCord {
   readonly api = new Client("MOCK");
 
-  async #post<T>(action: "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>): Promise<T> {
+  async #post<T>(action: "click" | "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>, signal = AbortSignal.timeout(10000)): Promise<T> {
     const response = await fetch("http://127.0.0.1:18081/api/v10/mock/" + action, {
       method: data ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
       redirect: "error",
-      signal: AbortSignal.timeout(10000),
+      signal,
     });
     if (!response.ok) throw new Error("MockCord status " + response.status);
     return (await response.json()) as T;
+  }
+
+  clickButton(message: Pick<Message, "channel_id" | "id">, customId: string, user = "2") {
+    return this.#post<ButtonInteraction>("click", {
+      channel_id: message.channel_id, message_id: message.id, custom_id: customId, user_id: user,
+    });
   }
 
   injectMessage(channel: string, user: string, content: string) {
@@ -199,8 +258,27 @@ export class MockCord {
     });
   }
 
-  events() {
-    return this.#post<Array<{id: number; time: number; type: string; data: Record<string, unknown>}>>("events");
+  /** Match the newest retained click for a prompt, including clicks before polling started. */
+  async waitForButton(
+    message: Pick<Message, "id" | "channel_id">,
+    { user, customId, timeout = 10000 }: { user?: string; customId?: string; timeout?: number } = {},
+  ): Promise<ButtonInteraction> {
+    const signal = AbortSignal.timeout(timeout);
+    while (true) {
+      signal.throwIfAborted();
+      for (const event of await this.events(signal)) {
+        if (event.type !== "INTERACTION_CREATE") continue;
+        const click = event.data as unknown as ButtonInteraction;
+        if (click.type === 3 && click.data.component_type === 2 && click.message.id === message.id &&
+            click.message.channel_id === message.channel_id && (user === undefined || click.member.user.id === user) &&
+            (customId === undefined || click.data.custom_id === customId)) return click;
+      }
+      await Bun.sleep(Math.min(100, timeout));
+    }
+  }
+
+  events(signal?: AbortSignal) {
+    return this.#post<Array<{id: number; time: number; type: string; data: Record<string, unknown>}>>("events", undefined, signal);
   }
 
   dropConnection(onConnect = false) {
@@ -228,4 +306,13 @@ export interface StateReport {
   scope: "member" | "user" | "channel" | "guild";
   before: string | null;
   after: string | null;
+}
+
+/** A two-button prompt. Route the response by its ":yes" or ":no" suffix. */
+export function confirm(text: string, key: string): MessagePayload {
+  if (!key.trim() || key.length > 96) throw new RangeError("Expected a key of 1–96 UTF-16 units");
+  return {
+    content: text,
+    components: [actionRow(button("Confirm", key + ":yes", 3), button("Cancel", key + ":no", 2))],
+  };
 }

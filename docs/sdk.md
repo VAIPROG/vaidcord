@@ -7,6 +7,44 @@
 Python and Rust use snake_case. Go exports the same words in
 PascalCase and takes a context as the first argument for network calls.
 
+## Ask for confirmation
+
+Give each prompt a key of 1–96 UTF-16 units. All four helpers create a green
+**Confirm** button and a secondary **Cancel** button. For the key `lounge`,
+route `lounge:yes` and `lounge:no`. Check the user and message ID before acting
+on a click. Anyone who can see the message can press a button.
+
+| SDK | Build the message | Click in MockCord as user 42 |
+|---|---|---|
+| Python | `from vaidcord import confirm` then `confirm("Join?", "lounge")` | `await api.click_button(123, int(sent["id"]), "lounge:yes", user_id=42)` |
+| Rust | `MessagePayload::confirm("Join?", "lounge")?` | `mock.click_button(123, sent.id.parse()?, "lounge:yes", 42).await?` |
+| Go | `prompt, err := vaidcord.Confirm("Join?", "lounge")` | `mock.ClickButton(ctx, "123", sent.ID, "lounge:yes", "42")` |
+| TypeScript | `confirm("Join?", "lounge")` | `await mock.clickButton(sent, "lounge:yes", "42")` |
+
+For custom labels and embeds, build the message directly. This Bun example waits
+for user 42 to click **Reserve** in [MockCord](../mockcord/README.md#try-a-button-in-the-browser).
+
+```ts
+import { MockCord, actionRow, button } from "./vaidcord-ts/index";
+
+const mock = new MockCord();
+const sent = await mock.api.sendMessage("123", {
+  embeds: [{ title: "Friday voice check", color: 0x9268ff }],
+  components: [actionRow(button("Reserve", "friday:reserve", 3))],
+});
+const click = await mock.waitForButton(sent, {
+  user: "42", customId: "friday:reserve", timeout: 60_000,
+});
+await mock.api.respond(click, "Seat reserved.");
+```
+
+Use a fresh prompt for each wait. Bun polls the 100 most recent local events and
+returns the newest match, including one that arrived before polling began.
+It does not consume the event. A second response to the same click fails.
+The wait helper only works with MockCord. See complete examples for
+[Bun](../vaidcord-ts/examples/confirm.ts), [Rust](../vaidcord-rust/examples/mockcord.rs)
+and [Go](../vaidcord-go/examples/mockcord/main.go).
+
 ## Split a bot into feature modules
 
 Try a meetup in one channel. Send `!join` twice, then `!count`. You should

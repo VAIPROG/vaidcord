@@ -106,6 +106,15 @@ class MockCordClient(APIClient):
             "channel_id": str(channel_id), "user_id": str(user_id), "content": content,
         })
 
+    async def click_button(
+        self, channel_id: int, message_id: int, custom_id: str, *, user_id: int = 2,
+    ) -> dict[str, Any]:
+        """Click a stored button and dispatch INTERACTION_CREATE to connected bots."""
+        return await self.post("/mock/click", json={
+            "channel_id": str(channel_id), "message_id": str(message_id),
+            "custom_id": custom_id, "user_id": str(user_id),
+        })
+
     async def reset_channel(self, channel_id: int) -> int:
         result = await self.post("/mock/reset", json={"channel_id": str(channel_id)})
         return int(result["removed"])

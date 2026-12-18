@@ -83,13 +83,13 @@ dialog::backdrop{background:#0009}
 dialog input{width:100%;margin:7px 0 14px}
 dialog h2{margin:0 0 16px}
 dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
-#toggle{display:none}
+
 @media(max-width:1080px){body{grid-template-columns:62px 192px minmax(0,1fr)}#panel{display:none;position:fixed;inset:0 0 0 auto;width:min(330px,100%);box-shadow:-8px 0 30px #0005}#panel.open{display:flex}#toggle{display:flex;margin-left:auto}}
 @media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}nav,aside header,aside h3,footer,main header small{display:none}aside{flex-direction:row;flex-wrap:wrap;padding:5px}aside button{font-size:13px;margin:0;padding:5px}article{gap:10px}}
-[hidden],#hide{display:none!important}
+[hidden]{display:none!important}
 #log{font-size:13px;color:var(--soft)}
 #self strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:118px}
-@media(max-width:1080px){#hide{display:block!important}}
+
 #tabs{display:flex;padding:5px 10px 0;gap:12px;border-bottom:1px solid #1f2023}
 #tabs button{font-size:14px;color:var(--soft);border-radius:0}
 #tabs [aria-pressed=true]{color:white;border-bottom:2px solid var(--accent)}
@@ -111,25 +111,31 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 #steps input{grid-column:2/-1;background:#1e1f22}
 #steps .expected{font:12px monospace;color:#b6bdff}
 </style>
+<link rel="stylesheet" href="/appearance.css">
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
 <symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
 <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
 <symbol id="user" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-2q0-5 7-5t7 5v2M20 8v6m-3-3h6"/></symbol>
 </svg>
-<nav><img alt="MockCord" src="/favicon.svg"><hr><button id="add" title="New test profile"><svg><use href="#user"/></svg></button></nav>
+<div id="bar"><span>MockCord</span></div>
+<nav><button id="home" title="Test profiles" aria-label="Test profiles"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20q0-6 7-6t7 6M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5"/></svg></button><hr>
+<button id="guild" title="MockCord" aria-label="MockCord"><img alt="" src="/favicon.svg"></button><button id="add" title="New test profile"><svg><use href="#user"/></svg></button></nav>
 <aside>
 <header>MockCord <small id="status">Local</small></header>
-<h3>⌄　Text channels</h3>
+<div id="shortcuts"><button id="backChat"><svg><use href="#hash"/></svg>Back to chat</button><h3>Send as</h3><div></div></div>
+<button id="inspectLink"><svg><use href="#pulse"/></svg>Event inspector</button>
+<button id="scenarioLink"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 9l5 3-5 3z"/></svg>Scenario runner</button>
+<hr><h3>⌄　Text channels</h3>
 <button data-channel="123" class="selected" aria-pressed="true"><svg><use href="#hash"/></svg>general</button>
 <button data-channel="124" aria-pressed="false"><svg><use href="#hash"/></svg>scenarios</button>
 <h3>⌄　Voice channels</h3>
 <button id="join"><svg><use href="#sound"/></svg><span>Join lounge</span></button>
 <button id="tone" hidden>Send test tone</button>
-<footer><button id="self"></button></footer>
+<footer><button id="self"></button><button id="gear" aria-label="Appearance" title="Appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M9 4l1-2h4l1 2 3 2 3 1 1 4-2 2-1 3 1 2-4 3-3-1h-2l-3 1-4-3 1-3-2-3-1-1 1-4 3-1z"/></svg></button></footer>
 </aside>
 <main>
-<header><svg><use href="#hash"/></svg><span id="channel">general</span><small id="room">Guild 999　/　Channel 123</small><button id="toggle" aria-label="Inspector"><svg><use href="#pulse"/></svg></button></header>
+<header><svg><use href="#hash"/></svg><span id="channel">general</span><small id="room">Guild 999　/　Channel 123</small><input id="find" aria-label="Search loaded messages" type="search" placeholder="Search"><button id="toggle" title="Event inspector" aria-label="Inspector"><svg><use href="#pulse"/></svg></button></header>
 <section id="feed">
 <div id="intro"><svg><use href="#hash"/></svg><h1>Welcome to #general</h1>
 <p>Send a message here or from your SDK. Try **bold** or `code`.</p></div>
@@ -138,6 +144,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <div id="warning" role="alert"></div>
 <form><input maxlength="2000" required placeholder="Message #general" aria-label="Message" autocomplete="off"><button aria-label="Send"><svg viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 3-9zm3 9h15"/></svg></button></form>
 </main>
+<section id="profiles"><h3>Test profiles</h3><div id="members"></div><button id="newuser">＋ New profile</button></section>
 <section id="panel">
 <header><svg><use href="#pulse"/></svg>Event inspector <button id="pause">Pause</button><button id="hide" aria-label="Close inspector">✕</button></header>
 <div id="tabs"><button id="eventsTab" aria-pressed="true">Events</button><button id="scenarioTab" aria-pressed="false">Scenario</button></div>
@@ -157,10 +164,10 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 </div>
 </template>
 </section>
-<div class="tools"><select id="kind" aria-label="Filter events"><option value="">All events</option><option>MESSAGE</option><option>REST</option><option>GATEWAY</option><option>USER</option><option>FAULT</option><option>FSM</option></select><button id="clear">Clear view</button></div>
+<div class="tools"><select id="kind" aria-label="Filter events"><option value="">All events</option><option>MESSAGE</option><option>INTERACTION</option><option>REST</option><option>GATEWAY</option><option>USER</option><option>FAULT</option><option>FSM</option></select><button id="clear">Clear view</button></div>
 <div id="log"></div>
 <div id="actions"><button id="drop">Drop Gateway</button><select id="statusCode" aria-label="Error code"><option>429</option><option>403</option><option>500</option><option>503</option></select><button id="fail">Fail next REST</button><button id="indexDelay">Delay next search</button><button id="undo">Clear faults</button><output></output></div>
-<div id="profiles"><h3>Test profiles</h3><div id="members"></div><button id="newuser">＋ New profile</button></div>
+
 </section>
 <dialog><h2>Edit profile</h2><div id="preview"></div>
 <label for="uid">User ID</label><input id="uid" inputmode="numeric">
@@ -168,6 +175,19 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <label for="file">Avatar · PNG, JPEG or WebP · 128 KiB</label><input id="file" type="file" accept="image/png,image/jpeg,image/webp">
 <div id="problem" role="alert"></div>
 <button id="use">Send as</button><button id="save">Save</button><button id="remove">Reset avatar</button><button id="cancel">Cancel</button></dialog>
+<dialog id="appearance"><h2>Appearance</h2>
+<label for="themeUrl">Theme CSS · HTTPS</label>
+<input id="themeUrl" type="url" placeholder="https://…/theme.css" autocomplete="off">
+<p>Import colors and a local font from a trusted theme. Remote rules, images and scripts are ignored.</p>
+<button id="system">Use system24</button><button id="apply">Apply URL</button>
+<div id="themeState" role="status"></div>
+<button id="resetTheme">Restore default</button><button id="done">Done</button></dialog>
+<section id="directory" hidden>
+<header>Test profiles<button id="all" aria-pressed="true">All</button><button id="people" aria-pressed="false">Users</button><button id="create">New profile</button></header>
+<div id="contacts"><input id="query" type="search" placeholder="Search profiles" aria-label="Search profiles"><h3></h3><div id="list"></div></div>
+<section id="activity"><h2>Recent activity</h2><div></div></section>
+</section>
+<script src="/appearance.js"></script>
 <script>
 const $ = selector => document.querySelector(selector)
 let actor = '2', profiles = [], paused = false, cutoff = 0, latest = [], lastLog, lastProfiles
@@ -200,10 +220,19 @@ function roster(users) {
   profiles=users
   lastProfiles=JSON.stringify(users)
   pick(users.find(u=>u.id===actor)||users[1])
+  directory()
+  $('#shortcuts div').replaceChildren(...users.filter(u => !u.bot).map(user=>{
+    const btn=node('button','')
+    btn.append(avatar(user),user.username)
+    btn.onclick=()=>{pick(user);$('#guild').click();$('form input').focus()}
+    return btn
+  }))
+  $('#profiles h3').textContent='Test profiles — '+users.length
   $('#members').replaceChildren(...users.map(user=>{
     const btn=document.createElement('button'), id=document.createElement('small')
     btn.className='person'
-    id.textContent=user.bot?'BOT':user.id
+    id.textContent=user.bot?'APP':'#'+user.id
+    if(user.bot)id.className='badge'
     btn.append(avatar(user),user.username,id)
     btn.onclick=()=>edit(user)
     return btn
@@ -219,7 +248,7 @@ function edit(user) {
   $('#preview').replaceChildren(avatar(user||{username:'?'}))
   $('#file').value=''
   $('#use').hidden=!user||user.bot
-  $('#use').onclick=()=>{pick(user); $('dialog').close();$('#panel').classList.remove('open')}
+  $('#use').onclick=()=>{pick(user); $('#guild').click(); $('dialog').close();$('#panel').classList.remove('open')}
   $('dialog').showModal()
 }
 $('#add').onclick=$('#newuser').onclick=()=>edit()
@@ -288,13 +317,14 @@ async function inspect(){
   if ($('#panel').classList.contains('editing')) await updateStates()
   if(paused)return
   latest=await request('events')
+  activity()
   if((latest[0]?.id||0)<cutoff)cutoff=0
   draw()
 }
 $('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'Resume':'Pause'}
 $('#clear').onclick=()=>{cutoff=latest[0]?.id||0;draw()}
 $('#kind').onchange=draw
-$('#toggle').onclick=()=>$('#panel').classList.add('open')
+initAppearance()
 $('#hide').onclick=()=>$('#panel').classList.remove('open')
 async function fault(data,text){
   try{await request('fault',data);$('output').textContent=text;await inspect()}
@@ -314,6 +344,7 @@ for (const button of document.querySelectorAll('[data-channel]')) {
       item.classList.toggle('selected', item === button)
       item.setAttribute('aria-pressed', String(item === button))
     }
+    $('#find').value=''
     $('#channel').textContent = name
     $('#room').textContent = 'Guild 999　/　Channel ' + id
     $('h1').textContent = 'Welcome to #' + name
@@ -332,7 +363,7 @@ function render(m) {
   row.innerHTML='<div><b></b><p></p></div>'
   row.prepend(avatar(m.author))
   row.querySelector('b').textContent=m.author.username
-  if(m.author.bot) row.querySelector('b').insertAdjacentHTML('afterend','<small class="badge">BOT</small>')
+  if(m.author.bot) row.querySelector('b').insertAdjacentHTML('afterend','<small class="badge">APP</small>')
   const id=document.createElement('small')
   id.textContent='ID '+m.author.id
   row.querySelector('p').before(id)
@@ -344,6 +375,7 @@ function render(m) {
     span.textContent = part.slice(n,-n)
     p.append(span)
   }
+  renderRich(row.lastChild,m)
   return row
 }
 async function refresh() {
@@ -357,6 +389,7 @@ async function refresh() {
     last = key
     const feed = $('#feed'), end = feed.scrollHeight-feed.scrollTop-feed.clientHeight < 40
     $('#messages').replaceChildren(...rows.reverse().map(render))
+    filterChat()
     if (end) feed.scrollTop = feed.scrollHeight
   } catch { $('#status').textContent = 'Offline' }
 }

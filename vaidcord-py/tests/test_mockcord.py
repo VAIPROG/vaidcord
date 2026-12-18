@@ -192,3 +192,34 @@ async def test_guild_search_with_repeated_ids():
         )
         assert result["total_results"] == 2
         assert result["messages"][0][0]["id"] == match["id"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_confirmation_gateway():
+    from vaidcord import confirm
+
+    mock = MockCord(os.environ["MOCKCORD_BIN"])
+
+    @mock.dispatch
+    async def scenario(api):
+        with pytest.raises(ValueError):
+            confirm("Join?", "🎵" * 49)
+        async with aiohttp.ClientSession() as session:
+            async with session.ws_connect("http://127.0.0.1:18081/gateway") as socket:
+                assert (await socket.receive_json(timeout=2))["op"] == 10
+                await socket.send_json({"op": 2, "d": {"token": "local", "intents": 0}})
+                assert (await socket.receive_json(timeout=2))["t"] == "READY"
+                message = await api.send_message(123, confirm("Join?", "room"))
+                assert (await socket.receive_json(timeout=2))["t"] == "MESSAGE_CREATE"
+                click = await api.click_button(123, int(message["id"]), "room:yes", user_id=42)
+                event = await socket.receive_json(timeout=2)
+                assert event["t"] == "INTERACTION_CREATE"
+                assert event["d"] == click
+                assert click["member"]["user"]["id"] == "42"
+                await api.create_interaction_response(
+                    int(click["id"]), click["token"], {"type": 4, "data": {"content": "Joined!"}},
+                )
+                assert (await socket.receive_json(timeout=2))["d"]["content"] == "Joined!"
+
+    await scenario()

@@ -1,6 +1,6 @@
 # MockCord preview
 
-![Local chat with two participants and the test tone control](../docs/assets/mockcord.png)
+![Chat with an embed and clickable buttons](../docs/assets/mockcord.png)
 
 From the repository root, run `cargo run --locked --manifest-path mockcord/Cargo.toml`.
 Open http://127.0.0.1:18081 in two tabs. Join the lounge in both, then
@@ -71,6 +71,49 @@ asyncio.run(check())
 
 The decorator controls process lifetime and injects a REST client.
 Use `async with mock as api` for the same lifecycle inside a larger test.
+
+## Try a button in the browser
+
+Start MockCord, then run `bun vaidcord-ts/examples/confirm.ts` from the repository root.
+Open **#general** and press **Confirm** or **Cancel** within a minute.
+The example replies in the same channel and removes the buttons. Open **Event inspector**
+and select **INTERACTION** to see the custom ID and the user who clicked.
+
+A click on a stored, enabled bot button emits `INTERACTION_CREATE` (type 3).
+The mock accepts a single public type 4 response per click. It retains the last
+100 interaction IDs in memory and does not enforce Discord's response deadline.
+The token in this local event is synthetic. There are no private replies, deferred
+callbacks, link buttons or select menus in this path.
+
+You can send up to ten embeds and five rows of up to five labeled buttons (styles 1–4).
+The chat renders titles, descriptions, colors and fields. To remove buttons,
+edit the message with `components: []` and keep some content or an embed.
+See [confirmation helpers in four SDKs](../docs/sdk.md#ask-for-confirmation).
+
+## Profiles and appearance
+
+Click the people icon above the server to search profiles, switch senders or view
+recent messages and clicks. The channel search filters loaded messages only.
+
+![Local test profiles and recent events](../docs/assets/mockcord-profiles.png)
+
+Open the gear beside your name and choose **Use system24**, or paste an HTTPS
+link to a theme CSS file and select **Apply URL**. The [system24 repository](https://github.com/refact0r/system24)
+and its build link resolve to the theme's configuration file. GitHub file links
+work too. **Restore default** removes the saved settings.
+
+![MockCord with system24 colors and a monospace font](../docs/assets/mockcord-system24.png)
+
+Use public links you trust. Your browser contacts the host directly without cookies
+or a referrer. The host must permit CORS and return at most 512 KiB without redirects.
+The URL and resolved settings stay in local storage. Reloading uses the saved values
+without fetching CSS again. Avoid signed links and private URLs.
+
+The importer reads flat color variables such as `--bg-4`, `--text-1`, `--accent-3`
+and simple `var(--name)` aliases. It tries the local `--font` family with a monospace
+fallback. Discord-specific selectors, layout rules, web fonts and imports are ignored.
+For a browser smoke test, install Playwright and Chromium, start a fresh server and
+run `python mockcord/tests/appearance.py`.
 
 ## Protocol limits
 

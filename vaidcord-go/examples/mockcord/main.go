@@ -9,6 +9,24 @@ import (
 func main() {
 	ctx := context.Background()
 	mock := vaidcord.NewMockCord()
+	prompt, err := vaidcord.Confirm("Join the lounge?", "lounge")
+	if err != nil {
+		log.Fatal(err)
+	}
+	message, err := mock.API().SendMessage(ctx, "124", prompt)
+	if err != nil {
+		log.Fatal(err)
+	}
+	click, err := mock.ClickButton(ctx, "124", message.ID, "lounge:yes", "42")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := mock.API().CreateInteractionResponse(ctx, click.ID, click.Token, vaidcord.InteractionResponse{
+		Type: vaidcord.InteractionResponseChannelMessageWithSource,
+		Data: &vaidcord.InteractionResponseData{Content: "Welcome!"},
+	}); err != nil {
+		log.Fatal(err)
+	}
 	guest, err := mock.InjectMessage(ctx, "124", "42", "!join")
 	if err != nil {
 		log.Fatal(err)
@@ -44,7 +62,7 @@ func main() {
 	if err := mock.API().DeleteMessage(ctx, "124", guest.ID); err != nil {
 		log.Fatal(err)
 	}
-	message, err := mock.API().SendMessage(ctx, "123", vaidcord.MessagePayload{Content: "**Go** online"})
+	message, err = mock.API().SendMessage(ctx, "123", vaidcord.MessagePayload{Content: "**Go** online"})
 	if err != nil {
 		log.Fatal(err)
 	}

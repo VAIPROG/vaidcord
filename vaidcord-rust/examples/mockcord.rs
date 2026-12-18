@@ -6,17 +6,27 @@ use vaidcord::{MessagePayload, MockCord};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mock = MockCord::new();
     let api = mock.api();
+    let prompt = MessagePayload::confirm("Join the lounge?", "lounge")?;
+    let message = api.send_message(124, &prompt).await?;
+    let click = mock
+        .click_button(124, message.id.parse()?, "lounge:yes", 42)
+        .await?;
+    api.create_interaction_response(
+        &click.id,
+        &click.token,
+        &vaidcord::InteractionResponse::message("Welcome!"),
+    )
+    .await?;
     let guest = mock.inject_message(124, 42, "!join").await?;
     assert_eq!(api.get_message(124, &guest.id).await?.author.id, "42");
     let report = mock
         .report_state(&guest, "member", None, Some("Signup:name"))
         .await?;
-    assert!(
-        mock.states()
-            .await?
-            .iter()
-            .any(|row| row.message_id == report.message_id)
-    );
+    assert!(mock
+        .states()
+        .await?
+        .iter()
+        .any(|row| row.message_id == report.message_id));
     mock.index_pending(1, 0).await?;
     let hits: Vec<_> = api
         .iter_search_hits(

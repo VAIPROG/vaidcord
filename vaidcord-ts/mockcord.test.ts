@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { Client, MockCord } from "./index";
+import { Client, MockCord, actionRow, button, confirm } from "./index";
 
 test("require explicit credentials for production", () => {
   expect(() => new Client("PROD")).toThrow();
@@ -121,4 +121,39 @@ test("wait for a pending index and stream two pages", async () => {
     await mock.clearFaults();
     for (const id of ids) await mock.api.deleteMessage("123", id);
   }
+});
+
+test("rich messages dispatch only enabled buttons and acknowledge once", async () => {
+  const mock = new MockCord();
+  const row = actionRow(button("Join", "join", 3), { ...button("Leave", "leave"), disabled: true });
+  const sent = await mock.api.sendMessage("124", { embeds: [{ title: "Lounge" }], components: [row] });
+  expect(sent.content).toBe("");
+  await expect(mock.clickButton(sent, "leave")).rejects.toThrow("400");
+  await expect(mock.clickButton(sent, "missing")).rejects.toThrow("400");
+  const event = await mock.clickButton(sent, "join", "27");
+  expect(event.member.user.id).toBe("27");
+  expect(event.data.custom_id).toBe("join");
+  expect((await mock.events()).some(e => e.type === "INTERACTION_CREATE" && e.data.id === event.id)).toBe(true);
+  await mock.api.respond(event, "Welcome!");
+  await expect(mock.api.respond(event, "Again")).rejects.toThrow("400");
+  expect((await mock.api.listMessages("124"))[0].content).toBe("Welcome!");
+  const updated = await mock.api.editMessage("124", sent.id, { components: [] });
+  expect(updated.embeds).toEqual(sent.embeds);
+  await expect(mock.clickButton(sent, "join")).rejects.toThrow("400");
+  await expect(mock.api.editMessage("124", sent.id, { embeds: [] })).rejects.toThrow("400");
+});
+
+test("confirmation keys reserve space for the suffix", () => {
+  expect(confirm("Join?", "room").components?.[0].components.map(b => b.custom_id)).toEqual(["room:yes", "room:no"]);
+  expect(() => confirm("Join?", "🎵".repeat(49))).toThrow();
+});
+
+test("wait for a particular guest's button on a fresh prompt", async () => {
+  const mock = new MockCord();
+  const sent = await mock.api.sendMessage("124", confirm("Join?", "signup"));
+  const pending = mock.waitForButton(sent, { user: "31", timeout: 2000 });
+  await mock.clickButton(sent, "signup:no", "32");
+  const accepted = await mock.clickButton(sent, "signup:yes", "31");
+  expect(await pending).toEqual(accepted);
+  await expect(mock.waitForButton(sent, { customId: "missing", timeout: 30 })).rejects.toThrow();
 });

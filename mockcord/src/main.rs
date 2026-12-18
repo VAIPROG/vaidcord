@@ -1,4 +1,5 @@
 mod control;
+mod rich;
 mod search;
 use axum::{
     Json, Router,
@@ -49,13 +50,6 @@ fn channel<'a>(
     Ok(room.messages[index].lock().unwrap())
 }
 
-fn content(body: &Value) -> Result<&str, Failure> {
-    body["content"]
-        .as_str()
-        .filter(|s| !s.trim().is_empty() && s.encode_utf16().count() <= 2000)
-        .ok_or_else(invalid)
-}
-
 async fn history(
     State(room): State<Room>,
     Path(id): Path<String>,
@@ -66,11 +60,12 @@ async fn history(
 fn insert(room: &Room, id: &str, user: &str, body: &Value) -> Result<Json<Value>, Failure> {
     static NEXT: AtomicU64 = AtomicU64::new(1000);
     let mut messages = channel(room, id)?;
-    let content = content(body)?;
+    rich::validate(body)?;
+    let content = body["content"].as_str().unwrap_or_default();
 
     let message = json!({
         "id":NEXT.fetch_add(1, Ordering::Relaxed).to_string(), "channel_id":id,"guild_id":"999",
-        "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":[],"mentions":[],
+        "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":body.get("embeds").cloned().unwrap_or(json!([])),"components":body.get("components").cloned().unwrap_or(json!([])),"mentions":[],
         "author":room.profile(user)
     });
     messages.push_front(message.clone());
@@ -159,9 +154,20 @@ async fn message(
                     "Cannot edit a message authored by another user",
                 ));
             }
-            rows[index]["content"] = json!(content(
-                &serde_json::from_slice(&body).map_err(|_| invalid())?
-            )?);
+            let patch: Value = serde_json::from_slice(&body).map_err(|_| invalid())?;
+            let mut edited = rows[index].clone();
+            let mut changed = false;
+            for key in ["content", "components", "embeds"] {
+                if let Some(value) = patch.get(key) {
+                    edited[key] = value.clone();
+                    changed = true;
+                }
+            }
+            if !changed {
+                return Err(invalid());
+            }
+            rich::validate(&edited)?;
+            rows[index] = edited;
             room.emit("MESSAGE_UPDATE", rows[index].clone());
         }
         _ => {}
@@ -217,6 +223,10 @@ async fn main() {
         .route("/api/v10/gateway/bot",get(||async{Json(json!({"url":control::URL,"shards":1,"session_start_limit":{"total":1000,"remaining":1000,"reset_after":60000,"max_concurrency":1}}))}))
         .route("/runner.js", get(|| async { ([("content-type","text/javascript")],include_str!("runner.js")) }))
         .route("/signup.json", get(|| async { ([("content-type","application/json")],include_str!("../scenarios/signup.json")) }))
+        .route("/appearance.css", get(|| async { ([("content-type","text/css")],include_str!("appearance.css")) }))
+        .route("/appearance.js", get(|| async { ([("content-type","text/javascript")],include_str!("appearance.js")) }))
+        .route("/api/v10/mock/click",post(rich::click))
+        .route("/api/v10/interactions/{id}/{token}/callback",post(rich::callback))
         .route("/scenario.js", get(|| async { ([("content-type","text/javascript")],include_str!("scenario.js")) }))
         .route("/", get(|| async { Html(include_str!("index.html")) }))
         .route(

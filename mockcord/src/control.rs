@@ -6,6 +6,7 @@ pub const URL: &str = "ws://127.0.0.1:18081/gateway";
 
 #[derive(Default)]
 pub struct Controls {
+    pub pending: VecDeque<rich::Pending>,
     log: VecDeque<Value>,
     states: VecDeque<(String, Value)>,
     profiles: HashMap<String, Value>,

@@ -79,3 +79,12 @@ func (m *MockCord) ReportState(ctx context.Context, message Message, scope FSMSc
 func (m *MockCord) IndexPending(ctx context.Context, count, retryAfter int) error {
 	return m.fault(ctx, map[string]any{"kind": "index_pending", "count": count, "retry_after": retryAfter})
 }
+
+// ClickButton dispatches a component interaction as a test user.
+func (m *MockCord) ClickButton(ctx context.Context, channel, message, customID, user string) (Interaction, error) {
+	var result Interaction
+	err := m.api.DoJSON(ctx, "POST", "/mock/click", map[string]string{
+		"channel_id": channel, "message_id": message, "custom_id": customID, "user_id": user,
+	}, &result)
+	return result, err
+}

@@ -33,6 +33,20 @@ impl MockCord {
             .await
     }
 
+    /// Dispatch a stored button as a test user.
+    pub async fn click_button(
+        &self,
+        channel: u64,
+        message: u64,
+        custom_id: &str,
+        user: u64,
+    ) -> Result<crate::Interaction, Error> {
+        let body = json!({"channel_id":channel.to_string(),"message_id":message.to_string(),"custom_id":custom_id,"user_id":user.to_string()});
+        self.0
+            .request_json(Method::POST, "/mock/click", Some(&body))
+            .await
+    }
+
     pub async fn reset_channel(&self, channel: u64) -> Result<usize, Error> {
         #[derive(serde::Deserialize)]
         struct Reset {
