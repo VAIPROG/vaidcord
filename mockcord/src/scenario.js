@@ -71,7 +71,9 @@ function loadScript(script) {
   validate(script)
   if (running || ([...steps.querySelectorAll('.text')].some(input => input.value) &&
       !confirm('Replace the current scenario?'))) return
-  document.querySelector('[data-channel="' + script.channel_id + '"]').click()
+  const target = document.querySelector('[data-channel="' + script.channel_id + '"]')
+  if (!target) throw Error("Create channel " + script.channel_id + " before running this scenario")
+  target.click()
   steps.replaceChildren()
   for (const step of script.steps) addStep(step.user_id, step.content, step.expected)
   report.textContent = 'Loaded ' + script.steps.length + ' steps. Review before running.'
@@ -134,3 +136,4 @@ $('#run').onclick = async () => {
     await updateStates().catch(() => {})
   }
 }
+window.updateStates = updateStates

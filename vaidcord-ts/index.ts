@@ -96,11 +96,11 @@ export class Client {
   readonly #base: string;
   readonly #token: string;
 
-  constructor(mode: Mode = "MOCK", token = "") {
+  constructor(mode: Mode = "MOCK", token = "", localBotId = "1") {
     this.#mode = mode;
     if (mode === "MOCK") {
       this.#base = "http://127.0.0.1:18081/api/v10";
-      this.#token = "local";
+      this.#token = localBotId === "1" ? "local" : "local-" + snowflake(localBotId);
     } else if (mode === "PROD" && token.trim()) {
       this.#base = "https://discord.com/api/v10";
       this.#token = token;
@@ -110,7 +110,7 @@ export class Client {
   }
 
   gateway(options: Omit<GatewayOptions, "mode" | "token">) {
-    return new Gateway({ ...options, mode: this.#mode, token: this.#token });
+    return new Gateway({ ...options, mode: this.#mode, token: this.#token, localBotId: this.#mode === "MOCK" ? this.#token.split("-")[1] : undefined });
   }
 
   async #messages<T>(channel: string, method: "GET" | "PATCH" | "POST" | "DELETE", content?: string | MessagePayload, id?: string): Promise<T> {
@@ -272,9 +272,20 @@ export class Client {
 
 /** Scenario controls always use loopback, independent of production clients. */
 export class MockCord {
-  readonly api = new Client("MOCK");
+  readonly api: Client;
+  constructor(readonly botId = "1") { this.api = new Client("MOCK", "", botId); }
 
-  async #post<T>(action: "wait" | "click" | "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>, signal = AbortSignal.timeout(10000)): Promise<T> {
+  async createBot(username: string) {
+    const row = await this.#post<{ id: string }>("bots", { username });
+    return new MockCord(snowflake(row.id));
+  }
+
+  async createChannel(name: string) {
+    const row = await this.api.rest.createGuildChannel("999", { name, type: 0 });
+    return snowflake(String(row?.id));
+  }
+
+  async #post<T>(action: "bots" | "wait" | "click" | "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>, signal = AbortSignal.timeout(10000)): Promise<T> {
     const response = await fetch("http://127.0.0.1:18081/api/v10/mock/" + action, {
       method: data ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },
@@ -311,7 +322,7 @@ export class MockCord {
 
   waitForReply(prompt: Pick<Message, "channel_id" | "id">, options: { content?: string; timeoutMs?: number } = {}) {
     return this.#post<Message>("wait", {
-      channel_id: prompt.channel_id, after: prompt.id, author_id: "1",
+      channel_id: prompt.channel_id, after: prompt.id, author_id: this.botId,
       content: options.content, timeout_ms: options.timeoutMs ?? 5000,
     });
   }

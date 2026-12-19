@@ -4,6 +4,7 @@ pub struct Pending {
     id: String,
     channel: String,
     acknowledged: bool,
+    app: String,
 }
 
 fn short(value: &Value, limit: usize) -> bool {
@@ -87,6 +88,9 @@ pub async fn click(
                 && s.parse::<u64>().unwrap_or_default() > 1
         })
         .ok_or_else(invalid)?;
+    if room.profile(user)["bot"] == true {
+        return Err(invalid());
+    }
     let message = channel(&room, ch)?
         .iter()
         .find(|m| m["id"] == body["message_id"] && m["author"]["bot"] == true)
@@ -103,7 +107,11 @@ pub async fn click(
         return Err(invalid());
     }
     let id = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
-    let event = json!({"id":id,"token":format!("mock-{id}"),"type":3,"version":1,"application_id":"1","guild_id":"999","channel_id":ch,
+    let app = message["author"]["id"]
+        .as_str()
+        .ok_or_else(invalid)?
+        .to_owned();
+    let event = json!({"id":id,"token":format!("mock-{id}"),"type":3,"version":1,"application_id":app,"guild_id":"999","channel_id":ch,
         "member":{"user":room.profile(user),"roles":[]},"message":message,"data":{"component_type":2,"custom_id":body["custom_id"]}});
     {
         let mut c = room.controls.lock().unwrap();
@@ -111,6 +119,7 @@ pub async fn click(
             id,
             channel: ch.into(),
             acknowledged: false,
+            app,
         });
         c.pending.truncate(100);
     }
@@ -127,7 +136,7 @@ pub async fn callback(
         return Err(invalid());
     }
     validate(&body["data"])?;
-    let ch = {
+    let (ch, app) = {
         let mut c = room.controls.lock().unwrap();
         let p = c
             .pending
@@ -142,8 +151,8 @@ pub async fn callback(
             ));
         }
         p.acknowledged = true;
-        p.channel.clone()
+        (p.channel.clone(), p.app.clone())
     };
-    let _ = insert(&room, &ch, "1", &body["data"])?;
+    let _ = insert(&room, &ch, &app, &body["data"])?;
     Ok(StatusCode::NO_CONTENT)
 }

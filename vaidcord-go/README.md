@@ -52,7 +52,7 @@ for scheduled events, soundboard, voice states, threads, emoji and moderation.
 
 ```go
 bot := vaidcord.NewBot(vaidcord.BotConfig{
-    Config:  vaidcord.Config{Token: os.Getenv("DISCORD_TOKEN")},
+    Config:  vaidcord.Config{Token: os.Getenv("DISCORD_BOT_TOKEN")},
     Intents: vaidcord.IntentsDefault | vaidcord.IntentMessageContent,
 })
 

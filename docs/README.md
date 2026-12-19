@@ -48,9 +48,7 @@ Select **Event inspector → INTERACTION**. Look for `data.custom_id` and
 event inspection, fault injection and a local audio relay. Restarting clears server data.
 If the port is busy, check whether you already have a running instance.
 
-**The Python fixture on 18080** serves sample REST responses for stages,
-templates and reactions. [Start it here](local.md#start-with-python).
-A 404 from one local server can mean the example needs the other one.
+[Browse the examples](examples.md) to choose a managed test or a shared server.
 
 **Discord** needs a real bot token, IDs and channel permissions. Switch only
 after the example works locally. [Choose the REST target](../mockcord/README.md#choose-a-rest-target).

@@ -1,4 +1,6 @@
 mod control;
+mod workspace;
+use workspace::channel;
 mod identity;
 mod rich;
 mod scenario;
@@ -27,7 +29,7 @@ use tokio::sync::broadcast;
 struct Room {
     controls: Arc<Mutex<control::Controls>>,
     bus: broadcast::Sender<Option<Value>>,
-    messages: [Arc<Mutex<VecDeque<Value>>>; 2],
+    messages: Arc<Mutex<workspace::Channels>>,
     audio: broadcast::Sender<(u64, axum::body::Bytes)>,
 }
 
@@ -40,23 +42,42 @@ fn invalid() -> Failure {
     error(StatusCode::BAD_REQUEST, 50035, "Invalid Form Body")
 }
 
-fn channel<'a>(
-    room: &'a Room,
-    id: &str,
-) -> Result<std::sync::MutexGuard<'a, VecDeque<Value>>, Failure> {
-    let index = match id {
-        "123" => 0,
-        "124" => 1,
-        _ => return Err(error(StatusCode::NOT_FOUND, 10003, "Unknown Channel")),
-    };
-    Ok(room.messages[index].lock().unwrap())
-}
-
 async fn history(
     State(room): State<Room>,
     Path(id): Path<String>,
+    axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<VecDeque<Value>>, Failure> {
-    Ok(Json(channel(&room, &id)?.clone()))
+    let number = |name: &str| {
+        query
+            .get(name)
+            .map(|v| v.parse::<u64>().map_err(|_| invalid()))
+            .transpose()
+    };
+    let (before, after, around) = (number("before")?, number("after")?, number("around")?);
+    let limit = number("limit")?.unwrap_or(100);
+    if !(1..=100).contains(&limit) || [before, after, around].into_iter().flatten().count() > 1 {
+        return Err(invalid());
+    }
+    let rows = channel(&room, &id)?;
+    let key = |m: &Value| m["id"].as_str().unwrap().parse::<u64>().unwrap();
+    let rows: Vec<_> = rows
+        .iter()
+        .filter(|m| key(m) < before.unwrap_or(u64::MAX) && key(m) > after.unwrap_or(0))
+        .collect();
+    let limit = limit as usize;
+    let end = rows.len().saturating_sub(limit);
+    let start = if after.is_some() {
+        end
+    } else if let Some(mid) = around {
+        rows.partition_point(|m| key(m) > mid)
+            .saturating_sub(limit / 2)
+            .min(end)
+    } else {
+        0
+    };
+    Ok(Json(
+        rows.into_iter().skip(start).take(limit).cloned().collect(),
+    ))
 }
 
 fn insert(room: &Room, id: &str, user: &str, body: &Value) -> Result<Json<Value>, Failure> {
@@ -84,7 +105,11 @@ fn publish(
         message["webhook_id"] = json!(id);
     }
     messages.push_front(message.clone());
-    messages.truncate(100);
+    if messages.len() > 100
+        && let Some(old) = messages.pop_back()
+    {
+        messages.forget_votes(old["id"].as_str().unwrap());
+    }
     room.emit("MESSAGE_CREATE", message.clone());
     Ok(Json(message))
 }
@@ -99,7 +124,7 @@ async fn send(
         &room,
         &id,
         if headers.contains_key("authorization") {
-            "1"
+            workspace::caller(&room, &headers)?
         } else {
             "2"
         },
@@ -109,7 +134,8 @@ async fn send(
 
 async fn inject(State(room): State<Room>, Json(body): Json<Value>) -> Result<Json<Value>, Failure> {
     let user = body["user_id"].as_str().ok_or_else(invalid)?;
-    if !user.bytes().all(|b| b.is_ascii_digit())
+    if room.profile(user)["bot"] == true
+        || !user.bytes().all(|b| b.is_ascii_digit())
         || user.starts_with('0')
         || user.parse::<u64>().unwrap_or(0) < 2
     {
@@ -126,7 +152,7 @@ async fn inject(State(room): State<Room>, Json(body): Json<Value>) -> Result<Jso
 async fn reset(State(room): State<Room>, Json(body): Json<Value>) -> Result<Json<Value>, Failure> {
     let mut messages = channel(&room, body["channel_id"].as_str().ok_or_else(invalid)?)?;
     let count = messages.len();
-    messages.clear();
+    messages.reset();
     room.record(
         "CHANNEL_RESET",
         json!({"channel_id":body["channel_id"],"removed":count}),
@@ -147,7 +173,7 @@ async fn message(
         &mid,
         method,
         if headers.contains_key("authorization") {
-            "1"
+            workspace::caller(&room, &headers)?
         } else {
             "2"
         },
@@ -174,6 +200,7 @@ fn access(
     match method {
         Method::DELETE => {
             rows.remove(index);
+            rows.forget_votes(mid);
             room.emit(
                 "MESSAGE_DELETE",
                 json!({"id":mid,"channel_id":id,"guild_id":"999"}),
@@ -239,7 +266,7 @@ async fn main() {
         .await
         .expect("MockCord requires local port 18081");
     let room = Room {
-        messages: Default::default(),
+        messages: Arc::new(Mutex::new(workspace::initial())),
         audio: broadcast::channel(32).0,
         controls: Default::default(),
         bus: broadcast::channel(128).0,
@@ -252,6 +279,12 @@ async fn main() {
         .route("/api/v10/guilds/{id}/widget.png",get(identity::widget))
         .route("/api/v10/users/@me",get(control::me).patch(control::edit_me))
         .route("/api/v10/users/{id}",get(control::public_user))
+        .route("/api/v10/guilds/{id}/channels",get(workspace::list).post(workspace::create))
+        .route("/api/v10/channels/{id}",get(workspace::manage).patch(workspace::manage).delete(workspace::manage))
+        .route("/api/v10/stage-instances/{id}",get(workspace::stage))
+        .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}/@me",axum::routing::put(workspace::reactions))
+        .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}",get(workspace::reactions).delete(workspace::reactions))
+        .route("/api/v10/mock/bots",post(workspace::bot))
         .route("/api/v10/mock/users",get(control::profiles))
         .route("/api/v10/guilds/{id}/messages/search",get(search::search))
         .route("/api/v10/mock/events",get(control::events))

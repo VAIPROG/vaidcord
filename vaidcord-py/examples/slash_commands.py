@@ -7,9 +7,9 @@ from vaidcord import Bot, BotConfig, GatewayIntent
 
 bot = Bot(
     config=BotConfig(
-        token=os.getenv("DISCORD_BOT_TOKEN") or "",
+        token=os.environ["DISCORD_BOT_TOKEN"],
         intents=GatewayIntent.default(),
-        command_dev_guild_id=1499484508611936439 # 123456789012345678,  # fast dev sync
+        command_dev_guild_id=int(os.environ["DISCORD_GUILD_ID"]),
     )
 )
 

@@ -33,6 +33,7 @@ Issues = "https://github.com/VAIPROG/vaidcord/issues"
 Documentation = "https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/docs"
 
 [project.optional-dependencies]
+examples = ["emoji>=2.14,<3", "humanize>=4.12,<5", "python-slugify>=8,<9", "rapidfuzz>=3.12,<4"]
 dev = [
     "ruff>=0.5.0",
     "pytest>=8.0.0",
@@ -150,3 +151,7 @@ module = [
 ignore_errors = false
 disallow_untyped_defs = true
 warn_return_any = true
+
+[tool.coverage.report]
+precision = 2
+fail_under = 92.5

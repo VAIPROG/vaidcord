@@ -1,30 +1,25 @@
-"""Compare normal and super votes without a Discord account."""
-
+"""Vote on the same message with two local bot identities."""
 import asyncio
+import os
 
-from vaidcord.api_client import APIClient
-from vaidcord.mock import MockDiscordServer
+from vaidcord import MockCord
 
 
-async def main() -> None:
-    server = MockDiscordServer(port=0)
-    await server.start()
-    api = APIClient("local", base_url=server.base_url)
-    try:
-        message = await api.send_message(123, {"content": "Pick a track"})
-        mid = int(message["id"])
-        await api.create_reaction(123, mid, "💜")
-        await server.inject_reaction(mid, "💜", burst=True, colors=("#a477ff",))
-        normal = await api.list_reactions(123, mid, "💜")
-        burst = await api.list_reactions(123, mid, "💜", type=1)
-        assert len(normal) == len(burst) == 1
-        assert normal[0]["id"] != burst[0]["id"]
-        print("Normal", normal[0]["username"], "Super", burst[0]["username"])
-        await api.clear_emoji(123, mid, "💜")
-        assert not await api.list_reactions(123, mid, "💜", type=1)
-    finally:
-        await api.close()
-        await server.stop()
+async def main():
+    async with MockCord(os.getenv("MOCKCORD_BIN", "mockcord")) as api:
+        guest = await api.create_bot("Orbit")
+        try:
+            sent = await api.send_message(123, {"content": "Game night?"})
+            mid = int(sent["id"])
+            for voter in (api, guest):
+                await voter.add_reaction(123, mid, "💜")
+            votes = await api.list_reactions(123, mid, "💜")
+            assert len(votes) == 2
+            print([user["username"] for user in votes])
+            await api.clear_reaction(123, mid, "💜")
+            assert not await api.list_reactions(123, mid, "💜")
+        finally:
+            await guest.close()
 
 
 if __name__ == "__main__":

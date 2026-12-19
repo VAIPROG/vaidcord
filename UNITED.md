@@ -187,38 +187,11 @@ transport and protocol hooks and still needs an MLS backend for DAVE calls.
 
 ---
 
-## 5. Mock Discord workspace
+## 5. MockCord workspace
 
-`vaidcord-py/examples/mock_server_ui.py` boots a self-hosted mock with a
-browser ops console (guild/channel sidebar, message timeline + composer,
-request inspector, gateway/chaos/rate-limit/scenario panels, live stats,
-state export/import). Use it to:
-
-* Connect a real `Bot` end-to-end: the mock serves an actual `/gateway`
-  websocket (HELLO/IDENTIFY/READY, heartbeat ACKs, RESUME with event
-  replay) and `GET /gateway/bot` points at it.
-* Inspect every REST call your bot issues, in real time.
-* Exercise failure paths: opt-in rate-limit simulation with
-  `X-RateLimit-*` headers and Discord-shaped 429s, latency/error chaos
-  injection, forced op 7/op 9 gateway events.
-* Script timed scenarios and snapshot/restore the whole simulation.
-* Switch between multiple "bot profiles" without restarting.
-
-See `vaidcord-py/docs/MOCK.md` for the endpoint and control-plane
-reference.
-
-Run:
-
-```bash
-uv run python vaidcord-py/examples/mock_server_ui.py
-# then open http://127.0.0.1:18080 in a browser
-```
-
-The mock server is intentionally network-free. Every endpoint and every
-event resolves locally so unit tests (`uv run pytest`) and CI stay
-deterministic.
-
----
+[MockCord](mockcord/README.md) owns local state, HTTP, Gateway and the browser UI.
+All four SDKs connect on loopback. Python can manage the process lifetime.
+See [local setup](docs/local.md) and [migration](vaidcord-py/docs/MOCK.md).
 
 ## 6. Filesystem / package layout per SDK
 
@@ -230,7 +203,7 @@ deterministic.
 * `src/vaidcord/types/__init__.py` — slotted typed gateway models.
 * `src/vaidcord/voice/` — voice gateway, UDP, audio, DAVE.
 * `src/vaidcord/voice/dave/` — DAVE protocol stack (see §4).
-* `src/vaidcord/mock/` — mock REST/Gateway server.
+* `src/vaidcord/mock/` — local MockCord process and client wrappers.
 * `examples/` — runnable demos (see `examples/README.md`).
 * `benchmarks/` — `router_hot_path.py`, `model_parse.py`.
 

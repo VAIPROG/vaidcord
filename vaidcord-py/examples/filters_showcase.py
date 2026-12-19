@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 
-from vaidcord import Bot, Dispatcher, Router, configure_logging
+from vaidcord import Bot, Dispatcher, Intents, Router, configure_logging
 from vaidcord.filters import BotFilter, ChatTypeFilter, CommandFilter, F, MagicData
 from vaidcord.types import ChannelType, Message, TypingStart
 
@@ -47,7 +47,7 @@ def build_dispatcher() -> Dispatcher:
 
 async def main() -> None:
     configure_logging()
-    bot = Bot(token=os.environ["DISCORD_BOT_TOKEN"])
+    bot = Bot(token=os.environ["DISCORD_BOT_TOKEN"], intents=Intents.text_commands() | Intents.GUILD_MESSAGE_TYPING)
     dp = build_dispatcher()
     await dp.start_polling(bot, drop_pending_updates=True)
 

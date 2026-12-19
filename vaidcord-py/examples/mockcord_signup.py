@@ -24,8 +24,7 @@ def build_app() -> Dispatcher:
 
     @app.on_message_state(Signup.name)
     async def name(message: Message, fsm: FSMContext) -> None:
-        await fsm.update_data(name=message.content)
-        await fsm.advance(Signup)
+        await fsm.capture(Signup, message.content)
         await message.answer("Type yes to confirm or back to change your name.")
 
     @app.on_message_state(Signup.confirm)
@@ -35,9 +34,8 @@ def build_app() -> Dispatcher:
                 await fsm.rewind(Signup)
                 await message.answer("Your name?")
             case "yes":
-                data = await fsm.get_data()
+                data = await fsm.finish()
                 await message.answer(f"Welcome {data['name']}")
-                await fsm.clear()
             case _:
                 await message.answer("Choose yes or back.")
 

@@ -9,7 +9,7 @@ pub struct Controls {
     pub pending: VecDeque<rich::Pending>,
     log: VecDeque<Value>,
     states: VecDeque<(String, Value)>,
-    profiles: HashMap<String, Value>,
+    pub(super) profiles: HashMap<String, Value>,
     images: HashMap<String, (String, Vec<u8>)>,
     seq: u64,
     drop_next: bool,
@@ -168,17 +168,16 @@ pub async fn update(
     drop(c);
     let local = user.clone();
     user.as_object_mut().unwrap().remove("bio");
-    for channel in &room.messages {
+    for channel in room.messages.lock().unwrap().values_mut() {
         for msg in channel
-            .lock()
-            .unwrap()
+            .history
             .iter_mut()
             .filter(|m| m["author"]["id"] == id)
         {
             msg["author"] = user.clone();
         }
     }
-    if id == "1" {
+    if user["bot"] == true {
         room.emit("USER_UPDATE", user.clone());
     } else {
         room.record("USER_PROFILE", user.clone());
@@ -272,6 +271,7 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
     let mut events = room.bus.subscribe();
     let mut seq = 0u64;
     let mut ready = false;
+    let mut own_id = String::from("1");
     let mut last_members: Option<std::time::Instant> = None;
     if ws
         .send(Message::Text(
@@ -297,8 +297,13 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
                     Some(1)=>json!({"op":11,"d":null}),
                     Some(2) if !ready=>{
                         ready=true;
-                        room.record("READY",json!({}));
-                        json!({"op":0,"t":"READY","d":{"v":10,"session_id":"mockcord","resume_gateway_url":URL,"user":room.profile("1"),"guilds":[],"application":{"id":"1","flags":0}}})
+                        let Ok(id)=workspace::identity(&room,frame["d"]["token"].as_str().unwrap_or_default()) else {
+                            let _=ws.send(Message::Close(Some(axum::extract::ws::CloseFrame{code:4004,reason:"Unknown local bot".into()}))).await;
+                            break
+                        };
+                        own_id=id.to_owned();
+                        room.record("READY",json!({"bot_id":id}));
+                        json!({"op":0,"t":"READY","d":{"v":10,"session_id":"mockcord","resume_gateway_url":URL,"user":room.profile(id),"guilds":[],"application":{"id":id,"flags":0}}})
                     }
                     Some(8) if ready && frame["d"]["guild_id"]=="999"=>{
                         let nonce=&frame["d"]["nonce"];
@@ -316,6 +321,8 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
                         }
                     }
                     Some(6) if !ready=>{
+                        let Ok(id)=workspace::identity(&room,frame["d"]["token"].as_str().unwrap_or_default()) else { break };
+                        own_id=id.to_owned();
                         ready=true;
                         seq=frame["d"]["seq"].as_u64().unwrap_or_default();
                         room.record("RESUMED",json!({}));
@@ -325,6 +332,8 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
                 }
             },
             event=events.recv()=>match event {
+                Ok(Some(data)) if ready && data["t"]=="INTERACTION_CREATE" && data["d"]["application_id"]!=own_id=>continue,
+                Ok(Some(data)) if ready && data["t"]=="USER_UPDATE" && data["d"]["id"]!=own_id=>continue,
                 Ok(Some(data)) if ready=>data,
                 Ok(Some(_))=>continue,
                 _=>break
@@ -368,17 +377,22 @@ pub async fn profiles(State(room): State<Room>) -> Json<Vec<Value>> {
     Json(rows)
 }
 
-pub async fn me(State(room): State<Room>) -> Json<Value> {
-    Json(room.profile("1"))
+pub async fn me(State(room): State<Room>, headers: HeaderMap) -> Result<Json<Value>, Failure> {
+    Ok(Json(room.profile(workspace::caller(&room, &headers)?)))
 }
 
-pub async fn edit_me(room: State<Room>, body: Json<Value>) -> Result<Json<Value>, Failure> {
+pub async fn edit_me(
+    room: State<Room>,
+    headers: HeaderMap,
+    body: Json<Value>,
+) -> Result<Json<Value>, Failure> {
     let mut data = body.0;
     if let Some(fields) = data.as_object_mut() {
         fields.retain(|k, _| matches!(k.as_str(), "avatar" | "username"));
     }
-    let _ = update(room.clone(), Path("1".into()), Json(data)).await?;
-    Ok(Json(room.0.profile("1")))
+    let id = workspace::caller(&room, &headers)?;
+    let _ = update(room.clone(), Path(id.into()), Json(data)).await?;
+    Ok(Json(room.0.profile(id)))
 }
 
 pub async fn pending(State(room): State<Room>) -> Json<Value> {

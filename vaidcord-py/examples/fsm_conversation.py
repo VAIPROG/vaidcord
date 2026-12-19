@@ -8,6 +8,7 @@ import os
 from vaidcord import (
     Bot,
     Dispatcher,
+    Intents,
     MemoryFSMStorage,
     Router,
     State,
@@ -20,8 +21,8 @@ from vaidcord.types import Message
 
 
 class Profile(StatesGroup):
-    ask_name = State()
-    ask_language = State()
+    name = State()
+    language = State()
 
 
 profile_router = Router(name="profile")
@@ -29,7 +30,7 @@ profile_router = Router(name="profile")
 
 @profile_router.on_message_create(CommandFilter(("profile",)))
 async def start_profile(message: Message, fsm: FSMContext) -> None:
-    await fsm.set_state(Profile.ask_name)
+    await fsm.set_state(Profile.name)
     await fsm.set_data({"user_id": message.author_id})
     await message.reply(
         "What name should I remember for you?",
@@ -37,20 +38,19 @@ async def start_profile(message: Message, fsm: FSMContext) -> None:
     )
 
 
-@profile_router.on_message_state(Profile.ask_name)
+@profile_router.on_message_state(Profile.name)
 async def capture_name(message: Message, fsm: FSMContext) -> None:
-    await fsm.update_data(name=message.content.strip())
-    await fsm.set_state(Profile.ask_language)
+    await fsm.capture(Profile, message.content.strip())
     await message.answer("What language do you use most?")
 
 
-@profile_router.on_message_state(Profile.ask_language)
+@profile_router.on_message_state(Profile.language)
 async def capture_language(message: Message, fsm: FSMContext) -> None:
-    data = await fsm.get_data()
+    await fsm.capture(Profile, message.content.strip())
+    data = await fsm.finish()
     name = data.get("name", "anonymous")
     language = message.content.strip()
     await message.answer(f"Saved profile: {name} prefers {language}.")
-    await fsm.clear()
 
 
 def build_dispatcher() -> Dispatcher:
@@ -61,7 +61,7 @@ def build_dispatcher() -> Dispatcher:
 
 async def main() -> None:
     configure_logging()
-    bot = Bot(token=os.environ["DISCORD_BOT_TOKEN"])
+    bot = Bot(token=os.environ["DISCORD_BOT_TOKEN"], intents=Intents.text_commands())
     dispatcher = build_dispatcher()
 
     await dispatcher.start_polling(bot, drop_pending_updates=True)

@@ -8,8 +8,23 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/VAIPROG/vaidcord/vaidcord-go.svg)](https://pkg.go.dev/github.com/VAIPROG/vaidcord/vaidcord-go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Write bots in Python, Rust or Go, or use the TypeScript REST client on Bun.
-[Try a local bot in your language](docs/README.md). No Discord account is required for the first example.
+Build Discord bots with Python, Rust, Go or TypeScript on Bun. This checkout targets
+**1.0.0rc1**. Try a command locally before setting up a Discord application.
+
+## Your first echo
+
+Install Rust and uv, then run these commands from the repository root.
+
+```sh
+cargo install --locked --path mockcord
+cd vaidcord-py
+uv run --locked python examples/Your_First_ECHO_bot.py
+```
+
+The bot receives `!echo hello`, checks its own reply and prints `hello`.
+[Try a modular bot or run two bots together](docs/examples.md) · [Open the browser chat](docs/local.md)
+
+![MockCord local chat with channels and bot profiles](docs/assets/mockcord.png)
 
 ## Choose an SDK
 
@@ -22,7 +37,7 @@ Write bots in Python, Rust or Go, or use the TypeScript REST client on Bun.
 
 ## Documentation
 
-- [First run and troubleshooting](docs/README.md) covers both local servers and their ports.
+- [First run and troubleshooting](docs/README.md) walks through a button interaction in all four SDKs.
 - [SDK cookbook](docs/sdk.md) compares method names across languages.
 - [REST lookup](tools/COVERAGE.md#rest-methods) maps each Discord path to its SDK methods.
 - [MockCord](mockcord/README.md) lets you switch test users, inspect events and simulate failures.

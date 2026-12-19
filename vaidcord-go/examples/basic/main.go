@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	client := vaidcord.NewClient(vaidcord.Config{Token: os.Getenv("DISCORD_TOKEN")}, nil)
+	client := vaidcord.NewClient(vaidcord.Config{Token: os.Getenv("DISCORD_BOT_TOKEN")}, nil)
 	user, err := client.GetCurrentUser(context.Background())
 	if err != nil {
 		panic(err)

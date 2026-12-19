@@ -5,6 +5,7 @@ import type { DispatchMap, DispatchName } from "./dispatch";
 export interface GatewayOptions {
   mode?: "MOCK" | "PROD";
   token?: string;
+  localBotId?: string;
   intents: number | readonly IntentName[];
   shard?: [number, number];
   onError?: (error: unknown) => void;
@@ -46,7 +47,9 @@ export class Gateway {
     if (mode !== "MOCK" && (mode !== "PROD" || !token?.trim())) throw new Error("Expected MOCK or PROD with a token");
     this.#options = { intents, shard, onError: options.onError };
     this.#base = mode === "MOCK" ? local : discord;
-    this.#token = mode === "MOCK" ? "local" : token!;
+    const id = options.localBotId;
+    if (id !== undefined && !/^[1-9][0-9]{0,19}$/.test(id)) throw new TypeError("Invalid local bot ID");
+    this.#token = mode === "MOCK" ? (id ? "local-" + id : "local") : token!;
   }
 
   on<K extends DispatchName>(name: K, handler: (data: DispatchMap[K], sequence: number) => unknown) {

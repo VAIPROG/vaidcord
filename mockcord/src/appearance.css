@@ -115,3 +115,14 @@ body:has(#directory[hidden]) #shortcuts{display:none}
 #list div{min-width:0}
 #preview{margin-bottom:10px}
 #status{color:var(--soft)}
+#channelTools{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px}
+#channelTools h2{margin:0 15px}
+#channelTools button{font-size:18px;margin-left:auto}
+#channelList{display:contents}
+#channelList button{overflow:hidden;white-space:nowrap}
+#channelList svg{flex-shrink:0}
+#newBot,#newuser,#manageChannel{color:var(--soft)}
+#createDialog .dialog-actions{display:flex;gap:10px;position:static;width:auto;padding:0;background:none;border:0;justify-content:flex-end}
+#createDialog p,#removeChannel{color:#ed8585}
+#saveCreate{background:var(--brand,#5865f2);color:white}
+#removeChannel[hidden]{display:none}

@@ -24,8 +24,7 @@ predates reaction routing.
 Start the [local server](local.md) in one terminal and leave it running.
 
 ```sh
-cd vaidcord-py
-uv run --locked python examples/local_stage.py --serve
+cargo run --locked --manifest-path mockcord/Cargo.toml
 ```
 
 From the repository root in a second terminal, run the

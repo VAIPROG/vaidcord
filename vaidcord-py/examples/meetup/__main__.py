@@ -1,10 +1,8 @@
 import argparse
 import asyncio
 import os
-from dataclasses import replace
-from unittest.mock import AsyncMock
 
-from vaidcord import Bot, create_mock_event
+from vaidcord import Bot, MockCord
 from vaidcord.bot import GatewayIntent
 
 from . import build_app
@@ -18,12 +16,10 @@ async def main(live: bool) -> None:
         await app.start_polling(bot)
         return
 
-    for text in ("!join", "!rsvp", "!count", "!leave", "!count"):
-        event = create_mock_event(content=text)
-        bot = AsyncMock(spec=Bot)
-        event.message = replace(event.message, bot=bot)
-        await app.feed_event(event)
-        print(text, "→", bot.reply.await_args.args[2])
+    async with MockCord(os.getenv("MOCKCORD_BIN", "mockcord")) as api:
+        for text in ("!join", "!rsvp", "!count", "!leave", "!count"):
+            reply = await api.ask(text, dispatcher=app)
+            print(text, "→", reply["content"])
 
 
 if __name__ == "__main__":

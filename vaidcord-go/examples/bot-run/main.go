@@ -4,7 +4,7 @@
 // backoff) and the rate-limited REST client. Routers plug in exactly like
 // they do with the bare Dispatcher.
 //
-//	DISCORD_TOKEN=... go run ./examples/bot-run
+//	DISCORD_BOT_TOKEN=... go run ./examples/bot-run
 package main
 
 import (
@@ -18,14 +18,14 @@ import (
 )
 
 func main() {
-	token := os.Getenv("DISCORD_TOKEN")
+	token := os.Getenv("DISCORD_BOT_TOKEN")
 	if token == "" {
-		log.Fatal("set DISCORD_TOKEN")
+		log.Fatal("set DISCORD_BOT_TOKEN")
 	}
 
 	bot := vaidcord.NewBot(vaidcord.BotConfig{
 		Config:  vaidcord.Config{Token: token},
-		Intents: vaidcord.IntentsDefault | vaidcord.IntentMessageContent,
+		Intents: vaidcord.IntentsTextCommands,
 		Presence: &vaidcord.PresenceUpdate{
 			Status:     "online",
 			Activities: []vaidcord.Activity{{Name: "vaidcord-go", Type: 0}},

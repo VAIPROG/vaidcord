@@ -7,11 +7,14 @@ import (
 )
 
 // MockCord keeps scenario commands on loopback even when a production client exists.
-type MockCord struct{ api *Client }
+type MockCord struct {
+	api   *Client
+	botID string
+}
 
 func NewMockCord() *MockCord {
 	config, _ := ConfigForMode("MOCK", "")
-	return &MockCord{api: NewClient(config, nil)}
+	return &MockCord{api: NewClient(config, nil), botID: "1"}
 }
 
 func (m *MockCord) API() *Client { return m.api }
@@ -111,7 +114,7 @@ func (m *MockCord) Webhook() WebhookClient { return m.api.Webhook("7", "mock-hoo
 func (m *MockCord) WaitForReply(ctx context.Context, prompt Message) (Message, error) {
 	var result Message
 	err := m.api.DoJSON(ctx, "POST", "/mock/wait", map[string]any{
-		"channel_id": prompt.ChannelID, "after": prompt.ID, "author_id": "1", "timeout_ms": 5000,
+		"channel_id": prompt.ChannelID, "after": prompt.ID, "author_id": m.botID, "timeout_ms": 5000,
 	}, &result)
 	return result, err
 }
@@ -124,3 +127,32 @@ func (m *MockCord) Ask(ctx context.Context, channel, user, content string) (Mess
 	}
 	return m.WaitForReply(ctx, prompt)
 }
+
+// CreateBot registers an independent identity on this loopback server.
+func (m *MockCord) CreateBot(ctx context.Context, name string) (*MockCord, error) {
+	var user User
+	if err := m.api.DoJSON(ctx, "POST", "/mock/bots", map[string]string{"username": name}, &user); err != nil {
+		return nil, err
+	}
+	if !validID(user.ID) {
+		return nil, errors.New("invalid bot ID")
+	}
+	config, _ := ConfigForMode("MOCK", "")
+	config.Token = "local-" + user.ID
+	return &MockCord{api: NewClient(config, nil), botID: user.ID}, nil
+}
+
+func (m *MockCord) CreateChannel(ctx context.Context, name string) (string, error) {
+	data, err := m.api.CreateGuildChannel(ctx, "999", map[string]any{"name": name, "type": 0})
+	if err != nil {
+		return "", err
+	}
+	id, _ := data["id"].(string)
+	if !validID(id) {
+		return "", errors.New("invalid channel ID")
+	}
+	return id, nil
+}
+
+// Config returns the loopback credentials for constructing a Gateway bot.
+func (m *MockCord) Config() Config { return m.api.config }

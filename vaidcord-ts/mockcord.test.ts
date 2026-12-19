@@ -180,3 +180,25 @@ test("wait for the next matching bot reply without polling", async () => {
   expect((await pending).id).toBe(sent.id);
   await expect(mock.waitForReply(sent, { timeoutMs: 10 })).rejects.toThrow("404");
 });
+
+test("two local bots have independent REST identities and Gateway READY", async () => {
+  const server = new MockCord();
+  const id = await server.createChannel("launch");
+  try {
+    const [a,b] = await Promise.all([server.createBot("Pilot"), server.createBot("Engineer")]);
+    expect(a.botId).not.toBe(b.botId);
+    const gateway = a.api.gateway({ intents: ["guilds"] });
+    const ready: string[] = [];
+    gateway.on("READY", data => { ready.push(String(data.user?.id)); gateway.stop(); });
+    await gateway.start(AbortSignal.timeout(3000));
+    expect(ready).toEqual([a.botId]);
+    const question = await server.injectMessage(id, "42", "!check");
+    await a.api.sendMessage(id, "yes");
+    const sent = await b.api.sendMessage(id, "ready");
+    expect(sent.author.id).toBe(b.botId);
+    expect((await b.waitForReply(question)).id).toBe(sent.id);
+  } finally {
+    await server.api.rest.deleteChannel(id);
+  }
+  await expect(server.api.listMessages(id)).rejects.toThrow("404");
+});

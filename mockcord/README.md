@@ -39,7 +39,24 @@ Change the mode to `PROD` only when you intend to use Discord with a
 real bot token and real channel IDs. Check errors before building a client.
 MOCK discards the supplied token and uses a fixed loopback address.
 This switch applies to REST only. Use `api.bot()` on a Python MockCordClient
-for local Gateway polling. Keep the Python mock for templates and reactions.
+for local Gateway polling.
+
+## Channels and multiple bots
+
+Click **+** beside the text channels to create a room. Use the settings in the
+channel header to rename or delete it. **New profile** creates a guest.
+**New bot** creates a local app. Use its ID to distinguish replies in the inspector.
+
+| SDK | Channel | Second client |
+|---|---|---|
+| Python | `await api.create_channel("launch")` | `await api.create_bot("Orbit")` |
+| Rust | `mock.create_channel("launch").await?` | `mock.create_bot("Orbit").await?` |
+| Go | `mock.CreateChannel(ctx, "launch")` | `mock.CreateBot(ctx, "Orbit")` |
+| TypeScript | `await mock.createChannel("launch")` | `await mock.createBot("Orbit")` |
+
+The client uses a synthetic local identity for its own messages, Gateway READY
+and button interactions. These identities provide no access control.
+[Run the shared room examples](../docs/examples.md) or [migrate Python tests](../vaidcord-py/docs/MOCK.md).
 
 ## One server per Python test
 
@@ -189,9 +206,9 @@ an empty key set and a one-pixel PNG. Keep real credentials out of MockCord.
 
 ## Protocol limits
 
-- One guild (999), channels 123 and 124 and a shared voice room. The last 100 messages per channel
+- One guild (999), up to 100 text channels including reserved 123 and 124 and a shared voice room. The last 100 messages per channel
   live in memory, newest first. GET and POST use `/api/v10/channels/{id}/messages`. Append `/{message_id}` for GET, PATCH or DELETE.
-  No pagination, attachments or authentication. Keep sensitive data out.
+  Page with `before`, `after` or `around` and `limit`. No attachments or authentication. Keep sensitive data out.
 - The page supports simple bold, inline code and strikethrough. It polls
   history. Restarting the server clears it.
 - Connect to `ws://127.0.0.1:18081/voice` and send 20 ms binary frames of

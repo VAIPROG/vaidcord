@@ -1,10 +1,10 @@
-//! Start vaidcord-py/examples/local_stage.py --serve first.
+//! Start MockCord before running this example.
 use vaidcord::{Client, Config, MessagePayload, ReactionQuery};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut config = Config::new("local");
-    config.base_url = "http://127.0.0.1:18080/api".into();
+    config.base_url = "http://127.0.0.1:18081/api".into();
     let client = Client::new(config);
     let me = client.get_current_user().await?;
     let msg = client

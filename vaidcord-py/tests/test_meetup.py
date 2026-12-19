@@ -4,7 +4,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from vaidcord import Bot, Dispatcher, Router, create_mock_event
+from vaidcord import Bot, Dispatcher, Router
+from vaidcord.types import EventType
 
 
 def test_atomic_module_registration():
@@ -27,7 +28,9 @@ async def test_meetup(monkeypatch):
     from meetup import build_app
 
     async def send(app, text, channel=1, user=1, is_bot=False):
-        event = create_mock_event(content=text)
+        event = await Bot(token="local")._parse_event(EventType.MESSAGE_CREATE, {
+            "id": "8", "channel_id": "1", "content": text, "author": {"id":"1", "username":"Guest"},
+        })
         bot = AsyncMock(spec=Bot)
         event.user = replace(event.user, id=user, bot=is_bot)
         event.channel = replace(event.channel, id=channel)

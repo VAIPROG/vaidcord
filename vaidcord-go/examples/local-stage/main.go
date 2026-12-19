@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	client := vc.NewClient(vc.Config{Token: "local", BaseURL: "http://127.0.0.1:18080/api"}, nil)
+	client := vc.NewMockCord().API()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	stage, err := client.GetStageInstanceTyped(ctx, "42")

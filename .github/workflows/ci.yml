@@ -47,6 +47,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build MockCord for Python integration tests
+        run: |
+          cargo build --locked --manifest-path ../mockcord/Cargo.toml
+          echo "MOCKCORD_BIN=$GITHUB_WORKSPACE/mockcord/target/debug/mockcord" >> "$GITHUB_ENV"
+
       - name: Install media libraries (ffmpeg, libopus)
         run: |
           sudo apt-get update -q
@@ -69,7 +75,7 @@ jobs:
         run: uv run --no-sync ruff check src tests
 
       - name: Tests (pytest)
-        run: uv run --no-sync python -m pytest -q --cov=vaidcord --cov-precision=2 --cov-fail-under=90
+        run: uv run --no-sync python -m pytest -q --cov=vaidcord --cov-precision=2 --cov-fail-under=92.5
 
   rust:
     name: Rust (cargo test + clippy)
@@ -176,7 +182,14 @@ jobs:
           cargo build --locked
       - working-directory: vaidcord-py
         run: |
-          uv sync --extra dev
+          uv sync --extra dev --extra examples
+          export MOCKCORD_BIN="$GITHUB_WORKSPACE/mockcord/target/debug/mockcord"
+          for file in Your_First_ECHO_bot Two_Bots_One_Room Byte_Bistro Slug_Shop Emoji_Translator; do
+            uv run --no-sync python "examples/$file.py"
+          done
+          for bot in typo_detective pizza_party pocket_arcade quiet_library tiny_todos moon_base meetup; do
+            uv run --no-sync python -m "examples.$bot"
+          done
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync pytest -q tests/test_mockcord.py tests/test_search.py
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python examples/mockcord_signup.py
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
@@ -189,7 +202,12 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
           bun test
-          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply)' .)
+          bun examples/Orbit_and_Tempo.ts
+          bun examples/local-stage.ts
+          (cd ../vaidcord-py && uv run --no-sync python examples/local_stage.py)
+          (cd ../vaidcord-go && go run ./examples/mission-control && go run ./examples/local-stage)
+          (cd ../vaidcord-rust && for demo in party_room local_messages local_stage local_reactions; do cargo run --locked --example "$demo"; done)
+          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply|Room)' .)
           (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
 
   npm-package:

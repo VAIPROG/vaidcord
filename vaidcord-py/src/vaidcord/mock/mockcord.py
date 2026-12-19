@@ -21,17 +21,28 @@ if TYPE_CHECKING:
 class MockCordClient(APIClient):
     """Connect to an already running local server."""
 
-    def __init__(self) -> None:
-        super().__init__("local", base_url="http://127.0.0.1:18081/api")
+    def __init__(self, bot_id: int = 1) -> None:
+        self.bot_id = int(bot_id)
+        self._local_token = "local" if bot_id == 1 else f"local-{self.bot_id}"
+        super().__init__(self._local_token, base_url="http://127.0.0.1:18081/api")
 
         self._scenario_bot: Bot | None = None
+
+    async def create_bot(self, username: str) -> MockCordClient:
+        """Return a second local client. Close it when your scenario finishes."""
+        user = await self.post("/mock/bots", json={"username": username})
+        return MockCordClient(int(user["id"]))
+
+    async def create_channel(self, name: str) -> int:
+        channel = await self.create_guild_channel(999, {"name": name, "type": 0})
+        return int(channel["id"])
 
     def bot(self) -> Bot:
         """Create a bot bound to this local REST and Gateway service."""
         from vaidcord.bot import Bot
 
         return Bot(
-            token="local", base_url="http://127.0.0.1:18081/api",
+            token=self._local_token, base_url="http://127.0.0.1:18081/api",
             gateway_url="ws://127.0.0.1:18081/gateway", auto_sync_commands=False,
         )
 
@@ -123,7 +134,7 @@ class MockCordClient(APIClient):
         """Find the first bot message after the prompt, including an already delivered reply."""
         return await self.post("/mock/wait", json={
             "channel_id": str(prompt["channel_id"]), "after": str(prompt["id"]),
-            "author_id": "1", "content": content, "timeout_ms": timeout_ms,
+            "author_id": str(self.bot_id), "content": content, "timeout_ms": timeout_ms,
         })
 
     async def inject_message(self, channel_id: int, user_id: int, content: str) -> dict[str, Any]:

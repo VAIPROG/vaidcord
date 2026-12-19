@@ -4,7 +4,7 @@
 
 # VaidCord Rust
 
-Rust SDK for VaidCord. Status: **alpha** — the core layers described in
+Rust SDK for VaidCord. Status: **1.0.0rc1 candidate** — the core layers described in
 `UNITED.md` are implemented: gateway, bot facade, router + middleware +
 dispatcher, rate-limited REST client, typed models, and voice transport
 foundations that are wire-compatible with the Python SDK.
@@ -38,7 +38,7 @@ async fn main() -> Result<(), vaidcord::Error> {
     });
 
     Bot::builder()
-        .token(std::env::var("DISCORD_TOKEN").unwrap())
+        .token(std::env::var("DISCORD_BOT_TOKEN").unwrap())
         .intents(Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT)
         .router(router)
         .run()
@@ -157,7 +157,7 @@ opus packets in and receive opus packets out.
 | [embed_preview](examples/embed_preview.rs) | Inspect an embed as JSON |
 | [gateway_updates](examples/gateway_updates.rs) | Voice state, soundboard effects and partial message edits |
 | [reaction_router](examples/reaction_router.rs) | Route normal, super and removed votes offline |
-| [local_messages](examples/local_messages.rs) | Post, edit, read and delete with the [Python mock](../docs/local.md) |
+| [local_messages](examples/local_messages.rs) | Post, edit, read and delete with the [MockCord server](../docs/local.md) |
 | [local_reactions](examples/local_reactions.rs) | Page through voters on the same mock |
 | [local_stage](examples/local_stage.rs) | Read a typed stage on the mock |
 | [pcm_stream](examples/pcm_stream.rs) | Convert short reads to 20 ms frames with `--features opus` |

@@ -126,16 +126,16 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <div id="shortcuts"><button id="backChat"><svg><use href="#hash"/></svg>Back to chat</button><h2>Send as</h2><div></div></div>
 <button id="inspectLink"><svg><use href="#pulse"/></svg>Event inspector</button>
 <button id="scenarioLink"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 9l5 3-5 3z"/></svg>Scenario runner</button>
-<hr><h2>⌄　Text channels</h2>
+<hr><div id="channelTools"><h2>⌄　Text channels</h2><button id="newChannel" title="Create channel" aria-label="Create channel">＋</button></div><div id="channelList">
 <button data-channel="123" class="selected" aria-pressed="true"><svg><use href="#hash"/></svg>general</button>
 <button data-channel="124" aria-pressed="false"><svg><use href="#hash"/></svg>scenarios</button>
-<h2>⌄　Voice channels</h2>
+</div><h2>⌄　Voice channels</h2>
 <button id="join"><svg><use href="#sound"/></svg><span>Join lounge</span></button>
 <button id="tone" hidden>Send test tone</button>
 <footer><button id="self"></button><button id="gear" aria-label="Appearance" title="Appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M9 4l1-2h4l1 2 3 2 3 1 1 4-2 2-1 3 1 2-4 3-3-1h-2l-3 1-4-3 1-3-2-3-1-1 1-4 3-1z"/></svg></button></footer>
 </aside>
 <main>
-<header><svg><use href="#hash"/></svg><span id="channel">general</span><small id="room">Guild 999　/　Channel 123</small><input id="find" aria-label="Search loaded messages" type="search" placeholder="Search"><button id="toggle" title="Event inspector" aria-label="Inspector"><svg><use href="#pulse"/></svg></button></header>
+<header><svg><use href="#hash"/></svg><span id="channel">general</span><button id="manageChannel" title="Channel settings" aria-label="Channel settings">⚙</button><small id="room">Guild 999　/　Channel 123</small><input id="find" aria-label="Search loaded messages" type="search" placeholder="Search"><button id="toggle" title="Event inspector" aria-label="Inspector"><svg><use href="#pulse"/></svg></button></header>
 <section id="feed">
 <div id="intro"><svg><use href="#hash"/></svg><h1>Welcome to #general</h1>
 <p>Send a message here or from your SDK. Try **bold** or `code`.</p></div>
@@ -144,7 +144,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <div id="warning" role="alert"></div>
 <form><input maxlength="2000" required placeholder="Message #general" aria-label="Message" autocomplete="off"><button aria-label="Send"><svg viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 3-9zm3 9h15"/></svg></button></form>
 </main>
-<section id="profiles"><h2>Test profiles</h2><div id="members"></div><button id="newuser">＋ New profile</button></section>
+<section id="profiles"><h2>Test profiles</h2><div id="members"></div><button id="newuser">＋ New profile</button><button id="newBot">＋ New bot</button></section>
 <section id="panel">
 <header><svg><use href="#pulse"/></svg>Event inspector <button id="pause">Pause</button><button id="hide" aria-label="Close inspector">✕</button></header>
 <div id="tabs"><button id="eventsTab" aria-pressed="true">Events</button><button id="scenarioTab" aria-pressed="false">Scenario</button></div>
@@ -191,6 +191,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <section id="activity"><h2>Recent activity</h2><div></div></section>
 </section>
 <script src="/appearance.js"></script>
+<dialog id="createDialog"><h2></h2><label for="newName">Name</label><input id="newName" maxlength="100" autocomplete="off"><p role="alert"></p><div class="dialog-actions"><button id="removeChannel">Delete</button><button id="cancelCreate">Cancel</button><button id="saveCreate">Create</button></div></dialog>
 <script>
 const $ = selector => document.querySelector(selector)
 let actor = '2', profiles = [], paused = false, cutoff = 0, latest = [], lastLog, lastProfiles
@@ -234,7 +235,7 @@ function roster(users) {
   $('#members').replaceChildren(...users.map(user=>{
     const btn=document.createElement('button'), id=document.createElement('small')
     btn.className='person'
-    id.textContent=user.bot?'APP':'#'+user.id
+    id.textContent=user.bot?'APP · '+user.id:'#'+user.id
     if(user.bot)id.className='badge'
     btn.append(avatar(user),user.global_name||user.username,id)
     btn.onclick=()=>edit(user)
@@ -319,7 +320,7 @@ async function inspect(){
   roster(await request('users'))
   const state = await request('fault')
   $('output').textContent = [state.connections + ' Gateway connection(s)', state.status && ('Next HTTP ' + state.status), state.drop_next && 'Drop on connect', state.index_pending && 'Search pending'].filter(Boolean).join(' · ')
-  if ($('#panel').classList.contains('editing')) await updateStates()
+  if ($('#panel').classList.contains('editing')) await window.updateStates?.()
   if(paused)return
   latest=await request('events')
   activity()
@@ -341,9 +342,9 @@ $('#indexDelay').onclick=()=>fault({kind:'index_pending',count:1,retry_after:1},
 $('#undo').onclick=()=>fault({kind:'clear'},'Pending faults cleared.')
 
 let url = '/api/v10/channels/123/messages'
-for (const button of document.querySelectorAll('[data-channel]')) {
+function bindChannel(button) {
   button.onclick = () => {
-    const id = button.dataset.channel, name = id === '123' ? 'general' : 'scenarios'
+    const id = button.dataset.channel, name = button.textContent
     url = '/api/v10/channels/' + id + '/messages'
     for (const item of document.querySelectorAll('[data-channel]')) {
       item.classList.toggle('selected', item === button)
@@ -361,6 +362,73 @@ for (const button of document.querySelectorAll('[data-channel]')) {
     refresh()
   }
 }
+let previousChannels
+async function syncChannels(select) {
+  const response = await fetch('/api/v10/guilds/999/channels')
+  if (!response.ok) throw Error('Could not load channels')
+  const rows = await response.json()
+  const key = JSON.stringify(rows)
+  if (!select && key === previousChannels) return
+  previousChannels = key
+  const active = select || url.split('/')[4]
+  const buttons = rows.map(c => {
+    const button = node('button','')
+    button.dataset.channel = c.id
+    button.innerHTML = '<svg><use href="#hash"/></svg>'
+    button.append(document.createTextNode(c.name))
+    bindChannel(button)
+    return button
+  })
+  $('#channelList').replaceChildren(...buttons)
+  const chosen = buttons.find(b=>b.dataset.channel===active) || buttons[0]
+  if (chosen.dataset.channel!==url.split('/')[4] || chosen.textContent!==$('#channel').textContent) chosen.click()
+  else {
+    for (const b of buttons) {
+      b.classList.toggle('selected',b===chosen)
+      b.setAttribute('aria-pressed',String(b===chosen))
+    }
+  }
+}
+function configure(kind) {
+  const dlg=$('#createDialog'), field=$('#newName'), id=url.split('/')[4]
+  const editing=kind==='edit', bot=kind==='bot'
+  dlg.querySelector('h2').textContent=editing?'Edit channel':bot?'Create a local bot':'Create text channel'
+  field.maxLength=bot?32:100
+  field.value=editing?$('#channel').textContent:''
+  $('#saveCreate').textContent=editing?'Save':'Create'
+  $('#removeChannel').hidden=!editing || ['123','124'].includes(id)
+  const error=dlg.querySelector('p')
+  error.textContent=''
+  async function save(remove) {
+    const name=field.value.trim()
+    if (!remove && !name) {error.textContent='Enter a name.';return}
+    if (remove && !confirm('Delete this channel and its messages?')) return
+    $('#saveCreate').disabled=true
+    try {
+      if (bot) {
+        await request('bots',{username:name})
+        roster(await request('users'))
+      } else {
+        const path=editing?'/api/v10/channels/'+id:'/api/v10/guilds/999/channels'
+        const res=await fetch(path,{method:remove?'DELETE':editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})})
+        const data=await res.json()
+        if (!res.ok) throw Error(data.message)
+        await syncChannels(remove?'123':data.id)
+      }
+      dlg.close()
+    } catch(e) {error.textContent=e.message}
+    finally {$('#saveCreate').disabled=false}
+  }
+  $('#saveCreate').onclick=()=>save(false)
+  $('#removeChannel').onclick=()=>save(true)
+  $('#cancelCreate').onclick=()=>dlg.close()
+  field.onkeydown=e=>{if(e.key==='Enter' && !e.isComposing) $('#saveCreate').click()}
+  dlg.showModal()
+  field.focus()
+}
+$('#newChannel').onclick=()=>configure('channel')
+$('#manageChannel').onclick=()=>configure('edit')
+$('#newBot').onclick=()=>configure('bot')
 let last
 function render(m) {
   const row = document.createElement('article')
@@ -400,7 +468,7 @@ async function refresh() {
   } catch { $('#status').textContent = 'Offline' }
 }
 async function poll(){
-  try { await Promise.all([refresh(),inspect()]) }
+  try { await Promise.all([refresh(),inspect(),syncChannels()]) }
   catch { $('#status').textContent='Offline' }
   setTimeout(poll,800)
 }

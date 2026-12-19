@@ -1,6 +1,6 @@
 ![VaidCord SDKs](../docs/assets/routegen.webp)
 
-[Start here](../docs/README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods) · [MockCord](../mockcord/README.md)
+[Examples](examples/) · [Start here](../docs/README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods) · [MockCord](../mockcord/README.md)
 
 # TypeScript on Bun
 

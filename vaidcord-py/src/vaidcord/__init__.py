@@ -72,6 +72,9 @@ __lazy_imports__ = {
     "HTTPClient": ".http",
     "HTTPConfig": ".http",
     "DiscordError": ".http",
+    "MockCord": ".mock",
+    "MockCordClient": ".mock",
+    "MockDiscordServer": ".mock",
     "MockBot": ".mock",
     "MockSettings": ".mock",
     "MockGateway": ".mock",
@@ -265,13 +268,9 @@ __all__ = [
     "HTTPClient",
     "HTTPConfig",
     "DiscordError",
-    # Mocking
-    "MockBot",
-    "MockSettings",
-    "MockGateway",
-    "MockHTTPClient",
-    "create_mock_message",
-    "create_mock_event",
+    "MockCord",
+    "MockCordClient",
+
     # OAuth2
     "OAuth2Client",
     "UserAuthClient",

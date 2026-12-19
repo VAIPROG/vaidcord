@@ -1,9 +1,9 @@
 // Shared by the browser and Bun. No URL or executable code is taken from a scenario.
 export function validate(script) {
-  if (script?.version !== 1 || !['123', '124'].includes(script.channel_id) ||
+  if (script?.version !== 1 || typeof script.channel_id !== 'string' || !/^[1-9][0-9]{0,19}$/.test(script.channel_id) ||
       !Array.isArray(script.steps) || !script.steps.length || script.steps.length > 100 ||
       Object.keys(script).some(k => !['version', 'channel_id', 'steps'].includes(k))) {
-    throw Error('Expected version 1, channel 123 or 124 and 1–100 steps.')
+    throw Error('Expected version 1, a numeric channel ID and 1–100 steps.')
   }
   for (const [i, step] of script.steps.entries()) {
     if (!step || Object.keys(step).some(k => !['user_id', 'content', 'expected'].includes(k)) ||

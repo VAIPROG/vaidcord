@@ -16,6 +16,31 @@ impl MockCord {
         Self(Client::new(Config::for_mode("MOCK", "").unwrap()))
     }
 
+    pub async fn create_channel(&self, name: &str) -> Result<u64, Error> {
+        let value = self
+            .0
+            .create_guild_channel(999, &json!({"name":name,"type":0}))
+            .await?;
+        value["id"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| Error::Other("invalid channel ID".into()))
+    }
+
+    pub async fn create_bot(&self, name: &str) -> Result<Self, Error> {
+        let user: crate::User = self
+            .0
+            .request_json(Method::POST, "/mock/bots", Some(&json!({"username":name})))
+            .await?;
+        let id = user
+            .id
+            .parse::<u64>()
+            .map_err(|_| Error::Other("invalid bot ID".into()))?;
+        let mut cfg = Config::for_mode("MOCK", "").unwrap();
+        cfg.token = format!("local-{id}");
+        Ok(Self(Client::new(cfg)))
+    }
+
     pub fn api(&self) -> &Client {
         &self.0
     }
@@ -147,7 +172,7 @@ impl MockCord {
 
     /// Return the first bot message after the prompt in its channel within five seconds.
     pub async fn wait_for_reply(&self, prompt: &Message) -> Result<Message, Error> {
-        let body = json!({"channel_id":prompt.channel_id,"after":prompt.id,"author_id":"1","timeout_ms":5000});
+        let body = json!({"channel_id":prompt.channel_id,"after":prompt.id,"author_id":self.0.config().token.strip_prefix("local-").unwrap_or("1"),"timeout_ms":5000});
         self.0
             .request_json(Method::POST, "/mock/wait", Some(&body))
             .await

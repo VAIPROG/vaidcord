@@ -1,31 +1,14 @@
-from .bot import MockBot
-from .builders import MockResponseBuilder, create_mock_event, create_mock_message
-from .config import MockServerConfig, MockSettings
-from .gateway import MockGateway
-from .http import MockHTTPClient
+"""The local Discord test server is now MockCord (Rust)."""
 from .mockcord import MockCord, MockCordClient, client_for_mode
-from .server import MockDiscordServer
-from .snowflake import SnowflakeGenerator, snowflake_time
-from .types import MockEvent, MockHTTPResponse
-from .ws_gateway import GatewayHub, GatewaySession
 
-__all__ = [
-    "MockCord",
-    "MockCordClient",
-    "client_for_mode",
-    "MockSettings",
-    "MockServerConfig",
-    "MockEvent",
-    "MockHTTPResponse",
-    "MockGateway",
-    "MockHTTPClient",
-    "MockDiscordServer",
-    "MockBot",
-    "GatewayHub",
-    "GatewaySession",
-    "SnowflakeGenerator",
-    "snowflake_time",
-    "create_mock_message",
-    "create_mock_event",
-    "MockResponseBuilder",
-]
+__all__ = ["MockCord", "MockCordClient", "client_for_mode"]
+
+
+def __getattr__(name: str):
+    if name.startswith(("Mock", "create_mock_", "GatewayHub", "GatewaySession", "SnowflakeGenerator", "snowflake_time")):
+        raise ImportError(
+            f"{name} was retired in 1.0. Use 'from vaidcord.mock import MockCord' and "
+            "'async with MockCord() as api'. Install the Rust server with "
+            "'cargo install --locked --path mockcord' from the repository root."
+        )
+    raise AttributeError(name)

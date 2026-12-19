@@ -1,10 +1,10 @@
-//! Start examples/local_stage.py --serve in the Python SDK.
+//! Start MockCord before running this example.
 use vaidcord::{Client, Config, MessagePayload, bold};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), vaidcord::Error> {
     let mut config = Config::new("local");
-    config.base_url = "http://127.0.0.1:18080/api".into();
+    config.base_url = "http://127.0.0.1:18081/api".into();
     let api = Client::new(config);
     let sent = api
         .send_message(123, &MessagePayload::text("Waiting for audio"))

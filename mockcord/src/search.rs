@@ -33,8 +33,8 @@ pub async fn search(
         return Err(invalid());
     }
     let mut hits = Vec::new();
-    for bucket in &room.messages {
-        for row in bucket.lock().unwrap().iter() {
+    for bucket in room.messages.lock().unwrap().values() {
+        for row in bucket.history.iter() {
             let id = row["id"].as_str().unwrap().parse::<u64>().unwrap();
             if id <= min
                 || id >= max

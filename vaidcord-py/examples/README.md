@@ -1,87 +1,22 @@
-![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+# Python bot recipes
 
-[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+[Install MockCord and try Echo](../../docs/examples.md) · [Python migration](../docs/MOCK.md)
 
-# Examples
+Run from vaidcord-py. Use `uv run --locked python examples/Your_First_ECHO_bot.py`
+for one file or `uv run --locked python -m examples.meetup` for a package.
 
-This directory collects small, focused examples instead of one large kitchen-sink sample.
+| Goal | Files | Setup |
+|---|---|---|
+| Route commands | Your_First_ECHO_bot.py, meetup | Managed MockCord, optional --live |
+| Share a room | Two_Bots_One_Room.py, moon_base | Managed MockCord |
+| Organize features | pocket_arcade, pizza_party, quiet_library, tiny_todos | Managed MockCord |
+| Add dependencies | Byte_Bistro.py, Emoji_Translator.py, Slug_Shop.py, typo_detective | Managed MockCord with `--extra examples` |
+| Test a signup or reactions | mockcord_signup.py, local_reactions.py | Managed MockCord |
+| Confirm a button or read stage 42 | confirm_local.py, local_stage.py | Shared MockCord |
+| Build payloads and links | message_card.py, oauth2_examples.py, oauth2_workflow.py | Inspect output locally |
+| Study event handling | advanced_router_di.py, filters_showcase.py, fsm_conversation.py, intents_permissions_bot.py | Check token settings before starting |
+| Try Discord actions | polls_bot.py, send_dm_to_user.py, slash_commands.py | Use a test guild and consenting recipient |
+| Check audio | voice_check.py, voice_dave_reference.py, voice_play_and_record.py, voice_showcase.py | [Voice guide](../../docs/voice.md), ask before recording |
+| Test webhook requests | webhooks.py | [Local recorder](../../docs/webhooks.md) |
 
-The bot examples define routers at module level and let `build_dispatcher()` only assemble already registered routers. In a larger project, those routers can live in separate feature files and be imported by the main entrypoint.
-
-## Start offline
-
-Run `uv run --locked python examples/message_card.py` to preview links,
-formatting and a timestamp, or `uv run --locked python examples/local_reactions.py`
-to compare normal votes with super votes on an ephemeral mock server.
-See [the SDK guide](../../docs/sdk.md) for the equivalent Rust and Go calls.
-
-## What to read first
-
-- [hello_echo_bot.py](hello_echo_bot.py) - the smallest runnable `Dispatcher` + `Router` bot.
-- [intents_permissions_bot.py](intents_permissions_bot.py) - explicit Gateway intents, privileged-intent opt-in, and a channel permission checklist.
-- [advanced_router_di.py](advanced_router_di.py) - nested routers, DI, middleware, poll helpers, and gateway-event shortcuts.
-- [polls_bot.py](polls_bot.py) - create polls, inspect answer voters, and handle `PollVote` gateway events.
-- [filters_showcase.py](filters_showcase.py) - class-based filters + MagicFilter/MagicData/BotFilter usage with shortcut decorators.
-- [fsm_conversation.py](fsm_conversation.py) - a multi-step profile flow using `StatesGroup`, `State`, and injected `FSMContext`.
-- [mock_testing.py](mock_testing.py) - deterministic testing with the mock layer.
-- [mock_server_ui.py](mock_server_ui.py) - run the local mock Discord server with the Discord-styled browser UI (server bar, channel list, member panel, REST inspector).
-- [oauth2_examples.py](oauth2_examples.py) - the minimal OAuth2 authorization URL helper.
-- [oauth2_workflow.py](oauth2_workflow.py) - a richer OAuth2 install and token helper example.
-- [send_dm_to_user.py](send_dm_to_user.py) - open a user DM channel and send a direct message by user ID.
-- [slash_commands.py](slash_commands.py) - decorator-based slash command registration with typed option access.
-- [voice_showcase.py](voice_showcase.py) - combined voice showcase (play file, raw stream, speaking flags, silence tail).
-- [voice_dave_reference.py](voice_dave_reference.py) - run the new `vaidcord.voice.dave` subpackage end-to-end with the in-process MLS reference backend.
-
-## Run them
-
-```bash
-uv run python examples/hello_echo_bot.py
-uv run python examples/intents_permissions_bot.py
-uv run python examples/advanced_router_di.py
-uv run python examples/polls_bot.py
-uv run python examples/filters_showcase.py
-uv run python examples/fsm_conversation.py
-uv run python examples/mock_testing.py
-uv run python examples/mock_server_ui.py
-uv run python examples/oauth2_examples.py
-uv run python examples/oauth2_workflow.py
-uv run python examples/send_dm_to_user.py 123456789012345678 "Hello from VaidCord"
-uv run python examples/slash_commands.py
-uv run python examples/voice_showcase.py
-uv run python examples/voice_dave_reference.py
-```
-
-The bot examples expect a `DISCORD_BOT_TOKEN` environment variable.
-
-## Intents and permissions
-
-Discord has two separate gates:
-
-- Gateway intents decide which events and fields Discord sends to the bot.
-- Server/channel permissions decide what the bot can do after it receives an event.
-
-Examples use typed handler injection where possible:
-
-```python
-@router.on_message_create()
-async def echo(message: Message) -> None:
-    await message.answer(f"echo: {message.content}")
-
-@router.on_message_poll_vote_add()
-async def vote(vote: PollVote) -> None:
-    print(vote.message_id, vote.answer_id)
-```
-
-Examples that read guild message text need `MESSAGE_CONTENT` enabled in the Developer Portal and passed in `Bot(intents=...)`. If the intent is missing, guild messages may arrive with empty `content`, so an echo handler will answer with only its prefix.
-
-Privileged intents such as `MESSAGE_CONTENT`, `GUILD_MEMBERS`, and `GUILD_PRESENCES` must be enabled for the application before they are sent in `IDENTIFY`. If Discord closes the Gateway with `4014`, remove that intent or enable/approve it in the Developer Portal.
-
-Handlers for member events need `GUILD_MEMBERS`. In examples this is opt-in with:
-
-```bash
-VAIDCORD_ENABLE_GUILD_MEMBERS_INTENT=1 uv run python examples/intents_permissions_bot.py
-```
-
-For text-channel examples, invite the bot with at least `View Channel`, `Send Messages`, and `Read Message History`. Examples that send embeds, polls, manage messages, or work in threads need their matching Discord permissions as well. Poll vote handlers also need `GUILD_MESSAGE_POLLS` and/or `DIRECT_MESSAGE_POLLS` intents depending on where polls are used.
-
-Logging is enabled in every runnable bot example through `configure_logging()`. Once Discord sends `READY` or `get_current_user()` returns, VaidCord remembers the bot id and adds it to later bot/API log records.
+Stop a shared server before running managed examples. See the [command and dependency table](../../docs/examples.md) for test inputs.
