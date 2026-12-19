@@ -7,7 +7,57 @@
 Use the checkout for 1.0.0rc1. Start in the repository root with a current Rust toolchain.
 For Python install uv and Python 3.12+. The other clients use Cargo, Go 1.26.2+ or Bun 1.4.4+.
 
+## Start with a shared server
+
+From the repository root run `cargo run --locked --manifest-path mockcord/Cargo.toml`.
+Leave it running and open a second terminal in the same directory. Pick one column.
+These examples run locally with synthetic users. Each creates a temporary room,
+prints the exchange, checks every reply and removes the room.
+
+| SDK | Mod Desk | Bot Club |
+|---|---|---|
+| Python | [Source](../vaidcord-py/examples/mod_desk/) · `(cd vaidcord-py && uv run --locked python -m examples.mod_desk)` | [Five individual Python modules](#split-commands-from-business-logic) plus [Echo](#make-a-command-answer) |
+| Rust | [Source](../vaidcord-rust/examples/mod_desk/) · `(cd vaidcord-rust && cargo run --locked --example mod_desk)` | [Source](../vaidcord-rust/examples/bot_club/) · `(cd vaidcord-rust && cargo run --locked --example bot_club)` |
+| Go | [Source](../vaidcord-go/examples/mod-desk/) · `(cd vaidcord-go && go run ./examples/mod-desk)` | [Source](../vaidcord-go/examples/bot-club/) · `(cd vaidcord-go && go run ./examples/bot-club)` |
+| TypeScript | [Source](../vaidcord-ts/examples/mod_desk/) · `bun vaidcord-ts/examples/mod_desk/main.ts` | [Source](../vaidcord-ts/examples/bot_club/) · `bun vaidcord-ts/examples/bot_club/main.ts` |
+
+### Mod Desk
+
+A member sends `!report spam` or `!report abuse`. The desk creates a numbered case
+and accepts one open case per member. Only test user 77 can run `!queue` to count
+open cases or `!close 1` to resolve one. A second close must fail.
+
+Run [the interactive listener](../vaidcord-ts/examples/mod_desk/listen.ts) with
+`bun vaidcord-ts/examples/mod_desk/listen.ts`. Open http://127.0.0.1:18081 and type
+`!report spam` in #general. Try `!close 1` as a guest. Expect `Staff only`.
+Press Ctrl+C to stop. The four scripted demos also play the staff role.
+
+The [11-step conversation](../tools/mod-desk.json) contains user ID, input and expected reply.
+Change a row and rerun to test a rule. Python feeds its dispatcher. The other
+runners call their handler with the message returned by MockCord and post the result.
+
+This teaching example has one in-memory queue. Reports contain only a category.
+Use fictional data in the shared channel. Before deploying, move reports to a
+private channel, check guild permissions on every staff command, scope storage by
+guild and persist a case history. MockCord IDs can be simulated by any local client.
+
+### Bot Club
+
+[19 checks](../tools/bot-club.json) exercise six commands across two guests in Rust, Go and TypeScript.
+Start with the entry point, then open the club module to change a rule.
+
+| Command | What to observe |
+|---|---|
+| `!echo hello` | The reply contains just the argument |
+| `!play`, `!play reset` | Resetting one score leaves the other player alone |
+| `!book borrow Dune`, `!book return Dune` | Only the borrower can return a title |
+| `!pizza mushroom`, `!pizza olive` | Changing a vote removes the previous choice |
+| `!todo add Tea`, `!todo done` | Each member gets a queue |
+| `!help jion` | An adjacent letter swap suggests !join. Python uses RapidFuzz for broader matching |
+
 ## Make a command answer
+
+Stop the shared server first. The following Python examples manage their own process.
 
 ```sh
 cargo install --locked --path mockcord
@@ -72,13 +122,13 @@ and open http://127.0.0.1:18081. Run one command at a time from a second termina
 
 | Client | Command | Scenario |
 |---|---|---|
-| Python | `(cd vaidcord-py && uv run --locked python examples/confirm_local.py)` | Confirm a button as a guest |
-| Rust | `(cd vaidcord-rust && cargo run --locked --example party_room)` | Create a room with Orbit |
-| Go | `(cd vaidcord-go && go run ./examples/mission-control)` | Send a launch message as Pilot |
-| TypeScript | `bun vaidcord-ts/examples/Orbit_and_Tempo.ts` | Check replies from two bots |
+| Python | `(cd vaidcord-py && uv run --locked python examples/confirm_a_seat.py)` | Confirm a button as a guest |
+| Rust | `(cd vaidcord-rust && cargo run --locked --example host_a_party)` | Create a room with Orbit |
+| Go | `(cd vaidcord-go && go run ./examples/launch-a-room)` | Send a launch message as Pilot |
+| TypeScript | `bun vaidcord-ts/examples/two_bots_one_room.ts` | Check replies from two bots |
 
 Temporary rooms can disappear before the browser refreshes. Check the terminal for results.
-For manual interaction run `bun vaidcord-ts/examples/confirm.ts` and click a button in #general within a minute.
+For manual interaction run `bun vaidcord-ts/examples/confirm_a_seat.ts` and click a button in #general within a minute.
 
 ## Next steps
 

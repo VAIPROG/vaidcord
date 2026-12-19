@@ -107,5 +107,5 @@ Use the bearer token helpers when you want to inspect the current session:
 
 ## Example files
 
-- [examples/oauth2_examples.py](../examples/oauth2_examples.py) - the smallest authorization URL example.
-- [examples/oauth2_workflow.py](../examples/oauth2_workflow.py) - a richer install-link and token-helper example.
+- [examples/build_install_links.py](../examples/build_install_links.py) - the smallest authorization URL example.
+- [examples/oauth_token_walkthrough.py](../examples/oauth_token_walkthrough.py) - a richer install-link and token-helper example.

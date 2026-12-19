@@ -4,7 +4,7 @@
 
 # Check a voice call
 
-| Step | [Python](../vaidcord-py/examples/voice_check.py) | [Rust](../vaidcord-rust/examples/voice_check.rs) | [Go](../vaidcord-go/README.md#voice) |
+| Step | [Python](../vaidcord-py/examples/check_voice_roundtrip.py) | [Rust](../vaidcord-rust/examples/check_voice_roundtrip.rs) | [Go](../vaidcord-go/README.md#voice) |
 | --- | --- | --- | --- |
 | Connect | `bot.voice_channel(...)` | `gateway.join_voice(...)` | `NewVoiceConnection`, then `Connect` with server info |
 | Playback | `play`, `play_file` | `play` with Opus packets or `PcmSource` | `Play`, `PlayFile`, `PlayOpus` |
@@ -22,19 +22,19 @@ files (`libopus-dev` on Debian or Ubuntu). Python's check also needs FFmpeg.
 
 ```sh
 # vaidcord-py
-uv run --locked --extra voice python examples/voice_check.py
+uv run --locked --extra voice python examples/check_voice_roundtrip.py
 
 # vaidcord-go
-go run ./examples/voice-transport
+go run ./examples/inspect-voice-transport
 
 # vaidcord-rust
-cargo run --locked --features voice --example voice_check
-cargo run --locked --features voice-test --example local_voice
+cargo run --locked --features voice --example check_voice_roundtrip
+cargo run --locked --features voice-test --example simulate_voice_call
 ```
 
 The Go example checks transport packets. The Python check verifies two notes
 through the preferred ciphers. The Rust offline check runs the codec, then
-[local_voice](../vaidcord-rust/examples/local_voice.rs) runs two MLS participants
+[local_voice](../vaidcord-rust/examples/simulate_voice_call.rs) runs two MLS participants
 over local WebSockets and UDP. It verifies both frequencies, five silence
 packets, an encrypted reply with RTP padding and the leave request.
 
@@ -115,7 +115,7 @@ issue. The bot needs View Channel, Connect and Speak. Ask a listener to
 join the test channel first.
 
 ```sh
-cargo run --locked --features voice --example voice_check -- --live
+cargo run --locked --features voice --example check_voice_roundtrip -- --live
 ```
 
 The Rust example plays two short notes without recording. A frame count

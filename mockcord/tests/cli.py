@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "vaidcord-py" / "examples"))
 
-from mockcord_signup import build_app, mock  # noqa: E402
+from signup_in_mockcord import build_app, mock  # noqa: E402
 
 
 async def main():

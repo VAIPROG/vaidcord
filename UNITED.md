@@ -86,7 +86,7 @@ The macro accepts:
 * `filters = [..]` and `any = [..]` together.
 
 The same syntax is available on the imperative path through the
-`register_on_message!` macro_rules. See `vaidcord-rust/examples/decorator_router.rs`
+`register_on_message!` macro_rules. See `vaidcord-rust/examples/combine_command_filters.rs`
 for a runnable demo of every filter form.
 
 ### Go
@@ -178,7 +178,7 @@ vaidcord/voice/dave/
 end-to-end E2EE round-trip without depending on a heavyweight MLS library;
 plug your own `MLSProvider` implementation in to bridge to a real
 multi-party MLS stack (`mls-rs`, `openmls`, libdave). The runnable demo at
-`vaidcord-py/examples/voice_dave_reference.py` walks the gateway opcode
+`vaidcord-py/examples/simulate_dave_session.py` walks the gateway opcode
 flow end-to-end.
 
 Rust's optional `voice` feature uses davey for MLS and frame encryption.

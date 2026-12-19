@@ -68,8 +68,8 @@ jobs:
 
       - name: Run offline Python examples
         run: |
-          uv run --no-sync python examples/message_card.py | diff -u ../tools/message-card.txt -
-          uv run --no-sync python examples/local_reactions.py
+          uv run --no-sync python examples/build_message_card.py | diff -u ../tools/message-card.txt -
+          uv run --no-sync python examples/two_bot_vote.py
 
       - name: Lint (ruff)
         run: uv run --no-sync ruff check src tests examples
@@ -114,10 +114,10 @@ jobs:
         run: |
           cargo test --locked --features voice --lib voice::input
           cargo clippy --locked --all-features --all-targets -- -D warnings
-          cargo run --locked --example gateway_updates
-          cargo run --locked --features voice-test --example local_voice
-          cargo run --locked --features opus --example pcm_stream
-          cargo run --locked --example message_card | diff -u ../tools/message-card.txt -
+          cargo run --locked --example replay_gateway_events
+          cargo run --locked --features voice-test --example simulate_voice_call
+          cargo run --locked --features opus --example encode_pcm_stream
+          cargo run --locked --example build_message_card | diff -u ../tools/message-card.txt -
 
       - name: Build examples
         run: cargo build --examples
@@ -149,7 +149,7 @@ jobs:
           fi
 
       - name: Compare Go formatting with the other SDKs
-        run: go run ./examples/message-card | diff -u ../tools/message-card.txt -
+        run: go run ./examples/build-message-card | diff -u ../tools/message-card.txt -
 
       - name: go vet
         run: go vet ./...
@@ -187,11 +187,11 @@ jobs:
           for file in Your_First_ECHO_bot Two_Bots_One_Room Byte_Bistro Slug_Shop Emoji_Translator; do
             uv run --no-sync python "examples/$file.py"
           done
-          for bot in typo_detective pizza_party pocket_arcade quiet_library tiny_todos moon_base meetup; do
+          for bot in typo_detective pizza_party pocket_arcade quiet_library tiny_todos moon_base meetup_rsvp; do
             uv run --no-sync python -m "examples.$bot"
           done
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync pytest -q tests/test_mockcord.py tests/test_search.py
-          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python examples/mockcord_signup.py
+          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python examples/signup_in_mockcord.py
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
           uv run --no-sync python ../mockcord/tests/webhooks.py
           bun test ../mockcord/tests/runner.test.js
@@ -202,11 +202,15 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
           bun test
-          bun examples/Orbit_and_Tempo.ts
-          bun examples/local-stage.ts
-          (cd ../vaidcord-py && uv run --no-sync python examples/local_stage.py)
-          (cd ../vaidcord-go && go run ./examples/mission-control && go run ./examples/local-stage)
-          (cd ../vaidcord-rust && for demo in party_room local_messages local_stage local_reactions; do cargo run --locked --example "$demo"; done)
+          bun examples/mod_desk/main.ts
+          bun examples/bot_club/main.ts
+          (cd ../vaidcord-py && uv run --no-sync python -m examples.mod_desk)
+          (cd ../vaidcord-go && go run ./examples/mod-desk && go run ./examples/bot-club)
+          bun examples/two_bots_one_room.ts
+          bun examples/inspect_stage.ts
+          (cd ../vaidcord-py && uv run --no-sync python examples/inspect_stage.py)
+          (cd ../vaidcord-go && go run ./examples/launch-a-room && go run ./examples/inspect-stage)
+          (cd ../vaidcord-rust && for demo in mod_desk bot_club preview_rest_request host_a_party edit_and_delete_message inspect_stage page_reaction_voters; do cargo run --locked --example "$demo"; done)
           (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply|Room)' .)
           (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
 

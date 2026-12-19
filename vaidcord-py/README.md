@@ -125,7 +125,7 @@ message = await bot.send_dm(
 )
 ```
 
-See runnable example: [examples/send_dm_to_user.py](examples/send_dm_to_user.py).
+See runnable example: [examples/send_a_dm.py](examples/send_a_dm.py).
 
 ## Filter composition semantics
 

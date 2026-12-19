@@ -10,7 +10,7 @@ import pytest
 from vaidcord.voice import opus
 
 spec = importlib.util.spec_from_file_location(
-    "voice_check", Path(__file__).parents[1] / "examples" / "voice_check.py"
+    "check_voice_roundtrip", Path(__file__).parents[1] / "examples" / "check_voice_roundtrip.py"
 )
 assert spec and spec.loader
 check = importlib.util.module_from_spec(spec)

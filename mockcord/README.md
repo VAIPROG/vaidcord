@@ -12,8 +12,8 @@ The page never requests microphone access.
 Send a message from the composer or try a client from another terminal.
 
 ```sh
-(cd vaidcord-rust && cargo run --locked --example mockcord)
-(cd vaidcord-go && go run ./examples/mockcord)
+(cd vaidcord-rust && cargo run --locked --example confirm_a_seat)
+(cd vaidcord-go && go run ./examples/confirm-a-seat)
 (cd vaidcord-ts && bun test)
 ```
 
@@ -137,7 +137,7 @@ webhook administration or interaction-token support.
 
 ## Try a button in the browser
 
-Start MockCord, then run `bun vaidcord-ts/examples/confirm.ts` from the repository root.
+Start MockCord, then run `bun vaidcord-ts/examples/confirm_a_seat.ts` from the repository root.
 Open **#general** and press **Confirm** or **Cancel** within a minute.
 The example replies in the same channel and removes the buttons. Open **Event inspector**
 and select **INTERACTION** to see the custom ID and the user who clicked.
@@ -195,7 +195,7 @@ run `python mockcord/tests/appearance.py`.
 
 ## Gateway and identity fixtures
 
-Use [the Bun ping example](../vaidcord-ts/examples/gateway.ts) with **Drop Gateway**
+Use [the Bun ping example](../vaidcord-ts/examples/mock_gateway_ping.ts) with **Drop Gateway**
 to test session resumption. MockCord accepts opcode 8 for guild 999 with a
 username prefix, limit and nonce. A second request on the same connection within
 one second receives `RATE_LIMITED`. The mock sends a single member chunk.
@@ -238,12 +238,12 @@ messages. Close standalone Python clients with `await api.close()`.
 ### Drive the Python dispatcher
 
 Stop the standalone server. From the repository root, run the
-[signup example](../vaidcord-py/examples/mockcord_signup.py) with the debug binary.
+[signup example](../vaidcord-py/examples/signup_in_mockcord.py) with the debug binary.
 
 ```sh
 cargo build --locked --manifest-path mockcord/Cargo.toml
 cd vaidcord-py
-MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run python examples/mockcord_signup.py
+MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run python examples/signup_in_mockcord.py
 ```
 
 `await api.feed_message(app, 124, 42, "!join")` writes a guest message,
@@ -355,7 +355,7 @@ Stop any standalone MockCord process. From the repository root run
 ```sh
 cargo build --locked --manifest-path mockcord/Cargo.toml
 cd vaidcord-py
-MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run python examples/mockcord_signup.py --serve
+MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run python examples/signup_in_mockcord.py --serve
 ```
 
 Open http://127.0.0.1:18081 and choose **#scenarios → Scenario → Load signup → Run**.

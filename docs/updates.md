@@ -7,7 +7,7 @@
 ## Try a reconnect
 
 Start [MockCord](README.md#send-a-message-and-click-a-button), then run
-`bun vaidcord-ts/examples/gateway.ts` in a second terminal. Send `!ping` to
+`bun vaidcord-ts/examples/mock_gateway_ping.ts` in a second terminal. Send `!ping` to
 #general, click **Drop Gateway** in the inspector and send it again once
 the terminal reports a resumed session. Both messages should get a reply.
 
@@ -55,8 +55,8 @@ values before using them.
 
 ## Inspect an update offline in Rust
 
-Run the [offline example](../vaidcord-rust/examples/gateway_updates.rs) with
-`cargo run --locked --example gateway_updates` from `vaidcord-rust`. It
+Run the [offline example](../vaidcord-rust/examples/replay_gateway_events.rs) with
+`cargo run --locked --example replay_gateway_events` from `vaidcord-rust`. It
 dispatches synthetic events through a router without opening a call.
 
 | Handler | What the payload tells you |

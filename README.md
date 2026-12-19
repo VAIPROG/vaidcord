@@ -22,7 +22,7 @@ uv run --locked python examples/Your_First_ECHO_bot.py
 ```
 
 The bot receives `!echo hello`, checks its own reply and prints `hello`.
-[Try a modular bot or run two bots together](docs/examples.md) · [Open the browser chat](docs/local.md)
+[Try Mod Desk, Bot Club or a two-bot test](docs/examples.md) · [Open the browser chat](docs/local.md)
 
 ![MockCord local chat with channels and bot profiles](docs/assets/mockcord.png)
 

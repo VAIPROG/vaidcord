@@ -130,12 +130,12 @@ byte-compatible. DAVE/E2EE opcode + close-code constants are exposed
 
 | Example | Shows |
 |---|---|
-| `examples/bot-run` | `Bot` facade: gateway + REST + routers |
-| `examples/voice-transport` | offline voice packet seal/open, IP discovery |
-| `examples/basic` | bare REST client |
-| `examples/router` | router + filters |
-| `examples/router-middleware` | middleware composition |
-| `examples/modular-basic`, `examples/modular-with-deps` | multi-router apps |
+| `examples/run-gateway-bot` | `Bot` facade: gateway + REST + routers |
+| `examples/inspect-voice-transport` | offline voice packet seal/open, IP discovery |
+| `examples/show-bot-profile` | bare REST client |
+| `examples/route-chat-commands` | router + filters |
+| `examples/trace-middleware` | middleware composition |
+| `examples/split-command-modules`, `examples/owner-only-command` | multi-router apps |
 
 ## Testing
 

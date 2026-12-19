@@ -20,10 +20,10 @@ Open http://127.0.0.1:18081. Pick one command for a second terminal.
 
 | SDK | Command | What to look for |
 |---|---|---|
-| [Python](../vaidcord-py/README.md) | `(cd vaidcord-py && uv run --locked python examples/confirm_local.py)` | A simulated guest confirms in #general. |
-| [Rust](../vaidcord-rust/README.md) | `(cd vaidcord-rust && cargo run --locked --example mockcord)` | In #scenarios, Luna confirms and the bot replies. |
-| [Go](../vaidcord-go/README.md) | `(cd vaidcord-go && go run ./examples/mockcord)` | A confirmation in #scenarios and a final message in #general. |
-| [TypeScript](../vaidcord-ts/README.md) | `bun vaidcord-ts/examples/confirm.ts` | Click Confirm or Cancel in #general within one minute. |
+| [Python](../vaidcord-py/README.md) | `(cd vaidcord-py && uv run --locked python examples/confirm_a_seat.py)` | A simulated guest confirms in #general. |
+| [Rust](../vaidcord-rust/README.md) | `(cd vaidcord-rust && cargo run --locked --example confirm_a_seat)` | In #scenarios, Luna confirms and the bot replies. |
+| [Go](../vaidcord-go/README.md) | `(cd vaidcord-go && go run ./examples/confirm-a-seat)` | A confirmation in #scenarios and a final message in #general. |
+| [TypeScript](../vaidcord-ts/README.md) | `bun vaidcord-ts/examples/confirm_a_seat.ts` | Click Confirm or Cancel in #general within one minute. |
 
 Select **Event inspector → INTERACTION**. Look for `data.custom_id` and
 `member.user.id` in the payload. [Change the buttons or the test user](sdk.md#ask-for-confirmation).

@@ -62,10 +62,10 @@ async def main():
     await web.TCPSite(runner, "127.0.0.1", 18081).start()
     try:
         for sdk, cmd in [
-            ("py", [sys.executable, "examples/webhooks.py"]),
-            ("go", ["go", "run", "./examples/webhooks"]),
-            ("rust", ["cargo", "run", "--locked", "--example", "webhooks"]),
-            ("ts", ["bun", "examples/webhooks.ts"]),
+            ("py", [sys.executable, "examples/verify_webhooks.py"]),
+            ("go", ["go", "run", "./examples/verify-webhooks"]),
+            ("rust", ["cargo", "run", "--locked", "--example", "verify_webhooks"]),
+            ("ts", ["bun", "examples/verify_webhooks.ts"]),
         ]:
             seen.clear()
             proc = await asyncio.create_subprocess_exec(*cmd, cwd=ROOT / f"vaidcord-{sdk}")

@@ -10,7 +10,7 @@ It includes REST, JSON Gateway v10 and local test helpers. Discord voice is pend
 
 ## Receive a message
 
-Start MockCord and run `bun vaidcord-ts/examples/gateway.ts`. Send `!ping` in
+Start MockCord and run `bun vaidcord-ts/examples/mock_gateway_ping.ts`. Send `!ping` in
 #general and look for `Pong!`. In the inspector, click **Drop Gateway** and
 watch the terminal for the resumed sequence. Press Ctrl+C to stop.
 
@@ -19,8 +19,8 @@ watch the terminal for the resumed sequence. Press Ctrl+C to stop.
 ## Try an interaction
 
 Start [MockCord](../docs/README.md#send-a-message-and-click-a-button), then run
-`bun vaidcord-ts/examples/confirm.ts` from the repository root.
-Open #general and click a button. The [example](examples/confirm.ts)
+`bun vaidcord-ts/examples/confirm_a_seat.ts` from the repository root.
+Open #general and click a button. The [example](examples/confirm_a_seat.ts)
 waits for a local event, replies and removes the buttons.
 
 ## Choose a method

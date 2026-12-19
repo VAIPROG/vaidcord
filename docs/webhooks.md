@@ -113,7 +113,7 @@ cd vaidcord-py
 uv run --extra dev python ../mockcord/tests/webhooks.py
 ```
 
-The recorder checks [Python](../vaidcord-py/examples/webhooks.py),
-[Rust](../vaidcord-rust/examples/webhooks.rs),
-[Go](../vaidcord-go/examples/webhooks/main.go) and
-[TypeScript](../vaidcord-ts/examples/webhooks.ts) without contacting Discord.
+The recorder checks [Python](../vaidcord-py/examples/verify_webhooks.py),
+[Rust](../vaidcord-rust/examples/verify_webhooks.rs),
+[Go](../vaidcord-go/examples/verify-webhooks/main.go) and
+[TypeScript](../vaidcord-ts/examples/verify_webhooks.ts) without contacting Discord.

@@ -40,13 +40,13 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 
 
 [[example]]
-name = "voice_check"
+name = "check_voice_roundtrip"
 required-features = ["voice"]
 
 [[example]]
-name = "local_voice"
+name = "simulate_voice_call"
 required-features = ["voice-test"]
 
 [[example]]
-name = "pcm_stream"
+name = "encode_pcm_stream"
 required-features = ["opus"]

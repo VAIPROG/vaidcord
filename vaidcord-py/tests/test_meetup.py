@@ -25,7 +25,7 @@ def test_atomic_module_registration():
 @pytest.mark.asyncio
 async def test_meetup(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "examples"))
-    from meetup import build_app
+    from meetup_rsvp import build_app
 
     async def send(app, text, channel=1, user=1, is_bot=False):
         event = await Bot(token="local")._parse_event(EventType.MESSAGE_CREATE, {

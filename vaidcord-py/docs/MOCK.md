@@ -26,8 +26,8 @@ asyncio.run(main())
 ```
 
 [Two bots](../examples/Two_Bots_One_Room.py) shows explicit cleanup.
-[Signup](../examples/mockcord_signup.py) tests a form. Use
-`uv run --locked python examples/mockcord_signup.py --serve` from vaidcord-py to try the UI.
+[Signup](../examples/signup_in_mockcord.py) tests a form. Use
+`uv run --locked python examples/signup_in_mockcord.py --serve` from vaidcord-py to try the UI.
 
 Old Python state exports, custom server subclasses and all invite/template fixtures
 have no automatic migration. Recreate needed data in test setup and check the

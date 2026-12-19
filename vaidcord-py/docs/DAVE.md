@@ -72,7 +72,7 @@ plain  = backend.decrypt_frame(ssrc=42, frame=cipher)
 assert plain == b"hello"
 ```
 
-The example at `examples/voice_dave_reference.py` runs the full opcode
+The example at `examples/simulate_dave_session.py` runs the full opcode
 flow end-to-end with annotated output.
 
 ## Writing a custom backend

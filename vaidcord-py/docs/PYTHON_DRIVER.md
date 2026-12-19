@@ -290,9 +290,9 @@ The dispatcher exposes three startup modes:
 ## Example map
 
 - [examples/Your_First_ECHO_bot.py](../examples/Your_First_ECHO_bot.py) - smallest end-to-end bot.
-- [examples/intents_permissions_bot.py](../examples/intents_permissions_bot.py) - explicit intents plus permission checklist.
-- [examples/advanced_router_di.py](../examples/advanced_router_di.py) - nested routers, DI, middleware, poll helpers, and gateway-event shortcuts.
-- [examples/fsm_conversation.py](../examples/fsm_conversation.py) - a stateful conversation flow.
+- [examples/check_bot_permissions.py](../examples/check_bot_permissions.py) - explicit intents plus permission checklist.
+- [examples/inject_command_services.py](../examples/inject_command_services.py) - nested routers, DI, middleware, poll helpers, and gateway-event shortcuts.
+- [examples/signup_conversation.py](../examples/signup_conversation.py) - a stateful conversation flow.
 - [examples/Two_Bots_One_Room.py](../examples/Two_Bots_One_Room.py) - deterministic testing with the mock layer.
-- [examples/mockcord_signup.py](../examples/mockcord_signup.py) - pass `--serve` to keep the browser UI open.
-- [examples/oauth2_workflow.py](../examples/oauth2_workflow.py) - richer OAuth2 URL and token helpers.
+- [examples/signup_in_mockcord.py](../examples/signup_in_mockcord.py) - pass `--serve` to keep the browser UI open.
+- [examples/oauth_token_walkthrough.py](../examples/oauth_token_walkthrough.py) - richer OAuth2 URL and token helpers.

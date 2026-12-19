@@ -7,12 +7,12 @@
 | SDK | Add the bot’s reaction | Handle a new vote |
 |---|---|---|
 | Python | `await api.create_reaction(channel, message, "👍")` | `@router.on_reaction_add()` |
-| Rust | `client.create_reaction(channel, message, "👍").await?` | [Reaction router](../vaidcord-rust/examples/reaction_router.rs) |
+| Rust | `client.create_reaction(channel, message, "👍").await?` | [Reaction router](../vaidcord-rust/examples/route_emoji_votes.rs) |
 | Go | `client.CreateReaction(ctx, channel, message, "👍")` | `router.OnReaction("👍")` |
 | TypeScript | `await client.rest.addReaction(channel, message, "👍")` | `gateway.on("MESSAGE_REACTION_ADD", handler)` |
 
 Use channel and message IDs from the same server. For offline voting, run
-[the Python example](../vaidcord-py/examples/local_reactions.py) or follow the Rust walkthrough below.
+[the Python example](../vaidcord-py/examples/two_bot_vote.py) or follow the Rust walkthrough below.
 
 ## Rust walkthrough
 
@@ -28,11 +28,11 @@ cargo run --locked --manifest-path mockcord/Cargo.toml
 ```
 
 From the repository root in a second terminal, run the
-[Rust example](../vaidcord-rust/examples/local_reactions.rs).
+[Rust example](../vaidcord-rust/examples/page_reaction_voters.rs).
 
 ```sh
 cd vaidcord-rust
-cargo run --locked --example local_reactions
+cargo run --locked --example page_reaction_voters
 ```
 
 The client posts a message in mock channel 123. For each emoji it adds a

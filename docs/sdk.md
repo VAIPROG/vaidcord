@@ -43,29 +43,29 @@ Use a fresh prompt for each wait. Bun polls the 100 most recent local events and
 returns the newest match, including one that arrived before polling began.
 It does not consume the event. A second response to the same click fails.
 The wait helper only works with MockCord. See complete examples for
-[Bun](../vaidcord-ts/examples/confirm.ts), [Rust](../vaidcord-rust/examples/mockcord.rs)
-and [Go](../vaidcord-go/examples/mockcord/main.go).
+[Bun](../vaidcord-ts/examples/confirm_a_seat.ts), [Rust](../vaidcord-rust/examples/confirm_a_seat.rs)
+and [Go](../vaidcord-go/examples/confirm-a-seat/main.go).
 
 ## Split a bot into feature modules
 
-For Bun, register handlers on the same [Gateway](../vaidcord-ts/examples/gateway.ts)
+For Bun, register handlers on the same [Gateway](../vaidcord-ts/examples/mock_gateway_ping.ts)
 from each module before calling `start()`. The router examples below use the
 Python, Rust and Go dispatchers.
 
 Try a meetup in one channel. Send `!join` twice, then `!count`. You should
 see one guest. Send `!leave` and the count returns to zero. These are text
-commands. Run from the repository root. Python starts its own MockCord on port 18081.
+commands. The Go demo checks an owner-only admin command instead. Run from the repository root. Python starts its own MockCord on port 18081.
 Install it once with `cargo install --locked --path mockcord` and stop any shared server first.
 
 ```sh
-(cd vaidcord-py && uv run python -m examples.meetup)
-(cd vaidcord-rust && cargo run --locked --example meetup)
-(cd vaidcord-go && go run ./examples/modular-with-deps)
+(cd vaidcord-py && uv run python -m examples.meetup_rsvp)
+(cd vaidcord-rust && cargo run --locked --example meetup_rsvp)
+(cd vaidcord-go && go run ./examples/owner-only-command)
 ```
 
 ### Python
 
-[Meetup](../vaidcord-py/examples/meetup) separates signups in
+[Meetup](../vaidcord-py/examples/meetup_rsvp) separates signups in
 `attendance.py` from reporting in `summary.py`. Each module exports a
 function that creates a router. Build a fresh app for every bot or test.
 
@@ -95,13 +95,13 @@ attached router, none of the group gets attached.
 To use Discord, enable Message Content Intent in the Developer Portal.
 Give the bot View Channel, Send Messages and Read Message History for
 replies. Set `DISCORD_BOT_TOKEN` in the environment, then run
-`uv run python -m examples.meetup --live` from `vaidcord-py`.
+`uv run python -m examples.meetup_rsvp --live` from `vaidcord-py`.
 Lists live in memory per channel and disappear on restart. For multiple
 workers, back `GuestList` with a shared store keyed by channel and user.
 
 ### Rust and Go
 
-The [Rust meetup](../vaidcord-rust/examples/meetup) replays Gateway events
+The [Rust meetup](../vaidcord-rust/examples/meetup_rsvp) replays Gateway events
 and prints replies. The two modules share a guest list via `Arc`.
 
 ```rust
@@ -114,7 +114,7 @@ let root = Router::named("meetup").with_routers([
 Use `router.on_command("join", |message, args| { /* ... */ Ok(()) })`
 inside a module. The second argument contains the text after the command.
 
-The [Go example](../vaidcord-go/examples/modular-with-deps) passes the
+The [Go example](../vaidcord-go/examples/owner-only-command) passes the
 owner ID into an admin module. Additional filters run after the command
 matches. Only the configured owner can trigger this handler.
 
@@ -132,9 +132,9 @@ From the repository root, choose a command. Each prints
 
 | SDK | Run | Import |
 | --- | --- | --- |
-| [Python](../vaidcord-py/examples/message_card.py) | `cd vaidcord-py && uv run --locked python examples/message_card.py` | `from vaidcord import Formatter as fmt` |
-| [Rust](../vaidcord-rust/examples/message_card.rs) | `cd vaidcord-rust && cargo run --locked --example message_card` | `use vaidcord as fmt;` |
-| [Go](../vaidcord-go/examples/message-card/main.go) | `cd vaidcord-go && go run ./examples/message-card` | `import fmtvc "github.com/VAIPROG/vaidcord/vaidcord-go"` |
+| [Python](../vaidcord-py/examples/build_message_card.py) | `cd vaidcord-py && uv run --locked python examples/build_message_card.py` | `from vaidcord import Formatter as fmt` |
+| [Rust](../vaidcord-rust/examples/build_message_card.rs) | `cd vaidcord-rust && cargo run --locked --example build_message_card` | `use vaidcord as fmt;` |
+| [Go](../vaidcord-go/examples/build-message-card/main.go) | `cd vaidcord-go && go run ./examples/build-message-card` | `import fmtvc "github.com/VAIPROG/vaidcord/vaidcord-go"` |
 
 | Task | Python and Rust | Go |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ For super reactions, pass `type=1` in Python, `ReactionQuery { super_only: true,
 Each page has at most 100 people. Start a separate cursor for each type.
 Removing other people's votes requires Manage Messages.
 
-Try [Python's simulated vote](../vaidcord-py/examples/local_reactions.py)
+Try [Python's simulated vote](../vaidcord-py/examples/two_bot_vote.py)
 or [Rust's reaction router](reactions.md). The [generator](../tools/README.md)
 maintains the shared REST routes. Language-specific event filters, voice
 backends and convenience methods can still differ.
@@ -204,8 +204,8 @@ operations require additional access from Discord.
 
 ## Test multiple bots
 
-[Start MockCord](local.md) and run the [Rust room example](../vaidcord-rust/examples/party_room.rs)
-with `cargo run --locked --example party_room` from vaidcord-rust. The bot uses a local
+[Start MockCord](local.md) and run the [Rust room example](../vaidcord-rust/examples/host_a_party.rs)
+with `cargo run --locked --example host_a_party` from vaidcord-rust. The bot uses a local
 identity. To test two replies to the same input, follow the [example catalog](examples.md).
 Invite and template REST methods need a separate fixture or a Discord test guild.
 
