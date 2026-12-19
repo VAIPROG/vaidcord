@@ -13,7 +13,7 @@ Start MockCord and run `bun vaidcord-ts/examples/gateway.ts`. Send `!ping` in
 #general and look for `Pong!`. In the inspector, click **Drop Gateway** and
 watch the terminal for the resumed sequence. Press Ctrl+C to stop.
 
-[Gateway settings and intents](../docs/updates.md) · [OAuth2 and PNG](../docs/oauth.md)
+[Gateway settings and intents](../docs/updates.md) · [OAuth2 and PNG](../docs/oauth.md) · [Webhooks and named intents](../docs/webhooks.md)
 
 ## Try an interaction
 

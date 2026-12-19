@@ -66,6 +66,7 @@ class GatewayIntent(IntFlag):
     GUILD_MEMBERS = 1 << 1
     GUILD_MODERATION = 1 << 2
     GUILD_EMOJIS_AND_STICKERS = 1 << 3
+    GUILD_EXPRESSIONS = GUILD_EMOJIS_AND_STICKERS
     GUILD_INTEGRATIONS = 1 << 4
     GUILD_WEBHOOKS = 1 << 5
     GUILD_INVITES = 1 << 6
@@ -85,6 +86,21 @@ class GatewayIntent(IntFlag):
     DIRECT_MESSAGE_POLLS = 1 << 25
 
     @classmethod
+    def select(cls, *flags: GatewayIntent | int) -> GatewayIntent:
+        result = cls(0)
+        for flag in flags:
+            result |= cls(flag)
+        return result
+
+    @classmethod
+    def text_commands(cls) -> GatewayIntent:
+        return cls.GUILDS | cls.GUILD_MESSAGES | cls.MESSAGE_CONTENT
+
+    @classmethod
+    def unprivileged(cls) -> GatewayIntent:
+        return cls(cls.all()) & ~(cls.GUILD_MEMBERS | cls.GUILD_PRESENCES | cls.MESSAGE_CONTENT)
+
+    @classmethod
     def default(cls) -> int:
         """Sensible default intents for common bot workloads."""
         return int(cls.GUILDS | cls.GUILD_MESSAGES | cls.DIRECT_MESSAGES | cls.GUILD_VOICE_STATES)
@@ -93,6 +109,9 @@ class GatewayIntent(IntFlag):
     def all(cls) -> int:
         """All currently documented intents."""
         return int(sum(intent.value for intent in cls))
+
+
+Intents = GatewayIntent
 
 
 @dataclass
@@ -1279,6 +1298,10 @@ class Bot(Router):
 
     async def delete_invite(self, invite_code: str) -> dict[str, Any]:
         return await self.api_client.delete_invite(invite_code)
+
+    def webhook(self, webhook_id: int, token: str):
+        """Bind a token once for sends, edits and followups."""
+        return self.api_client.webhook(webhook_id, token)
 
     async def create_webhook(self, channel_id: int, **payload: Any) -> dict[str, Any]:
         return await self.api_client.create_webhook(channel_id, payload)

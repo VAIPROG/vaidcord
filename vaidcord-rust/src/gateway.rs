@@ -62,6 +62,14 @@ impl Intents {
     pub const GUILD_MESSAGE_POLLS: Intents = Intents(1 << 24);
     pub const DIRECT_MESSAGE_POLLS: Intents = Intents(1 << 25);
 
+    pub fn select(flags: impl IntoIterator<Item = Self>) -> Self {
+        flags.into_iter().fold(Self::none(), |set, flag| set | flag)
+    }
+
+    pub const fn text_commands() -> Self {
+        Self(Self::GUILDS.0 | Self::GUILD_MESSAGES.0 | Self::MESSAGE_CONTENT.0)
+    }
+
     /// No intents.
     pub const fn none() -> Intents {
         Intents(0)
@@ -120,6 +128,12 @@ impl Intents {
     /// Whether no intents are set.
     pub const fn is_empty(self) -> bool {
         self.0 == 0
+    }
+}
+
+impl From<u64> for Intents {
+    fn from(value: u64) -> Self {
+        Self::from_bits(value)
     }
 }
 
@@ -337,10 +351,7 @@ impl GatewayHandle {
 
     /// Send an op 8 Request Guild Members; results arrive as
     /// `GUILD_MEMBERS_CHUNK` dispatches.
-    pub async fn request_guild_members(
-        &self,
-        request: &GuildMembersRequest,
-    ) -> Result<(), Error> {
+    pub async fn request_guild_members(&self, request: &GuildMembersRequest) -> Result<(), Error> {
         self.send(request_guild_members_payload(request)).await
     }
 
@@ -497,7 +508,9 @@ impl GatewayRunner {
             let started = Instant::now();
             match self.run_connection(resume).await {
                 Ok(ConnectionEnd::Shutdown) | Ok(ConnectionEnd::Fatal) => return,
-                Ok(ConnectionEnd::Reconnect { resume: next_resume }) => {
+                Ok(ConnectionEnd::Reconnect {
+                    resume: next_resume,
+                }) => {
                     resume = next_resume;
                     // A connection that lived for a while resets the backoff.
                     if started.elapsed() > Duration::from_secs(60) {
@@ -888,4 +901,16 @@ mod tests {
         assert!(url.contains("v=10"));
         assert!(url.contains("encoding=json"));
     }
+}
+
+#[test]
+fn select_named_intents() {
+    let mask = Intents::select([
+        Intents::GUILDS,
+        Intents::GUILD_MESSAGES,
+        Intents::MESSAGE_CONTENT,
+        Intents::GUILDS,
+    ]);
+    assert_eq!(mask, Intents::text_commands());
+    assert_eq!(mask, Intents::from(33281));
 }

@@ -24,6 +24,7 @@ __lazy_imports__ = {
     "BotConfig": ".bot",
     "BotState": ".bot",
     "GatewayIntent": ".bot",
+    "Intents": ".bot",
     "Router": ".router",
     "Dispatcher": ".dispatcher",
     "Application": ".application",
@@ -36,6 +37,7 @@ __lazy_imports__ = {
     "LifecycleHandler": ".router",
     "RouterFilterConfig": ".router",
     "BaseMiddleware": ".middleware",
+    "ConcurrencyLimit": ".middleware",
     # Filters
     "F": ".filters",
     "FilterExpr": ".filters",
@@ -222,6 +224,7 @@ __all__ = [
     "LifecycleHandler",
     "RouterFilterConfig",
     "BaseMiddleware",
+    "ConcurrencyLimit",
     "F",
     "FilterExpr",
     "MagicFilter",
@@ -235,6 +238,7 @@ __all__ = [
     "UserFilter",
     "BotState",
     "GatewayIntent",
+    "Intents",
     # Types
     "Event",
     "EventType",

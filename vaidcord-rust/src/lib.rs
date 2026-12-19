@@ -18,41 +18,42 @@
 pub mod bot;
 pub mod client;
 pub mod config;
-pub mod mockcord;
-mod search;
 pub mod dispatcher;
 pub mod error;
 pub mod events;
 pub mod extract;
 pub mod filters;
 pub mod formatter;
-mod socket;
 pub mod gateway;
 pub mod http;
+pub mod middleware;
+pub mod mockcord;
+pub mod models;
+#[cfg(test)]
+mod resource_tests;
 /// Typed parameters for generated REST methods.
 #[path = "resources_gen.rs"]
 pub mod resources;
-#[cfg(test)]
-mod resource_tests;
-pub mod middleware;
-pub mod models;
 pub mod router;
+mod search;
+mod socket;
 pub mod voice;
+pub mod webhooks;
 
 pub use bot::{Bot, BotBuilder};
 pub use client::{Client, RequestParts};
 pub use config::Config;
-pub use mockcord::MockCord;
 pub use dispatcher::Dispatcher;
 pub use error::{DiscordApiErrorBody, Error};
+pub use mockcord::MockCord;
 mod updates;
-pub use updates::{MessagePatch, PollVote, TypingStart, VoiceChannelEffect, VoiceServerUpdate, VoiceStateUpdate};
 pub use models::BulkDeletedMessages;
+pub use updates::{
+    MessagePatch, PollVote, TypingStart, VoiceChannelEffect, VoiceServerUpdate, VoiceStateUpdate,
+};
 mod reactions;
-pub use reactions::{Reaction, ReactionClear, ReactionEmoji, ReactionFilter, ReactionQuery};
 pub use events::{Event, EventKind};
 pub use extract::{Args, Captures, Command, Content, ExtractBag, FromHandlerArg};
-pub use middleware::{Middleware, Next, middleware};
 pub use filters::{
     FilterOutcome, MessageFilter, and, command, command_help, command_help_with_prefixes,
     command_settings, command_settings_with_prefixes, command_start, command_start_with_prefixes,
@@ -68,10 +69,12 @@ pub use gateway::{
     GatewayHandle, GuildMembersRequest, Intents, PresenceUpdate, classify_gateway_close_code,
 };
 pub use http::{RateLimitInfo, parse_rate_limit_headers, route_bucket_key};
+pub use middleware::{Middleware, Next, middleware};
 pub use models::{
     Channel, Embed, Guild, Interaction, InteractionResponse, Member, Message, MessagePayload,
     Ready, Role, User,
 };
+pub use reactions::{Reaction, ReactionClear, ReactionEmoji, ReactionFilter, ReactionQuery};
 pub use router::{
     HandlerResult, MessageHandler, MessageHandlerDef, Router, author_id, content_starts_with,
 };

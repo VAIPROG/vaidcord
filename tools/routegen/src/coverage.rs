@@ -39,6 +39,12 @@ pub fn report(
         read("vaidcord-rust/src/client.rs")?,
         read("vaidcord-go/client.go")?,
     ];
+    let hooks = [
+        String::new(),
+        read("vaidcord-rust/src/webhooks.rs")?,
+        read("vaidcord-go/webhooks.go")?,
+    ];
+    let ts_hooks = read("vaidcord-ts/webhooks.ts")?;
     let mut totals = [0usize; 4];
     let go_map: HashMap<_, _> = go_routes
         .iter()
@@ -71,7 +77,19 @@ pub fn report(
         } else {
             for (i, name) in names.iter().enumerate() {
                 let prefix = ["async def ", "pub async fn ", "func (c *Client) "][i];
-                if name != "-" && !sources[i].contains(&format!("{prefix}{name}(")) {
+                let found = match (i, name.split_once('.')) {
+                    (1, Some(("webhook", method))) => {
+                        hooks[i].contains(&format!("pub async fn {method}("))
+                    }
+                    (2, Some(("Webhook", method))) => {
+                        hooks[i].contains(&format!("func (h WebhookClient) {method}("))
+                    }
+                    _ => {
+                        sources[i].contains(&format!("{prefix}{name}("))
+                            || hooks[i].contains(&format!("{prefix}{name}("))
+                    }
+                };
+                if name != "-" && !found {
                     return Err(format!("stale binding {name} for {id}"));
                 }
             }
@@ -82,6 +100,20 @@ pub fn report(
         let mut names = names.to_vec();
         let ts = match ts_map.get(&id) {
             Some(method) => format!("rest.{method}"),
+            None if rust.starts_with("webhook.") => {
+                let method = crate::typescript::name(&rust["webhook.".len()..]);
+                if !ts_hooks.contains(&format!("  {method}(")) {
+                    return Err(format!("stale webhook binding for {id}"));
+                }
+                format!("webhook.{method}")
+            }
+            None if path == "/invites/{code}/target-users" => {
+                let method = crate::typescript::name(rust);
+                if !bun.contains(&format!(" {method}(")) {
+                    return Err(format!("missing {method}"));
+                }
+                method
+            }
             None if path == "/interactions/{interaction_id}/{interaction_token}/callback"
                 && verb == "POST"
                 && bun.contains("  respond(") =>

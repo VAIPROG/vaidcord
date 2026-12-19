@@ -1,9 +1,10 @@
+import { Intents, type IntentName } from "./intents";
 import type { DispatchMap, DispatchName } from "./dispatch";
 
 export interface GatewayOptions {
   mode?: "MOCK" | "PROD";
   token?: string;
-  intents: number;
+  intents: number | readonly IntentName[];
   shard?: [number, number];
   onError?: (error: unknown) => void;
 }
@@ -29,7 +30,8 @@ export class Gateway {
   #failures = 0;
 
   constructor(options: GatewayOptions) {
-    const { mode = "MOCK", intents, token, shard } = options;
+    const { mode = "MOCK", token, shard } = options;
+    const intents = typeof options.intents === "number" ? options.intents : Intents.select(...options.intents);
     if (!Number.isSafeInteger(intents) || intents < 0) throw new RangeError("Invalid intents");
     if (shard && (!shard.every(Number.isSafeInteger) || shard[0] < 0 || shard[0] >= shard[1]))
       throw new RangeError("Invalid shard");

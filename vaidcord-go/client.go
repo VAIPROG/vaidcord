@@ -78,7 +78,10 @@ func (c *Client) DoJSON(ctx context.Context, method string, path string, body an
 
 func (c *Client) requestData(ctx context.Context, method string, path string, body any, out any, bearer string) error {
 	var payload []byte
-	if body != nil {
+	wire, custom := body.(wireBody)
+	if custom {
+		payload = wire.data
+	} else if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
 			return err
@@ -104,6 +107,18 @@ func (c *Client) requestData(ctx context.Context, method string, path string, bo
 			return err
 		}
 		c.setHeaders(req, payload != nil)
+		if strings.HasPrefix(path, "/webhooks/") && strings.Contains(strings.TrimPrefix(path, "/webhooks/"), "/") {
+			req.Header.Del("Authorization")
+		}
+		if custom {
+			req.Header.Set("Content-Type", wire.contentType)
+			if wire.event != "" {
+				req.Header.Set("X-GitHub-Event", wire.event)
+			}
+		}
+		if _, ok := out.(*csvTargets); ok {
+			req.Header.Set("Accept", "text/csv")
+		}
 		if bearer != "" {
 			req.Header.Set("Authorization", "Bearer "+bearer)
 		}
@@ -146,6 +161,10 @@ func (c *Client) requestData(ctx context.Context, method string, path string, bo
 			}
 			if readErr != nil {
 				return readErr
+			}
+			if data, ok := out.(*csvTargets); ok {
+				*data = respBody
+				return nil
 			}
 			if data, ok := out.(*widgetPNG); ok {
 				*data = respBody
@@ -321,18 +340,18 @@ func (c *Client) CreateInteractionResponse(ctx context.Context, interactionID, t
 
 func (c *Client) CreateFollowupMessage(ctx context.Context, applicationID, token string, message MessagePayload) (Message, error) {
 	var payload Message
-	err := c.DoJSON(ctx, http.MethodPost, "/webhooks/"+applicationID+"/"+token, message, &payload)
+	err := c.DoJSON(ctx, http.MethodPost, "/webhooks/"+applicationID+"/"+url.PathEscape(token), message, &payload)
 	return payload, err
 }
 
 func (c *Client) EditOriginalInteractionResponse(ctx context.Context, applicationID, token string, message MessagePayload) (Message, error) {
 	var payload Message
-	err := c.DoJSON(ctx, http.MethodPatch, "/webhooks/"+applicationID+"/"+token+"/messages/@original", message, &payload)
+	err := c.DoJSON(ctx, http.MethodPatch, "/webhooks/"+applicationID+"/"+url.PathEscape(token)+"/messages/@original", message, &payload)
 	return payload, err
 }
 
 func (c *Client) DeleteOriginalInteractionResponse(ctx context.Context, applicationID, token string) error {
-	return c.DoJSON(ctx, http.MethodDelete, "/webhooks/"+applicationID+"/"+token+"/messages/@original", nil, nil)
+	return c.DoJSON(ctx, http.MethodDelete, "/webhooks/"+applicationID+"/"+url.PathEscape(token)+"/messages/@original", nil, nil)
 }
 
 // --------------------------------------------------------------------- //
@@ -342,7 +361,7 @@ func (c *Client) DeleteOriginalInteractionResponse(ctx context.Context, applicat
 // ExecuteWebhook posts through a webhook. With wait=true Discord returns the
 // created message; otherwise the returned Message is zero.
 func (c *Client) ExecuteWebhook(ctx context.Context, webhookID, token string, message MessagePayload, wait bool) (Message, error) {
-	path := "/webhooks/" + webhookID + "/" + token
+	path := "/webhooks/" + webhookID + "/" + url.PathEscape(token)
 	var payload Message
 	if wait {
 		err := c.DoJSON(ctx, http.MethodPost, path+"?wait=true", message, &payload)

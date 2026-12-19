@@ -1,3 +1,7 @@
+import { WebhookClient, invitePath, readTargets, snowflake, targetsForm } from "./webhooks";
+import { segment } from "./rest";
+export { WebhookClient, type SendOptions } from "./webhooks";
+export { Intents, type IntentName } from "./intents";
 import { Gateway, type GatewayOptions } from "./gateway";
 import { resources } from "./resources.gen";
 export type Mode = "MOCK" | "PROD";
@@ -120,15 +124,35 @@ export class Client {
     return { ...(typeof message === "string" ? { content: message } : message), allowed_mentions: { parse: [] } };
   }
 
-  async #request<T>(path: string, method: string, body?: object, bearer?: string, png = false): Promise<T> {
+  webhook(id: string, token: string) {
+    const path = "/webhooks/" + snowflake(id) + "/" + segment(token);
+    return new WebhookClient(<T>(method: string, suffix: string, payload?: object, event?: string) =>
+      this.#request<T>(path + suffix, method, payload, undefined, false, event));
+  }
+
+  async getInviteTargetUsers(code: string) {
+    return readTargets(await this.#request<string>(invitePath(code), "GET"));
+  }
+
+  updateInviteTargetUsers(code: string, ids: readonly string[]) {
+    return this.#request<void>(invitePath(code), "PUT", targetsForm(ids));
+  }
+
+  async #request<T>(path: string, method: string, body?: object, bearer?: string, png = false, event?: string): Promise<T> {
+    const csv = method === "GET" && path.startsWith("/invites/") && path.endsWith("/target-users");
+    const headers = new Headers({ Accept: png ? "image/png" : csv ? "text/csv" : "application/json" });
+    if (!/^\/webhooks\/[^/]+\//.test(path)) headers.set("Authorization", bearer === undefined ? "Bot " + this.#token : "Bearer " + bearer);
+    if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
+    if (event !== undefined) headers.set("X-GitHub-Event", event);
     const res = await fetch(this.#base + path, {
       method,
-      headers: { Authorization: bearer === undefined ? "Bot " + this.#token : "Bearer " + bearer, Accept: png ? "image/png" : "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      headers,
+      body: body instanceof FormData ? body : JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) throw new Error("Message request failed with status " + res.status);
+    if (csv) return await res.text() as T;
     if (png) {
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (![137,80,78,71,13,10,26,10].every((v,i) => bytes[i] === v)) throw new Error("Expected a PNG widget");

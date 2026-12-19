@@ -83,11 +83,12 @@ test("all dispatch names route, missed ACK resumes, invalid session identifies, 
   }
   globalThis.WebSocket = ScriptedSocket as unknown as typeof WebSocket;
   try {
-    const gateway = new Gateway({ intents: 1, token: "ignored-in-mock" });
+    const gateway = new Gateway({ intents: ["guilds", "guildMessages", "messageContent"], token: "ignored-in-mock" });
     for (const name of names) gateway.on(name as keyof import("./dispatch").DispatchMap, () => seen.add(name));
     await expect(gateway.start(AbortSignal.timeout(7500))).rejects.toThrow("4014");
     expect(seen).toEqual(new Set(names));
     expect(connections).toBe(3);
+    expect(sent[0].d.intents).toBe(33281);
     expect(sent.map(item => item.op)).toEqual([2, 1, 6, 2]);
     expect(sent[2].d).toEqual({ token: "local", session_id: "session", seq: names.length });
   } finally {

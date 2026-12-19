@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any
@@ -13,6 +15,7 @@ from vaidcord.http import HTTPClient, HTTPConfig
 from vaidcord.resources_gen import TypedResources
 from vaidcord.routes_gen import GeneratedRoutes, encode_code
 from vaidcord.types.resources import AttachmentFile, Entitlement
+from vaidcord.webhooks import WebhookClient, segment, snowflake
 
 
 class APIClient(GeneratedRoutes):
@@ -519,8 +522,39 @@ class APIClient(GeneratedRoutes):
     async def list_guild_webhooks(self, guild_id: int) -> list[dict[str, Any]]:
         return await self.get(f"/guilds/{guild_id}/webhooks")  # type: ignore[return-value]
 
+    def webhook(self, webhook_id: int, token: str) -> WebhookClient:
+        return WebhookClient(self, webhook_id, token)
+
+    async def execute_github_webhook(
+        self, webhook_id: int, token: str, event: str, payload: dict[str, Any], **params: Any,
+    ) -> dict[str, Any]:
+        return await self.post(
+            f"/webhooks/{webhook_id}/{segment(token)}/github", json=payload,
+            headers={"X-GitHub-Event": event}, params=params or None,
+        )
+
+    async def execute_slack_webhook(
+        self, webhook_id: int, token: str, payload: dict[str, Any], **params: Any,
+    ) -> dict[str, Any]:
+        return await self.post(f"/webhooks/{webhook_id}/{segment(token)}/slack", json=payload, params=params or None)
+
+    async def get_invite_target_users(self, invite_code: str) -> list[int]:
+        raw = await self._http.get_bytes(
+            f"/invites/{encode_code(invite_code)}/target-users", headers={"Accept": "text/csv"},
+        )
+        rows = csv.reader(io.StringIO(raw.decode("utf-8-sig")), strict=True)
+        if next(rows, None) != ["user_id"]:
+            raise ValueError("Expected user_id CSV header")
+        return [int(snowflake(value)) for (value,) in rows]
+
+    async def update_invite_target_users(self, invite_code: str, user_ids: Sequence[int | str]) -> None:
+        if isinstance(user_ids, (str, bytes)):
+            raise TypeError("Expected a list of IDs")
+        data = "user_id\r\n" + "".join(snowflake(uid) + "\r\n" for uid in user_ids)
+        await self.put(f"/invites/{encode_code(invite_code)}/target-users", target_csv=data.encode())
+
     async def fetch_webhook(self, webhook_id: int, token: str | None = None) -> dict[str, Any]:
-        suffix = f"/{token}" if token is not None else ""
+        suffix = f"/{segment(token)}" if token is not None else ""
         return await self.get(f"/webhooks/{webhook_id}{suffix}")
 
     async def modify_webhook(
@@ -529,11 +563,11 @@ class APIClient(GeneratedRoutes):
         payload: dict[str, Any],
         token: str | None = None,
     ) -> dict[str, Any]:
-        suffix = f"/{token}" if token is not None else ""
+        suffix = f"/{segment(token)}" if token is not None else ""
         return await self.patch(f"/webhooks/{webhook_id}{suffix}", json=payload)
 
     async def delete_webhook_resource(self, webhook_id: int, token: str | None = None) -> dict[str, Any]:
-        suffix = f"/{token}" if token is not None else ""
+        suffix = f"/{segment(token)}" if token is not None else ""
         return await self.delete(f"/webhooks/{webhook_id}{suffix}")
 
     async def execute_webhook(
@@ -548,14 +582,14 @@ class APIClient(GeneratedRoutes):
         """Execute a webhook. Route: POST /webhooks/{webhook_id}/{webhook_token}."""
         if files:
             return await self.post(
-                f"/webhooks/{webhook_id}/{token}",
+                f"/webhooks/{webhook_id}/{segment(token)}",
                 data=self._build_attachment_form(payload, files),
                 params=params or None,
             )
-        return await self.post(f"/webhooks/{webhook_id}/{token}", json=payload, params=params or None)
+        return await self.post(f"/webhooks/{webhook_id}/{segment(token)}", json=payload, params=params or None)
 
     async def fetch_webhook_message(self, webhook_id: int, token: str, message_id: int) -> dict[str, Any]:
-        return await self.get(f"/webhooks/{webhook_id}/{token}/messages/{message_id}")
+        return await self.get(f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}")
 
     async def edit_webhook_message(
         self,
@@ -569,13 +603,13 @@ class APIClient(GeneratedRoutes):
         """Edit a webhook message. Route: PATCH /webhooks/{id}/{token}/messages/{message_id}."""
         if files:
             return await self.patch(
-                f"/webhooks/{webhook_id}/{token}/messages/{message_id}",
+                f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.patch(f"/webhooks/{webhook_id}/{token}/messages/{message_id}", json=payload)
+        return await self.patch(f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}", json=payload)
 
     async def delete_webhook_message(self, webhook_id: int, token: str, message_id: int) -> dict[str, Any]:
-        return await self.delete(f"/webhooks/{webhook_id}/{token}/messages/{message_id}")
+        return await self.delete(f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}")
 
     async def list_global_commands(self, application_id: int, **params: Any) -> list[dict[str, Any]]:
         return await self.get(f"/applications/{application_id}/commands", params=params or None)  # type: ignore[return-value]
@@ -647,7 +681,7 @@ class APIClient(GeneratedRoutes):
         application_id: int,
         interaction_token: str,
     ) -> dict[str, Any]:
-        return await self.get(f"/webhooks/{application_id}/{interaction_token}/messages/@original")
+        return await self.get(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original")
 
     async def edit_original_interaction_response(
         self,
@@ -663,17 +697,17 @@ class APIClient(GeneratedRoutes):
         """
         if files:
             return await self.patch(
-                f"/webhooks/{application_id}/{interaction_token}/messages/@original",
+                f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.patch(f"/webhooks/{application_id}/{interaction_token}/messages/@original", json=payload)
+        return await self.patch(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original", json=payload)
 
     async def delete_original_interaction_response(
         self,
         application_id: int,
         interaction_token: str,
     ) -> dict[str, Any]:
-        return await self.delete(f"/webhooks/{application_id}/{interaction_token}/messages/@original")
+        return await self.delete(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original")
 
     async def create_followup_message(
         self,
@@ -686,10 +720,10 @@ class APIClient(GeneratedRoutes):
         """Create a followup message. Route: POST /webhooks/{application_id}/{token}."""
         if files:
             return await self.post(
-                f"/webhooks/{application_id}/{interaction_token}",
+                f"/webhooks/{application_id}/{segment(interaction_token)}",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.post(f"/webhooks/{application_id}/{interaction_token}", json=payload)
+        return await self.post(f"/webhooks/{application_id}/{segment(interaction_token)}", json=payload)
 
     async def edit_followup_message(
         self,
@@ -703,10 +737,10 @@ class APIClient(GeneratedRoutes):
         """Edit a followup message. Route: PATCH /webhooks/{app_id}/{token}/messages/{message_id}."""
         if files:
             return await self.patch(
-                f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}",
+                f"/webhooks/{application_id}/{segment(interaction_token)}/messages/{message_id}",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.patch(f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}", json=payload)
+        return await self.patch(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/{message_id}", json=payload)
 
     async def delete_followup_message(
         self,
@@ -714,7 +748,7 @@ class APIClient(GeneratedRoutes):
         interaction_token: str,
         message_id: int,
     ) -> dict[str, Any]:
-        return await self.delete(f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}")
+        return await self.delete(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/{message_id}")
 
     # ------------------------------------------------------------------ #
     # Emojis                                                             #

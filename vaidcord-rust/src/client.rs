@@ -128,15 +128,17 @@ impl Client {
         path: &str,
         bearer: Option<&str>,
     ) -> reqwest::RequestBuilder {
-        self.http
-            .request(method, self.endpoint(path))
-            .header(
-                reqwest::header::AUTHORIZATION,
-                bearer.map_or_else(
-                    || format!("Bot {}", self.config.token),
-                    |t| format!("Bearer {t}"),
+        let mut request = self.http.request(method, self.endpoint(path));
+        if !token_webhook(path) {
+            request = match bearer {
+                Some(token) => request.bearer_auth(token),
+                None => request.header(
+                    reqwest::header::AUTHORIZATION,
+                    format!("Bot {}", self.config.token),
                 ),
-            )
+            };
+        }
+        request
             .header(reqwest::header::USER_AGENT, USER_AGENT)
             .header(
                 reqwest::header::ACCEPT,
@@ -162,6 +164,23 @@ impl Client {
     where
         B: Serialize + ?Sized,
     {
+        self.request_with(method, path, bearer, |request| match body {
+            Some(value) => request.json(value),
+            None => request,
+        })
+        .await
+    }
+
+    pub(crate) async fn request_with<F>(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        bearer: Option<&str>,
+        build: F,
+    ) -> Result<Vec<u8>, Error>
+    where
+        F: Fn(reqwest::RequestBuilder) -> reqwest::RequestBuilder,
+    {
         let bucket_key = route_bucket_key(method.as_str(), path);
         let mut backoff = Duration::from_millis(500);
         let mut last_error: Option<Error> = None;
@@ -169,15 +188,12 @@ impl Client {
         for attempt in 0..MAX_ATTEMPTS {
             self.rate_limiter.acquire(&bucket_key).await;
 
-            let mut request = self.request_builder(method.clone(), path, bearer);
-            if let Some(body) = body {
-                request = request.json(body);
-            }
+            let request = build(self.request_builder(method.clone(), path, bearer));
 
             let response = match request.send().await {
                 Ok(response) => response,
                 Err(error) => {
-                    last_error = Some(Error::Http(error));
+                    last_error = Some(Error::Http(error.without_url()));
                     if attempt + 1 < MAX_ATTEMPTS {
                         tokio::time::sleep(backoff).await;
                         backoff *= 2;
@@ -209,7 +225,7 @@ impl Client {
                     .penalize(&bucket_key, retry_after, rate_info.is_global)
                     .await;
                 last_error = Some(Error::Other(format!(
-                    "rate limited on {bucket_key} (retry_after {retry_after}s)"
+                    "rate limited (retry_after {retry_after}s)"
                 )));
                 continue;
             }
@@ -706,7 +722,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json::<Message, Value>(
             reqwest::Method::GET,
-            &format!("/webhooks/{application_id}/{interaction_token}/messages/@original"),
+            &format!(
+                "/webhooks/{application_id}/{}/messages/@original",
+                crate::webhooks::segment(interaction_token)?
+            ),
             None,
         )
         .await
@@ -721,7 +740,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json(
             reqwest::Method::PATCH,
-            &format!("/webhooks/{application_id}/{interaction_token}/messages/@original"),
+            &format!(
+                "/webhooks/{application_id}/{}/messages/@original",
+                crate::webhooks::segment(interaction_token)?
+            ),
             Some(payload),
         )
         .await
@@ -736,7 +758,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json(
             reqwest::Method::POST,
-            &format!("/webhooks/{application_id}/{interaction_token}"),
+            &format!(
+                "/webhooks/{application_id}/{}",
+                crate::webhooks::segment(interaction_token)?
+            ),
             Some(payload),
         )
         .await
@@ -751,7 +776,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json(
             reqwest::Method::POST,
-            &format!("/webhooks/{webhook_id}/{webhook_token}?wait=true"),
+            &format!(
+                "/webhooks/{webhook_id}/{}?wait=true",
+                crate::webhooks::segment(webhook_token)?
+            ),
             Some(payload),
         )
         .await
@@ -899,6 +927,11 @@ fn build_http_client(config: &Config) -> reqwest::Client {
         builder = builder.proxy(proxy);
     }
     builder.build().unwrap_or_else(|_| reqwest::Client::new())
+}
+
+fn token_webhook(path: &str) -> bool {
+    path.strip_prefix("/webhooks/")
+        .is_some_and(|tail| tail.split('?').next().unwrap_or_default().contains('/'))
 }
 
 #[cfg(test)]

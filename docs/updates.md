@@ -29,7 +29,7 @@ optional `meta.nonce` to your request. REST 429 responses use the HTTP client.
 ```ts
 import { Client } from "./vaidcord-ts/index";
 const client = new Client("MOCK");
-const gateway = client.gateway({ intents: 1 | 512 | 32768 });
+const gateway = client.gateway({ intents: ["guilds", "guildMessages", "messageContent"] });
 gateway.on("MESSAGE_CREATE", async message => {
   if (!message.channel_id || message.author?.bot || message.content !== "!ping") return;
   await client.sendMessage(message.channel_id, "Pong!");
