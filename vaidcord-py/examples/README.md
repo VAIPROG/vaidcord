@@ -14,7 +14,7 @@ for one file or `uv run --locked python -m examples.meetup` for a package.
 | Test a signup or reactions | mockcord_signup.py, local_reactions.py | Managed MockCord |
 | Confirm a button or read stage 42 | confirm_local.py, local_stage.py | Shared MockCord |
 | Build payloads and links | message_card.py, oauth2_examples.py, oauth2_workflow.py | Inspect output locally |
-| Study event handling | advanced_router_di.py, filters_showcase.py, fsm_conversation.py, intents_permissions_bot.py | Check token settings before starting |
+| Study event handling | advanced_router_di.py, filters_showcase.py, fsm_conversation.py, intents_permissions_bot.py | Live Discord, requires DISCORD_BOT_TOKEN |
 | Try Discord actions | polls_bot.py, send_dm_to_user.py, slash_commands.py | Use a test guild and consenting recipient |
 | Check audio | voice_check.py, voice_dave_reference.py, voice_play_and_record.py, voice_showcase.py | [Voice guide](../../docs/voice.md), ask before recording |
 | Test webhook requests | webhooks.py | [Local recorder](../../docs/webhooks.md) |

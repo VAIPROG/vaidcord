@@ -1,6 +1,9 @@
 """Run with mockcord/tests/webhooks.py."""
+
 import asyncio
+
 from vaidcord.mock import MockCordClient
+
 
 async def main():
     api = MockCordClient()
@@ -25,5 +28,6 @@ async def main():
         await api.update_invite_target_users("team", ids)
     finally:
         await api.close()
+
 
 asyncio.run(main())

@@ -4,7 +4,6 @@ import os
 
 from vaidcord import Bot, BotConfig, GatewayIntent
 
-
 bot = Bot(
     config=BotConfig(
         token=os.environ["DISCORD_BOT_TOKEN"],

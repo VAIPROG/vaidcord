@@ -1,4 +1,5 @@
 """Read the same typed stage as the Rust, Go and Bun examples."""
+
 import asyncio
 
 from vaidcord import MockCordClient

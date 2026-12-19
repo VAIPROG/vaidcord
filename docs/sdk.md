@@ -54,7 +54,8 @@ Python, Rust and Go dispatchers.
 
 Try a meetup in one channel. Send `!join` twice, then `!count`. You should
 see one guest. Send `!leave` and the count returns to zero. These are text
-commands. All three demos below run offline from the repository root.
+commands. Run from the repository root. Python starts its own MockCord on port 18081.
+Install it once with `cargo install --locked --path mockcord` and stop any shared server first.
 
 ```sh
 (cd vaidcord-py && uv run python -m examples.meetup)

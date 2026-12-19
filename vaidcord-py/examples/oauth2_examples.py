@@ -12,7 +12,9 @@ def build_authorize_url() -> str:
         redirect_uri="https://example.com/callback",
     )
     client = OAuth2Client(config)
-    return client.get_authorization_url(scopes=[OAuth2Scope.IDENTIFY, OAuth2Scope.GUILDS])
+    return client.get_authorization_url(
+        scopes=[OAuth2Scope.IDENTIFY, OAuth2Scope.GUILDS]
+    )
 
 
 if __name__ == "__main__":

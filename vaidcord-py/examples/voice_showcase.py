@@ -12,8 +12,8 @@ TOKEN = os.getenv("DISCORD_BOT_TOKEN")
 if not TOKEN:
     raise RuntimeError("Set DISCORD_BOT_TOKEN before running this example")
 
-GUILD_ID = int(os.getenv("VAIDCORD_VOICE_GUILD_ID", "123456789012345678"))
-VOICE_CHANNEL_ID = int(os.getenv("VAIDCORD_VOICE_CHANNEL_ID", "123456789012345679"))
+GUILD_ID = int(os.environ["VAIDCORD_VOICE_GUILD_ID"])
+VOICE_CHANNEL_ID = int(os.environ["VAIDCORD_VOICE_CHANNEL_ID"])
 ASSET_PATH = Path(__file__).parent / "assets" / "Anamanaguchi_Miku-Ft_Hatsune_Miku.mp3"
 
 bot = Bot(
@@ -58,11 +58,13 @@ async def demo_stream_encoded_frames(connection) -> None:
 
 async def demo_manual_speaking(connection) -> None:
     logger.info("Demo: manual speaking bitmask + synthetic frames")
-    await connection.start_speaking(int(VoiceSpeakingFlag.MICROPHONE | VoiceSpeakingFlag.PRIORITY))
+    await connection.start_speaking(
+        int(VoiceSpeakingFlag.MICROPHONE | VoiceSpeakingFlag.PRIORITY)
+    )
     try:
         # 3 tiny synthetic frames
         for _ in range(3):
-            await connection.send_audio_frame(b"\xF8\xFF\xFE")
+            await connection.send_audio_frame(b"\xf8\xff\xfe")
             await asyncio.sleep(0.02)
         await connection.send_silence_frames()
     finally:
@@ -99,7 +101,9 @@ async def run_showcase() -> None:
         raise TimeoutError("Bot did not become READY in 30 seconds")
 
     logger.info("Joining voice guild=%s channel=%s", GUILD_ID, VOICE_CHANNEL_ID)
-    connection = await bot.join_voice_channel(guild_id=GUILD_ID, channel_id=VOICE_CHANNEL_ID)
+    connection = await bot.join_voice_channel(
+        guild_id=GUILD_ID, channel_id=VOICE_CHANNEL_ID
+    )
     try:
         logger.info("Voice connected, starting showcase flow")
         await demo_play_file(connection)

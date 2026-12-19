@@ -3,8 +3,9 @@
 import asyncio
 import os
 
-from vaidcord import Dispatcher, MockCord
 import humanize
+
+from vaidcord import Dispatcher, MockCord
 
 app = Dispatcher()
 CASES = [("!size 1500", "1.5 kB")]

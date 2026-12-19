@@ -37,8 +37,8 @@ TOKEN = os.getenv("DISCORD_BOT_TOKEN")
 if not TOKEN:
     raise RuntimeError("Set DISCORD_BOT_TOKEN before running this example")
 
-GUILD_ID = int(os.getenv("VAIDCORD_VOICE_GUILD_ID", "0"))
-CHANNEL_ID = int(os.getenv("VAIDCORD_VOICE_CHANNEL_ID", "0"))
+GUILD_ID = int(os.environ["VAIDCORD_VOICE_GUILD_ID"])
+CHANNEL_ID = int(os.environ["VAIDCORD_VOICE_CHANNEL_ID"])
 AUDIO_PATH = (
     sys.argv[1]
     if len(sys.argv) > 1

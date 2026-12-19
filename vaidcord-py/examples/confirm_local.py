@@ -13,7 +13,9 @@ async def main() -> None:
         sent = await api.send_message(123, confirm("Join the lounge?", "lounge"))
         click = await api.click_button(123, int(sent["id"]), "lounge:yes", user_id=42)
         await api.create_interaction_response(
-            int(click["id"]), click["token"], {"type": 4, "data": {"content": "Welcome, Luna!"}},
+            int(click["id"]),
+            click["token"],
+            {"type": 4, "data": {"content": "Welcome, Luna!"}},
         )
         print(click["data"]["custom_id"])
     finally:

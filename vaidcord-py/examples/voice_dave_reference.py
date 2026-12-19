@@ -45,7 +45,9 @@ def main() -> None:
     # Step 1 - Discord sends Voice Opcode 4 with the picked DAVE version.
     print("\n[1] handle_session_description (server picks DAVE v1)")
     controller.handle_session_description({"dave_protocol_version": 1})
-    print(f"    state: enabled={controller.state.enabled} version={controller.state.protocol_version}")
+    print(
+        f"    state: enabled={controller.state.enabled} version={controller.state.protocol_version}"
+    )
 
     # Step 2 - The gateway announces a transition. We acknowledge with op 23.
     print("\n[2] PREPARE_TRANSITION (op 21) -> TRANSITION_READY (op 23)")
@@ -56,7 +58,9 @@ def main() -> None:
 
     # Step 3 - The gateway opens a new MLS epoch. We respond with a key
     # package (op 26) and ack readiness (op 23).
-    print("\n[3] PREPARE_EPOCH (op 24) -> MLS_KEY_PACKAGE (op 26) + TRANSITION_READY (op 23)")
+    print(
+        "\n[3] PREPARE_EPOCH (op 24) -> MLS_KEY_PACKAGE (op 26) + TRANSITION_READY (op 23)"
+    )
     controller.handle_gateway_payload(
         int(DaveOpcode.PREPARE_EPOCH),
         {"transition_id": "tx-1", "protocol_version": 1, "epoch": 1},
@@ -78,7 +82,9 @@ def main() -> None:
     for index, payload in enumerate(["hello", "world", "vaidcord"]):
         cipher = backend.encrypt_frame(ssrc=12345, frame=payload.encode())
         plain = backend.decrypt_frame(ssrc=12345, frame=cipher)
-        print(f"    frame#{index}: cipher={cipher.hex()[:32]}... ({len(cipher)}b) -> {plain!r}")
+        print(
+            f"    frame#{index}: cipher={cipher.hex()[:32]}... ({len(cipher)}b) -> {plain!r}"
+        )
 
     # Step 6 - Switching off DAVE.
     print("\n[6] EXECUTE_TRANSITION with version=0 disables DAVE again")
@@ -86,7 +92,9 @@ def main() -> None:
         int(DaveOpcode.EXECUTE_TRANSITION),
         {"transition_id": "tx-2", "protocol_version": 0},
     )
-    print(f"    state: enabled={controller.state.enabled} version={controller.state.protocol_version}")
+    print(
+        f"    state: enabled={controller.state.enabled} version={controller.state.protocol_version}"
+    )
 
     # The reference backend is replaceable: drop in any DaveCryptoBackend
     # (libdave wrapper, mls-rs-based MLSProvider, etc.) and the controller

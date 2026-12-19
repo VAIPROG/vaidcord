@@ -3,8 +3,9 @@
 import asyncio
 import os
 
-from vaidcord import Dispatcher, MockCord
 import emoji
+
+from vaidcord import Dispatcher, MockCord
 
 app = Dispatcher()
 CASES = [("!emoji :rocket:", "🚀")]

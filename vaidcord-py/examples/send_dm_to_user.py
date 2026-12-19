@@ -23,7 +23,9 @@ async def main() -> None:
 
     token = os.environ.get("DISCORD_BOT_TOKEN")
     if not token:
-        raise RuntimeError("Set DISCORD_BOT_TOKEN environment variable before running this example")
+        raise RuntimeError(
+            "Set DISCORD_BOT_TOKEN environment variable before running this example"
+        )
 
     bot = Bot(token=token)
     try:

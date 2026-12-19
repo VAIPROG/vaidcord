@@ -26,7 +26,7 @@ Run each command from the directory in the first column.
 
 | Directory | Check |
 | --- | --- |
-| `vaidcord-py` | `uv run --locked --extra dev --extra voice pytest -q` and `uv run --group dev ruff check src tests` |
+| `vaidcord-py` | `uv run --locked --extra dev --extra voice pytest -q` and `uv run --extra dev ruff check src tests examples` |
 | `vaidcord-go` | `go test -race ./...` and `go vet ./...` |
 | `vaidcord-rust` | `cargo test --locked` and `cargo clippy --all-targets --all-features -- -D warnings` |
 | `vaidcord-rust` | `cargo run --locked --features voice-test --example local_voice` with libopus installed |

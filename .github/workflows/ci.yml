@@ -72,7 +72,7 @@ jobs:
           uv run --no-sync python examples/local_reactions.py
 
       - name: Lint (ruff)
-        run: uv run --no-sync ruff check src tests
+        run: uv run --no-sync ruff check src tests examples
 
       - name: Tests (pytest)
         run: uv run --no-sync python -m pytest -q --cov=vaidcord --cov-precision=2 --cov-fail-under=92.5

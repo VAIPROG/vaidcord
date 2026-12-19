@@ -294,5 +294,5 @@ The dispatcher exposes three startup modes:
 - [examples/advanced_router_di.py](../examples/advanced_router_di.py) - nested routers, DI, middleware, poll helpers, and gateway-event shortcuts.
 - [examples/fsm_conversation.py](../examples/fsm_conversation.py) - a stateful conversation flow.
 - [examples/Two_Bots_One_Room.py](../examples/Two_Bots_One_Room.py) - deterministic testing with the mock layer.
-- [examples/mockcord_signup.py](../examples/mockcord_signup.py) - local mock server with browser UI.
+- [examples/mockcord_signup.py](../examples/mockcord_signup.py) - pass `--serve` to keep the browser UI open.
 - [examples/oauth2_workflow.py](../examples/oauth2_workflow.py) - richer OAuth2 URL and token helpers.

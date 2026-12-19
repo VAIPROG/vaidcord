@@ -1,4 +1,5 @@
 """Vote on the same message with two local bot identities."""
+
 import asyncio
 import os
 

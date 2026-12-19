@@ -56,7 +56,9 @@ async def on_shutdown() -> None:
 
 @public_router.on_ready()
 async def ready(ready_event: Ready, bot: Bot) -> None:
-    logger.info("Ready handler sees bot_id=%s session=%s", bot.id, ready_event.session_id)
+    logger.info(
+        "Ready handler sees bot_id=%s session=%s", bot.id, ready_event.session_id
+    )
 
 
 @public_router.on_message_create(CommandFilter(("start",)))

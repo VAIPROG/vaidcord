@@ -23,7 +23,9 @@ async def dm_hint(message: Message) -> None:
     await message.answer("You are in DM/group_dm")
 
 
-@router.on_message_create(BotFilter(bot_ids={1, 2, 3}) | F.bot.bot_username_in({"main_bot"}))
+@router.on_message_create(
+    BotFilter(bot_ids={1, 2, 3}) | F.bot.bot_username_in({"main_bot"})
+)
 async def multi_bot_gate(message: Message, bot: Bot) -> None:
     await message.answer(f"Handled by bot identity gate: {getattr(bot, 'id', None)}")
 
@@ -47,7 +49,10 @@ def build_dispatcher() -> Dispatcher:
 
 async def main() -> None:
     configure_logging()
-    bot = Bot(token=os.environ["DISCORD_BOT_TOKEN"], intents=Intents.text_commands() | Intents.GUILD_MESSAGE_TYPING)
+    bot = Bot(
+        token=os.environ["DISCORD_BOT_TOKEN"],
+        intents=Intents.text_commands() | Intents.GUILD_MESSAGE_TYPING,
+    )
     dp = build_dispatcher()
     await dp.start_polling(bot, drop_pending_updates=True)
 

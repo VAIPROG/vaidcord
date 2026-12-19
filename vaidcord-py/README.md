@@ -70,7 +70,7 @@ uv add "vaidcord[voice]"
 
 ## Recommended entry points
 
-1. Start with [examples/Your_First_ECHO_bot.py](examples/Your_First_ECHO_bot.py) for the smallest runnable bot.
+1. Start with [examples/Your_First_ECHO_bot.py](examples/Your_First_ECHO_bot.py) after [installing MockCord](../docs/examples.md).
 2. Read [docs/PYTHON_DRIVER.md](docs/PYTHON_DRIVER.md) for the architecture and runtime model.
 3. Browse [examples/README.md](examples/README.md) for feature-focused examples.
 4. Use [docs/OAUTH2.md](docs/OAUTH2.md) and [docs/APPLICATION_API.md](docs/APPLICATION_API.md) when you need auth or application resources.

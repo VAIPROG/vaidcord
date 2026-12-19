@@ -3,8 +3,9 @@
 import asyncio
 import os
 
-from vaidcord import Dispatcher, MockCord
 import slugify
+
+from vaidcord import Dispatcher, MockCord
 
 app = Dispatcher()
 CASES = [("!slug Game Night!", "game-night")]
