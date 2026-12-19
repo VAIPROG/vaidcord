@@ -852,3 +852,55 @@ async def test_record_wav_rejects_bad_targets(tmp_path) -> None:
             await call.record_wav(tmp_path, user_ids=users, seconds=seconds)
     with pytest.raises(RuntimeError, match="UDP"):
         await call.record_wav(tmp_path, user_ids=[42])
+
+
+@pytest.mark.asyncio
+async def test_disconnected_session_and_device_migration(tmp_path):
+    from unittest.mock import AsyncMock, Mock
+
+    conn = make_connection()
+    assert not conn.is_connected and not conn.is_playing and conn.player is None
+    assert isinstance(conn.latency, float)
+    for operation in (conn.start_speaking(), conn.send_audio_frame(b""), conn._send(3, {}), conn._receive_until(lambda: False)):
+        with pytest.raises(RuntimeError):
+            await operation
+    await conn._receive_until(lambda: True)
+    with pytest.raises(RuntimeError):
+        conn.build_rtp_packet(b"")
+    with pytest.raises(RuntimeError):
+        conn.listen(Mock())
+    with pytest.raises(ValueError):
+        await conn.record_wav(tmp_path, user_ids=[42], seconds=float("inf"))
+    player = conn._player = Mock(is_playing=True)
+    assert conn.is_playing
+    conn.pause()
+    conn.resume_playback()
+    conn.stop()
+    player.pause.assert_called_once()
+    player.resume.assert_called_once()
+    player.stop.assert_called_once()
+    udp = conn.udp = AsyncMock()
+    conn.reconnect = AsyncMock()
+    target = VoiceServerUpdate(guild_id=10, token="new", endpoint="voice2.example")
+    await conn.migrate_to(target, wait_timeout=2)
+    udp.close.assert_awaited_once()
+    conn.reconnect.assert_awaited_once_with(resume=False, wait_timeout=2)
+    assert conn.server is target and conn.udp is None
+
+
+def test_faulty_sink_does_not_break_speaker_tracking():
+    from unittest.mock import Mock
+
+    conn = make_connection()
+    conn._receiver = Mock(is_running=True)
+    sink = conn._receiver.sink
+    sink.on_speaking_start.side_effect = RuntimeError("start failed")
+    sink.on_speaking_stop.side_effect = RuntimeError("stop failed")
+    conn.on_speaking(Mock(side_effect=RuntimeError("callback failed")))
+    conn._handle_speaking({})
+    conn._handle_speaking({"ssrc": 99, "user_id": "42"})
+    assert conn.ssrc_to_user(99) == 42
+    conn._forget_user(42)
+    assert conn.ssrc_to_user(99) is None
+    with pytest.raises(RuntimeError, match="Already listening"):
+        conn.listen(Mock())

@@ -34,6 +34,7 @@ class TransportSession:
     ) -> None:
         self._config = config
         self._session: ClientSession | None = None
+        self._webhooks: ClientSession | None = None
         self._session_provider = session_provider
         self._session_closer = session_closer
 
@@ -62,7 +63,20 @@ class TransportSession:
             )
         return self._session
 
+    async def webhook_session(self) -> ClientSession:
+        # aiohttp merges session headers into each request, including Authorization.
+        if self._webhooks is None or self._webhooks.closed:
+            self._webhooks = ClientSession(
+                headers={k: v for k, v in self.headers.items() if k != "Authorization"},
+                timeout=aiohttp.ClientTimeout(total=self._config.timeout),
+                connector=TCPConnector(limit=self._config.connector_limit),
+            )
+        return self._webhooks
+
     async def close(self) -> None:
+        if self._webhooks is not None:
+            await self._webhooks.close()
+            self._webhooks = None
         if self._session_closer is not None:
             await self._session_closer()
             return

@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](../../docs/assets/routegen.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # REST API Reference (Discord API v10)
 
 `vaidcord.api_client.APIClient` is a typed facade over the internal

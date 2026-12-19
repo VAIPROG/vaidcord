@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, MutableMapping
+from collections.abc import Awaitable, Callable, Hashable, MutableMapping
 from typing import Any, Protocol
+from weakref import WeakValueDictionary
 
-from vaidcord.types import Event
+from vaidcord.types import Event, EventType
 
 MiddlewareData = MutableMapping[str, Any]
 MiddlewareHandler = Callable[[Event, MiddlewareData], Awaitable[Any]]
@@ -26,3 +28,46 @@ class BaseMiddleware(ABC):
     ) -> Any:
         """Unified class-based middleware contract."""
         raise NotImplementedError
+
+
+class ConcurrencyLimit(BaseMiddleware):
+    """Limit simultaneous handlers globally or per key within one event loop."""
+
+    def __init__(self, limit: int = 1, *, key: Callable[[Event], Hashable] | None = None) -> None:
+        if not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit must be a positive integer")
+        self.limit = limit
+        self.key = key
+        self._slots: WeakValueDictionary[Hashable, asyncio.Semaphore] = WeakValueDictionary()
+
+    async def __call__(self, handler: MiddlewareHandler, event: Event, data: MiddlewareData) -> Any:
+        group = self.key(event) if self.key else None
+        # Active and queued calls hold strong references until they finish.
+        slot = self._slots.get(group)
+        if slot is None:
+            slot = self._slots[group] = asyncio.Semaphore(self.limit)
+        async with slot:
+            return await handler(event, data)
+
+
+class MessageGuard(BaseMiddleware):
+    """Filter new messages before handlers. Other event types pass through."""
+
+    def __init__(self, *, channels: tuple[int, ...] = (), prefix: str = "", allow_bots: bool = False) -> None:
+        self.channels = frozenset(map(str, channels))
+        self.prefix = prefix
+        self.allow_bots = allow_bots
+
+    async def __call__(self, handler: MiddlewareHandler, event: Event, data: MiddlewareData) -> Any:
+        if event.type == EventType.MESSAGE_CREATE:
+            message = event.message
+            bot = message.author.bot if message else (event.data.get("author") or {}).get("bot")
+            channel = message.channel_id if message else event.data.get("channel_id")
+            content = message.content if message else event.data.get("content")
+            if not self.allow_bots and bot:
+                return None
+            if self.channels and str(channel) not in self.channels:
+                return None
+            if self.prefix and not (content or "").startswith(self.prefix):
+                return None
+        return await handler(event, data)

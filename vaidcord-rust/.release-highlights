@@ -1,4 +1,4 @@
-Call 112 generated REST methods with typed query options
-Read typed responses from 18 endpoints without losing snowflake IDs
-Send timed Opus frames with RtpSession playback helpers
-Try a stage request against the local Python mock server
+Filter bot messages and channels with MessageGuard
+Collect answers, rewind forms and finish conversations
+Test replies and incoming webhooks in MockCord
+Select Gateway intents by name and manage invite targets

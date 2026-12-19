@@ -119,6 +119,125 @@ pub struct GetScheduledEventUsersQuery {
     pub after: Option<u64>,
 }
 
+/// Query parameters for [`Client::get_channel_member_permissions`].
+#[derive(Debug, Clone, Default)]
+pub struct GetChannelMemberPermissionsQuery {
+    pub implicit: Option<bool>,
+}
+
+/// Query parameters for [`Client::get_channel_role_permissions`].
+#[derive(Debug, Clone, Default)]
+pub struct GetChannelRolePermissionsQuery {
+    pub implicit: Option<bool>,
+}
+
+/// Query parameters for [`Client::get_guild_join_requests`].
+#[derive(Debug, Clone, Default)]
+pub struct GetGuildJoinRequestsQuery {
+    pub status: Option<String>,
+    pub limit: Option<u64>,
+    pub before: Option<u64>,
+    pub after: Option<u64>,
+}
+
+/// Query parameters for [`Client::list_scheduled_event_exception_users`].
+#[derive(Debug, Clone, Default)]
+pub struct ListScheduledEventExceptionUsersQuery {
+    pub with_member: Option<bool>,
+    pub limit: Option<u64>,
+    pub before: Option<u64>,
+    pub after: Option<u64>,
+}
+
+/// Query parameters for [`Client::get_lobby_messages`].
+#[derive(Debug, Clone, Default)]
+pub struct GetLobbyMessagesQuery {
+    pub limit: Option<u64>,
+}
+
+/// Query parameters for [`Client::fetch_invite`].
+#[derive(Debug, Clone, Default)]
+pub struct FetchInviteQuery {
+    pub with_counts: Option<bool>,
+    pub guild_scheduled_event_id: Option<u64>,
+    pub target_channel_id: Option<u64>,
+    pub target_message_id: Option<u64>,
+}
+
+/// Query parameters for [`Client::search_guild_messages`].
+#[derive(Debug, Clone, Default)]
+pub struct SearchGuildMessagesQuery {
+    pub sort_by: Option<String>,
+    pub sort_order: Option<String>,
+    pub content: Option<String>,
+    pub slop: Option<u64>,
+    pub author_id: Option<Vec<u64>>,
+    pub author_type: Option<Vec<String>>,
+    pub mentions: Option<Vec<u64>>,
+    pub mentions_role_id: Option<Vec<u64>>,
+    pub replied_to_user_id: Option<Vec<u64>>,
+    pub replied_to_message_id: Option<Vec<u64>>,
+    pub mention_everyone: Option<bool>,
+    pub min_id: Option<u64>,
+    pub max_id: Option<u64>,
+    pub limit: Option<u64>,
+    pub offset: Option<u64>,
+    pub has: Option<Vec<String>>,
+    pub link_hostname: Option<Vec<String>>,
+    pub embed_provider: Option<Vec<String>>,
+    pub embed_type: Option<Vec<String>>,
+    pub attachment_extension: Option<Vec<String>>,
+    pub attachment_filename: Option<Vec<String>>,
+    pub pinned: Option<bool>,
+    pub include_nsfw: Option<bool>,
+    pub channel_id: Option<Vec<u64>>,
+}
+
+/// Query parameters for [`Client::search_threads`].
+#[derive(Debug, Clone, Default)]
+pub struct SearchThreadsQuery {
+    pub name: Option<String>,
+    pub slop: Option<u64>,
+    pub min_id: Option<u64>,
+    pub max_id: Option<u64>,
+    pub tag: Option<Vec<u64>>,
+    pub tag_setting: Option<String>,
+    pub archived: Option<bool>,
+    pub sort_by: Option<String>,
+    pub sort_order: Option<String>,
+    pub limit: Option<u64>,
+    pub offset: Option<u64>,
+}
+
+/// Query parameters for [`Client::count_guild_scheduled_event_users`].
+#[derive(Debug, Clone, Default)]
+pub struct CountGuildScheduledEventUsersQuery {
+    pub guild_scheduled_event_exception_ids: Option<Vec<u64>>,
+}
+
+/// Query parameters for [`Client::get_current_user_application_entitlements`].
+#[derive(Debug, Clone, Default)]
+pub struct GetCurrentUserApplicationEntitlementsQuery {
+    pub sku_ids: Option<Vec<u64>>,
+    pub exclude_consumed: Option<bool>,
+}
+
+/// Query parameters for [`Client::get_poll_answer_voters`].
+#[derive(Debug, Clone, Default)]
+pub struct GetPollAnswerVotersQuery {
+    pub after: Option<u64>,
+    pub limit: Option<u64>,
+}
+
+/// Query parameters for [`Client::get_current_user_guilds`].
+#[derive(Debug, Clone, Default)]
+pub struct GetCurrentUserGuildsQuery {
+    pub before: Option<u64>,
+    pub after: Option<u64>,
+    pub limit: Option<u64>,
+    pub with_counts: Option<bool>,
+}
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct Emoji {
     pub animated: Option<bool>,
@@ -2039,5 +2158,1092 @@ impl Client {
         }
         self.request_json(reqwest::Method::GET, &path, None::<&Value>)
             .await
+    }
+
+    /// `GET /applications/{application_id}`
+    pub async fn get_application(&self, application_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/applications/{application_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /applications/{application_id}`
+    pub async fn update_application(
+        &self,
+        application_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/applications/{application_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /channels/{channel_id}/permissions/member/{user_id}`
+    pub async fn get_channel_member_permissions(
+        &self,
+        channel_id: u64,
+        user_id: u64,
+        opts: &GetChannelMemberPermissionsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/permissions/member/{user_id}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.implicit {
+            params.append_pair("implicit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /channels/{channel_id}/permissions/role/{role_id}`
+    pub async fn get_channel_role_permissions(
+        &self,
+        channel_id: u64,
+        role_id: u64,
+        opts: &GetChannelRolePermissionsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/permissions/role/{role_id}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.implicit {
+            params.append_pair("implicit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `PUT /channels/{channel_id}/voice-status`
+    pub async fn update_voice_channel_status(
+        &self,
+        channel_id: u64,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/channels/{channel_id}/voice-status"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /gateway`
+    pub async fn get_gateway(&self) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::GET, "/gateway", None::<&Value>)
+            .await
+    }
+
+    /// `GET /gateway/bot`
+    pub async fn get_bot_gateway(&self) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::GET, "/gateway/bot", None::<&Value>)
+            .await
+    }
+
+    /// `POST /guilds/{guild_id}/channels`
+    pub async fn create_guild_channel(
+        &self,
+        guild_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/guilds/{guild_id}/channels"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PUT /guilds/{guild_id}/incident-actions`
+    pub async fn update_guild_incident_actions(
+        &self,
+        guild_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PUT,
+            &format!("/guilds/{guild_id}/incident-actions"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/invites`
+    pub async fn list_guild_invites(&self, guild_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/invites"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/permissions/member/{user_id}`
+    pub async fn get_guild_member_permissions(
+        &self,
+        guild_id: u64,
+        user_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/permissions/member/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/permissions/role/{role_id}`
+    pub async fn get_guild_role_permissions(
+        &self,
+        guild_id: u64,
+        role_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/permissions/role/{role_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/requests`
+    pub async fn get_guild_join_requests(
+        &self,
+        guild_id: u64,
+        opts: &GetGuildJoinRequestsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/guilds/{guild_id}/requests");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.status {
+            params.append_pair("status", value);
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `PATCH /guilds/{guild_id}/requests/{request_id}`
+    pub async fn action_guild_join_request(
+        &self,
+        guild_id: u64,
+        request_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/guilds/{guild_id}/requests/{request_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/roles/member-counts`
+    pub async fn guild_role_member_counts(&self, guild_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/roles/member-counts"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /guilds/{guild_id}/scheduled-events/{event_id}/exceptions`
+    pub async fn create_scheduled_event_exception(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/guilds/{guild_id}/scheduled-events/{event_id}/exceptions"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}`
+    pub async fn delete_scheduled_event_exception(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        exception_id: u64,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}`
+    pub async fn update_scheduled_event_exception(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        exception_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users`
+    pub async fn list_scheduled_event_exception_users(
+        &self,
+        guild_id: u64,
+        event_id: u64,
+        exception_id: u64,
+        opts: &ListScheduledEventExceptionUsersQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path =
+            format!("/guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.with_member {
+            params.append_pair("with_member", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /guilds/{guild_id}/templates`
+    pub async fn list_guild_templates(&self, guild_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/{guild_id}/templates"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /guilds/{guild_id}/templates`
+    pub async fn create_guild_template(
+        &self,
+        guild_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/guilds/{guild_id}/templates"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PUT /lobbies`
+    pub async fn create_or_join_lobby(&self, payload: &Value) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::PUT, "/lobbies", Some(payload))
+            .await
+    }
+
+    /// `POST /lobbies`
+    pub async fn create_lobby(&self, payload: &Value) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::POST, "/lobbies", Some(payload))
+            .await
+    }
+
+    /// `GET /lobbies/{lobby_id}`
+    pub async fn get_lobby(&self, lobby_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/lobbies/{lobby_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /lobbies/{lobby_id}`
+    pub async fn delete_lobby(&self, lobby_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/lobbies/{lobby_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /lobbies/{lobby_id}`
+    pub async fn edit_lobby(&self, lobby_id: u64, payload: &Value) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/lobbies/{lobby_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PATCH /lobbies/{lobby_id}/channel-linking`
+    pub async fn edit_lobby_channel_link(
+        &self,
+        lobby_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/lobbies/{lobby_id}/channel-linking"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /lobbies/{lobby_id}/members/@me`
+    pub async fn leave_lobby(&self, lobby_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/lobbies/{lobby_id}/members/@me"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /lobbies/{lobby_id}/members/@me/invites`
+    pub async fn create_linked_lobby_guild_invite_for_self(
+        &self,
+        lobby_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/lobbies/{lobby_id}/members/@me/invites"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /lobbies/{lobby_id}/members/{user_id}`
+    pub async fn add_lobby_member(
+        &self,
+        lobby_id: u64,
+        user_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PUT,
+            &format!("/lobbies/{lobby_id}/members/{user_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /lobbies/{lobby_id}/members/{user_id}`
+    pub async fn delete_lobby_member(&self, lobby_id: u64, user_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/lobbies/{lobby_id}/members/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /lobbies/{lobby_id}/members/{user_id}/invites`
+    pub async fn create_linked_lobby_guild_invite_for_user(
+        &self,
+        lobby_id: u64,
+        user_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/lobbies/{lobby_id}/members/{user_id}/invites"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /lobbies/{lobby_id}/messages`
+    pub async fn get_lobby_messages(
+        &self,
+        lobby_id: u64,
+        opts: &GetLobbyMessagesQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path = format!("/lobbies/{lobby_id}/messages");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `POST /lobbies/{lobby_id}/messages`
+    pub async fn create_lobby_message(
+        &self,
+        lobby_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/lobbies/{lobby_id}/messages"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata`
+    pub async fn update_lobby_message_external_moderation_metadata(
+        &self,
+        lobby_id: u64,
+        message_id: u64,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/lobbies/{lobby_id}/messages/{message_id}/moderation-metadata"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /guilds/templates/{template_code}`
+    pub async fn get_guild_template(&self, template_code: &str) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/guilds/templates/{template_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /guilds/{guild_id}/templates/{template_code}`
+    pub async fn sync_guild_template(
+        &self,
+        guild_id: u64,
+        template_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::PUT,
+            &format!("/guilds/{guild_id}/templates/{template_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /guilds/{guild_id}/templates/{template_code}`
+    pub async fn delete_guild_template(
+        &self,
+        guild_id: u64,
+        template_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::DELETE,
+            &format!("/guilds/{guild_id}/templates/{template_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /guilds/{guild_id}/templates/{template_code}`
+    pub async fn update_guild_template(
+        &self,
+        guild_id: u64,
+        template_code: &str,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        if matches!(template_code, "" | "." | "..") {
+            return Err(Error::Other("invalid template_code".into()));
+        }
+        let template_code = crate::client::encode_path_segment(template_code);
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/guilds/{guild_id}/templates/{template_code}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /invites/{invite_code}`
+    pub async fn fetch_invite(
+        &self,
+        invite_code: &str,
+        opts: &FetchInviteQuery,
+    ) -> Result<Value, Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        let mut path = format!("/invites/{invite_code}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.with_counts {
+            params.append_pair("with_counts", &value.to_string());
+        }
+        if let Some(value) = &opts.guild_scheduled_event_id {
+            params.append_pair("guild_scheduled_event_id", &value.to_string());
+        }
+        if let Some(value) = &opts.target_channel_id {
+            params.append_pair("target_channel_id", &value.to_string());
+        }
+        if let Some(value) = &opts.target_message_id {
+            params.append_pair("target_message_id", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `DELETE /invites/{invite_code}`
+    pub async fn delete_invite(&self, invite_code: &str) -> Result<Value, Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_json(
+            reqwest::Method::DELETE,
+            &format!("/invites/{invite_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /invites/{invite_code}/target-users/bulk-add`
+    pub async fn bulk_add_invite_target_users(
+        &self,
+        invite_code: &str,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::POST,
+            &format!("/invites/{invite_code}/target-users/bulk-add"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `POST /invites/{invite_code}/target-users/bulk-delete`
+    pub async fn bulk_remove_invite_target_users(
+        &self,
+        invite_code: &str,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::POST,
+            &format!("/invites/{invite_code}/target-users/bulk-delete"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /invites/{invite_code}/target-users/job-status`
+    pub async fn get_invite_target_users_job_status(
+        &self,
+        invite_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/invites/{invite_code}/target-users/job-status"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /invites/{invite_code}/target-users/{user_id}`
+    pub async fn add_invite_target_user(
+        &self,
+        invite_code: &str,
+        user_id: u64,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/invites/{invite_code}/target-users/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /invites/{invite_code}/target-users/{user_id}`
+    pub async fn remove_invite_target_user(
+        &self,
+        invite_code: &str,
+        user_id: u64,
+    ) -> Result<(), Error> {
+        if matches!(invite_code, "" | "." | "..") {
+            return Err(Error::Other("invalid invite_code".into()));
+        }
+        let invite_code = crate::client::encode_path_segment(invite_code);
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/invites/{invite_code}/target-users/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /guilds/{guild_id}/messages/search`
+    pub async fn search_guild_messages(
+        &self,
+        guild_id: u64,
+        opts: &SearchGuildMessagesQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/guilds/{guild_id}/messages/search");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.sort_by {
+            params.append_pair("sort_by", value);
+        }
+        if let Some(value) = &opts.sort_order {
+            params.append_pair("sort_order", value);
+        }
+        if let Some(value) = &opts.content {
+            params.append_pair("content", value);
+        }
+        if let Some(value) = &opts.slop {
+            params.append_pair("slop", &value.to_string());
+        }
+        if let Some(value) = &opts.author_id {
+            for item in value {
+                params.append_pair("author_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.author_type {
+            for item in value {
+                params.append_pair("author_type", item);
+            }
+        }
+        if let Some(value) = &opts.mentions {
+            for item in value {
+                params.append_pair("mentions", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.mentions_role_id {
+            for item in value {
+                params.append_pair("mentions_role_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.replied_to_user_id {
+            for item in value {
+                params.append_pair("replied_to_user_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.replied_to_message_id {
+            for item in value {
+                params.append_pair("replied_to_message_id", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.mention_everyone {
+            params.append_pair("mention_everyone", &value.to_string());
+        }
+        if let Some(value) = &opts.min_id {
+            params.append_pair("min_id", &value.to_string());
+        }
+        if let Some(value) = &opts.max_id {
+            params.append_pair("max_id", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.offset {
+            params.append_pair("offset", &value.to_string());
+        }
+        if let Some(value) = &opts.has {
+            for item in value {
+                params.append_pair("has", item);
+            }
+        }
+        if let Some(value) = &opts.link_hostname {
+            for item in value {
+                params.append_pair("link_hostname", item);
+            }
+        }
+        if let Some(value) = &opts.embed_provider {
+            for item in value {
+                params.append_pair("embed_provider", item);
+            }
+        }
+        if let Some(value) = &opts.embed_type {
+            for item in value {
+                params.append_pair("embed_type", item);
+            }
+        }
+        if let Some(value) = &opts.attachment_extension {
+            for item in value {
+                params.append_pair("attachment_extension", item);
+            }
+        }
+        if let Some(value) = &opts.attachment_filename {
+            for item in value {
+                params.append_pair("attachment_filename", item);
+            }
+        }
+        if let Some(value) = &opts.pinned {
+            params.append_pair("pinned", &value.to_string());
+        }
+        if let Some(value) = &opts.include_nsfw {
+            params.append_pair("include_nsfw", &value.to_string());
+        }
+        if let Some(value) = &opts.channel_id {
+            for item in value {
+                params.append_pair("channel_id", &item.to_string());
+            }
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /channels/{channel_id}/threads/search`
+    pub async fn search_threads(
+        &self,
+        channel_id: u64,
+        opts: &SearchThreadsQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/threads/search");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.name {
+            params.append_pair("name", value);
+        }
+        if let Some(value) = &opts.slop {
+            params.append_pair("slop", &value.to_string());
+        }
+        if let Some(value) = &opts.min_id {
+            params.append_pair("min_id", &value.to_string());
+        }
+        if let Some(value) = &opts.max_id {
+            params.append_pair("max_id", &value.to_string());
+        }
+        if let Some(value) = &opts.tag {
+            for item in value {
+                params.append_pair("tag", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.tag_setting {
+            params.append_pair("tag_setting", value);
+        }
+        if let Some(value) = &opts.archived {
+            params.append_pair("archived", &value.to_string());
+        }
+        if let Some(value) = &opts.sort_by {
+            params.append_pair("sort_by", value);
+        }
+        if let Some(value) = &opts.sort_order {
+            params.append_pair("sort_order", value);
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.offset {
+            params.append_pair("offset", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts`
+    pub async fn count_guild_scheduled_event_users(
+        &self,
+        guild_id: u64,
+        guild_scheduled_event_id: u64,
+        opts: &CountGuildScheduledEventUsersQuery,
+    ) -> Result<Value, Error> {
+        let mut path =
+            format!("/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.guild_scheduled_event_exception_ids {
+            for item in value {
+                params.append_pair("guild_scheduled_event_exception_ids", &item.to_string());
+            }
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /users/@me/applications/{application_id}/entitlements`
+    pub async fn get_current_user_application_entitlements(
+        &self,
+        application_id: u64,
+        opts: &GetCurrentUserApplicationEntitlementsQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path = format!("/users/@me/applications/{application_id}/entitlements");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.sku_ids {
+            for item in value {
+                params.append_pair("sku_ids", &item.to_string());
+            }
+        }
+        if let Some(value) = &opts.exclude_consumed {
+            params.append_pair("exclude_consumed", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /oauth2/keys`
+    pub async fn get_public_keys(&self) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::GET, "/oauth2/keys", None::<&Value>)
+            .await
+    }
+
+    /// `GET /applications/{application_id}/activity-instances/{instance_code}`
+    pub async fn get_activity_instance(
+        &self,
+        application_id: u64,
+        instance_code: &str,
+    ) -> Result<Value, Error> {
+        if matches!(instance_code, "" | "." | "..") {
+            return Err(Error::Other("invalid instance_code".into()));
+        }
+        let instance_code = crate::client::encode_path_segment(instance_code);
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/applications/{application_id}/activity-instances/{instance_code}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /channels/{channel_id}/followers`
+    pub async fn follow_news_channel(
+        &self,
+        channel_id: u64,
+        payload: &Value,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/channels/{channel_id}/followers"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `POST /channels/{channel_id}/messages/bulk-delete`
+    pub async fn bulk_delete_messages(
+        &self,
+        channel_id: u64,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::POST,
+            &format!("/channels/{channel_id}/messages/bulk-delete"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `GET /channels/{channel_id}/pins`
+    pub async fn list_pins(&self, channel_id: u64) -> Result<Vec<Value>, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/channels/{channel_id}/pins"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `DELETE /channels/{channel_id}/pins/{message_id}`
+    pub async fn unpin_message(&self, channel_id: u64, message_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/channels/{channel_id}/pins/{message_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PUT /channels/{channel_id}/pins/{message_id}`
+    pub async fn pin_message(&self, channel_id: u64, message_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::PUT,
+            &format!("/channels/{channel_id}/pins/{message_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /channels/{channel_id}/polls/{message_id}/answers/{answer_id}`
+    pub async fn get_poll_answer_voters(
+        &self,
+        channel_id: u64,
+        message_id: u64,
+        answer_id: u64,
+        opts: &GetPollAnswerVotersQuery,
+    ) -> Result<Value, Error> {
+        let mut path = format!("/channels/{channel_id}/polls/{message_id}/answers/{answer_id}");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `DELETE /channels/{channel_id}/recipients/{user_id}`
+    pub async fn group_dm_remove_recipient(
+        &self,
+        channel_id: u64,
+        user_id: u64,
+    ) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/channels/{channel_id}/recipients/{user_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `POST /users/@me/channels`
+    pub async fn create_dm(&self, payload: &Value) -> Result<Value, Error> {
+        self.request_json(reqwest::Method::POST, "/users/@me/channels", Some(payload))
+            .await
+    }
+
+    /// `GET /users/@me/guilds`
+    pub async fn get_current_user_guilds(
+        &self,
+        opts: &GetCurrentUserGuildsQuery,
+    ) -> Result<Vec<Value>, Error> {
+        let mut path = String::from("/users/@me/guilds");
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.before {
+            params.append_pair("before", &value.to_string());
+        }
+        if let Some(value) = &opts.after {
+            params.append_pair("after", &value.to_string());
+        }
+        if let Some(value) = &opts.limit {
+            params.append_pair("limit", &value.to_string());
+        }
+        if let Some(value) = &opts.with_counts {
+            params.append_pair("with_counts", &value.to_string());
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `GET /webhooks/{webhook_id}`
+    pub async fn fetch_webhook(&self, webhook_id: u64) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/webhooks/{webhook_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `PATCH /webhooks/{webhook_id}`
+    pub async fn modify_webhook(&self, webhook_id: u64, payload: &Value) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::PATCH,
+            &format!("/webhooks/{webhook_id}"),
+            Some(payload),
+        )
+        .await
+    }
+
+    /// `DELETE /webhooks/{webhook_id}`
+    pub async fn delete_webhook_resource(&self, webhook_id: u64) -> Result<(), Error> {
+        self.request_empty(
+            reqwest::Method::DELETE,
+            &format!("/webhooks/{webhook_id}"),
+            None::<&Value>,
+        )
+        .await
     }
 }

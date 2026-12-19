@@ -47,3 +47,18 @@ pub use udp::{
     IP_DISCOVERY_PACKET_SIZE, VoiceUdpSocket, build_ip_discovery_packet,
     parse_ip_discovery_response,
 };
+
+#[cfg(feature = "voice")]
+mod call;
+#[cfg(feature = "voice")]
+mod dave;
+#[cfg(feature = "voice")]
+pub use call::VoiceCall;
+#[cfg(feature = "opus")]
+mod pcm;
+#[cfg(feature = "opus")]
+pub use pcm::PcmSource;
+#[cfg(feature = "voice")]
+mod input;
+#[cfg(feature = "voice")]
+pub use input::{PcmFrame, ReceiveStats, VoiceInput};

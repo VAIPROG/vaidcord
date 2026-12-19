@@ -14,6 +14,7 @@ use crate::router::{CollectedRoute, HandlerResult, Router, SharedMessageFilter};
 
 struct PreparedRoute {
     kind: EventKind,
+    reaction_filter: Option<crate::ReactionFilter>,
     filters: Vec<SharedMessageFilter>,
     chain: ChainFn,
 }
@@ -61,6 +62,7 @@ impl Dispatcher {
                 chain.extend(route.middlewares.iter().cloned());
                 PreparedRoute {
                     kind: route.kind,
+                    reaction_filter: route.reaction_filter.clone(),
                     filters: route.filters.clone(),
                     chain: compose(std::sync::Arc::clone(&route.handler), &chain),
                 }
@@ -84,6 +86,11 @@ impl Dispatcher {
         let empty_bag = ExtractBag::new();
         for route in &self.prepared {
             if route.kind != kind {
+                continue;
+            }
+            if route.reaction_filter.as_ref().is_some_and(|filter| {
+                !event.reaction().is_some_and(|r| filter.matches(r))
+            }) {
                 continue;
             }
             if route.filters.is_empty() {

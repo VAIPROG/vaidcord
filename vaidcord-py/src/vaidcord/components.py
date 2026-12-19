@@ -291,3 +291,17 @@ def _component(component_type: ComponentType | int, *, id: int | None = None) ->
 def _set_optional(payload: dict[str, Any], key: str, value: Any) -> None:
     if value is not None:
         payload[key] = value
+
+
+def confirm(text: str, key: str) -> dict[str, Any]:
+    """Build a prompt with <key>:yes and <key>:no buttons, without pinging mentions."""
+    if not key.strip() or len(key.encode("utf-16-le")) > 192:
+        raise ValueError("Expected a nonempty key of up to 96 UTF-16 units")
+    return {
+        "content": text,
+        "allowed_mentions": {"parse": []},
+        "components": [action_row([
+            button(label="Confirm", custom_id=f"{key}:yes", style=ButtonStyle.SUCCESS),
+            button(label="Cancel", custom_id=f"{key}:no", style=ButtonStyle.SECONDARY),
+        ])],
+    }

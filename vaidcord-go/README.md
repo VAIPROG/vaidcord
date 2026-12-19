@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
+
+[First run](../docs/README.md) · [Examples](examples/) · [API lookup](../tools/COVERAGE.md#rest-methods) · [Voice](../docs/voice.md)
+
 # VaidCord Go
 
 The Go SDK for VaidCord. Single package `vaidcord`, two external
@@ -48,7 +52,7 @@ for scheduled events, soundboard, voice states, threads, emoji and moderation.
 
 ```go
 bot := vaidcord.NewBot(vaidcord.BotConfig{
-    Config:  vaidcord.Config{Token: os.Getenv("DISCORD_TOKEN")},
+    Config:  vaidcord.Config{Token: os.Getenv("DISCORD_BOT_TOKEN")},
     Intents: vaidcord.IntentsDefault | vaidcord.IntentMessageContent,
 })
 
@@ -126,12 +130,12 @@ byte-compatible. DAVE/E2EE opcode + close-code constants are exposed
 
 | Example | Shows |
 |---|---|
-| `examples/bot-run` | `Bot` facade: gateway + REST + routers |
-| `examples/voice-transport` | offline voice packet seal/open, IP discovery |
-| `examples/basic` | bare REST client |
-| `examples/router` | router + filters |
-| `examples/router-middleware` | middleware composition |
-| `examples/modular-basic`, `examples/modular-with-deps` | multi-router apps |
+| `examples/run-gateway-bot` | `Bot` facade: gateway + REST + routers |
+| `examples/inspect-voice-transport` | offline voice packet seal/open, IP discovery |
+| `examples/show-bot-profile` | bare REST client |
+| `examples/route-chat-commands` | router + filters |
+| `examples/trace-middleware` | middleware composition |
+| `examples/split-command-modules`, `examples/owner-only-command` | multi-router apps |
 
 ## Testing
 
@@ -146,3 +150,26 @@ rejection and Python wire-compat vectors; RTP parsing; IP discovery; the
 full voice handshake against a scripted voice gateway + local UDP socket;
 Ogg demuxing (plus live ffmpeg tests when `ffmpeg` is on `PATH`); and the
 FSM storage.
+
+## Reaction and poll events
+
+Register these routes before including the router in your dispatcher.
+Enable `IntentGuildMessageReactions` and `IntentGuildMessagePolls` for guilds.
+
+```go
+router.OnSuperReaction("💜").Handle(func(ctx context.Context, event vaidcord.Event) error {
+    fmt.Println(event.Reaction.UserID, event.Reaction.BurstColors)
+    return nil
+})
+router.On(vaidcord.EventPollVoteAdd).Handle(func(ctx context.Context, event vaidcord.Event) error {
+    if vote := event.PollVote; vote != nil {
+        fmt.Println(vote.MessageID, vote.AnswerID)
+    }
+    return nil
+})
+```
+
+`OnReaction` accepts both normal and super reactions. Use a custom emoji's
+decimal ID to match it even after a rename. Voice updates expose `VoiceState`,
+`VoiceServer` and `VoiceEffect`. Avoid logging raw events because server
+updates contain a connection token.

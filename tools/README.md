@@ -1,11 +1,43 @@
-![The VaidCord heroine and her robot project one schema into three clients](../docs/assets/routegen.webp)
+![The VaidCord heroine and robot trace three API routes](../docs/assets/routegen.webp)
+
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Reactions](../docs/reactions.md) · [REST models](RESOURCES.md)
 
 # Generate Discord REST clients
 
 The Rust CLI reads [routes.txt](routes.txt) and [models.json](models.json).
-It generates Go and Rust clients, Rust test calls, Python adapters and
+It generates Go, Rust and TypeScript methods, Rust test calls, Python adapters and
 mock responses, and the [typed endpoint reference](RESOURCES.md). SDK users can use the checked-in files
 without installing the generator.
+
+## Measure API coverage
+
+[The report](COVERAGE.md) lists one REST method per SDK for each operation
+in a pinned Discord API v10 snapshot. The first line of [the inventory](discord-v10.txt)
+is the upstream commit. Subsequent rows contain a verb, a path and three
+manual method names in Python, Rust and Go order. A dash leaves a slot
+empty. A matching shared route fills all four SDK columns at generation time.
+[go-extra.txt](go-extra.txt) adds operations for Go and Bun where Rust and
+Python already have hand-written methods. [typescript-extra.txt](typescript-extra.txt)
+adds Bun methods for existing operations in the other clients.
+Bun exposes these helpers under `client.rest` and the report also counts
+the hand-written callback, Bearer and widget helpers on `client`. The contract test in
+[rest.test.ts](../vaidcord-ts/rest.test.ts) checks generated calls against
+all three input files. The shared OpenAPI export covers `routes.txt` only.
+For example, the SKU list is implemented but absent from the snapshot,
+so it does not increase the score.
+
+When updating the snapshot, compare the method and path pairs in
+`specs/openapi.json` from [discord-api-spec](https://github.com/discord/discord-api-spec)
+with the first two columns. Preserve reviewed manual bindings on unchanged
+paths. Check the HTTP verb and URL in each client before adding a binding.
+The generator verifies that named methods exist. It does not infer their
+behavior. The four SDK contract suites check shared routes with mock requests.
+
+[Gateway dispatch names](gateway-events.txt) come from the Discord
+[Receive Events table](https://docs.discord.com/developers/events/gateway-events#receive-events).
+Refresh this list independently of REST. The report scans Python event
+constants, Rust parser arms, Go dispatch cases and TypeScript dispatch types. It excludes raw fallback
+handlers from the Rust and Go model counts.
 
 ## Regenerate and check a change
 
@@ -31,7 +63,7 @@ and leaves identical files alone. Commit the table and generated files together.
 | `--list` | Print method names, verbs and paths. |
 | `--compare FILE` | Report changed or removed operations relative to an older table. New operations pass. |
 | `--openapi` | Print the shared REST contract as OpenAPI 3.1 JSON. |
-| `--target go`, `--target rust` or `--target python` | Generate or check one client. The default includes all three and the reference. |
+| `--target go`, `--target rust`, `--target typescript` or `--target python` | Generate or check one client. The default includes all four and the reference. |
 | `--root DIR` | Read and write in a different repository checkout. |
 | `--schema FILE` | Read a different table. Use with `--validate` to try a draft. |
 
@@ -62,9 +94,19 @@ create_scheduled_event POST /guilds/{guild_id}/scheduled-events body object
 trigger_typing POST /channels/{channel_id}/typing - empty
 ```
 
-Path placeholders are snowflakes ending in `_id`. Use `body` for a JSON
+For Python, the generator supplies JSON methods in `routes_gen.py` for rows
+without an explicit async method on `APIClient`. Handwritten methods take
+precedence for multipart uploads and other specialized calls. Keep the
+method name and indentation consistent with existing APIClient methods.
+
+Use `_id` for snowflakes and `_code` for invite and template codes.
+Pass the raw code. Each SDK escapes it as one URL segment and rejects
+empty strings, `.` and `..` before sending the request. Use `body` for a JSON
 object and `-` for no body. Responses can be `object`, `list` or `empty`.
-Query fields use `str`, `uint`, `id` or `bool`. Append `!` to make a field
+Query fields use `str`, `uint`, `id`, `bool`, `ids` or `strings`.
+The two list types repeat the key for each item, preserving order. For
+example, `author_id:ids` sends `author_id=42&author_id=43`. An empty
+list contributes no query pairs. Append `!` to make a field
 non-optional. Callers must provide a meaningful value for a required string.
 Go still allows a struct with zero values.
 

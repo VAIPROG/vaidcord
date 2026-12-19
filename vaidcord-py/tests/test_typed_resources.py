@@ -1,15 +1,20 @@
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 
 from vaidcord.api_client import APIClient
-from vaidcord.mock.server import MockDiscordServer
 from vaidcord.resources_gen import RESOURCE_FIXTURES
 
 
 @pytest.mark.asyncio
 async def test_typed_resources() -> None:
-    server = MockDiscordServer(port=0)
+    server = ResourceFixture()
     await server.start()
     api = APIClient("mock", base_url=server.base_url)
     try:
@@ -39,7 +44,7 @@ async def test_typed_resources() -> None:
 
 @pytest.mark.asyncio
 async def test_nested_fixtures_restore_after_failure() -> None:
-    server = MockDiscordServer(port=0)
+    server = ResourceFixture()
     await server.start()
     api = APIClient("mock", base_url=server.base_url)
     try:
@@ -64,7 +69,7 @@ async def test_nested_fixtures_restore_after_failure() -> None:
 
 @pytest.mark.asyncio
 async def test_typed_filters_and_collection_ids() -> None:
-    server = MockDiscordServer(port=0)
+    server = ResourceFixture()
     await server.start()
     api = APIClient("mock", base_url=server.base_url)
     try:
@@ -115,7 +120,7 @@ async def test_typed_filters_and_collection_ids() -> None:
 
 @pytest.mark.asyncio
 async def test_lazy_entitlement_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    server = MockDiscordServer(port=0)
+    server = ResourceFixture()
     await server.start()
     api = APIClient("mock", base_url=server.base_url)
     try:
@@ -143,3 +148,78 @@ async def test_lazy_entitlement_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     finally:
         await api.close()
         await server.stop()
+
+
+class ResourceFixture:
+    """Serve only routegen's typed JSON samples inside these parser tests."""
+    def __init__(self):
+        app = web.Application()
+        for operation, (path, _, _, _) in RESOURCE_FIXTURES.items():
+            app.router.add_get("/api/v10" + path, self._resource_fixture, name=operation)
+        self.server = TestServer(app)
+        self.requests = []
+        self._fixtures = {}
+
+    async def start(self):
+        await self.server.start_server()
+        self.base_url = str(self.server.make_url("/api"))
+
+    async def stop(self):
+        await self.server.close()
+
+    @contextmanager
+    def override_resource(self, operation: str, *items: dict[str, Any]) -> Iterator[None]:
+        """Temporarily replace a generated GET response for every client of this server."""
+        if operation not in RESOURCE_FIXTURES:
+            raise ValueError(f"Unknown resource operation: {operation}")
+        if not RESOURCE_FIXTURES[operation][3] and len(items) != 1:
+            raise ValueError(f"{operation} requires exactly one object")
+        if any(not isinstance(item, dict) for item in items):
+            raise TypeError("Pass each resource as a separate dictionary")
+        previous = self._fixtures.get(operation)
+        self._fixtures[operation] = json.dumps(items, allow_nan=False)
+        try:
+            yield
+        finally:
+            if previous is None:
+                del self._fixtures[operation]
+            else:
+                self._fixtures[operation] = previous
+
+    async def _resource_fixture(self, request: web.Request) -> web.Response:
+        self.requests.append({"path": str(request.rel_url)})
+        operation = request.match_info.route.name or ""
+        _, example, bindings, many = RESOURCE_FIXTURES[operation]
+        items = json.loads(self._fixtures.get(operation, f"[{example}]"))
+        for item in items:
+            for key, param in bindings.items():
+                item[key] = request.match_info[param]
+        if operation in {"list_scheduled_events", "fetch_scheduled_event"}:
+            if request.query.get("with_user_count") != "true":
+                for item in items:
+                    item.pop("user_count", None)
+        if operation in {"list_entitlements", "list_sku_subscriptions"}:
+            query = request.query
+            for key in ("user_id", "guild_id"):
+                if key in query:
+                    items = [row for row in items if str(row.get(key)) == query[key]]
+            if operation == "list_entitlements":
+                if "sku_ids" in query:
+                    skus = set(query["sku_ids"].split(","))
+                    items = [row for row in items if str(row.get("sku_id")) in skus]
+                if query.get("exclude_deleted", "true") == "true":
+                    items = [row for row in items if not row.get("deleted")]
+            try:
+                for cursor in ("before", "after", "limit"):
+                    if cursor in query and not query[cursor].isdecimal():
+                        raise ValueError(cursor)
+                if "before" in query:
+                    items = [row for row in items if int(row["id"]) < int(query["before"])]
+                if "after" in query:
+                    items = [row for row in items if int(row["id"]) > int(query["after"])]
+                items.sort(key=lambda row: int(row["id"]), reverse="after" not in query)
+                if "limit" in query:
+                    items = items[:int(query["limit"])]
+            except (KeyError, TypeError, ValueError):
+                return web.json_response({"message": "Invalid cursor, limit or fixture ID"}, status=400)
+        return web.json_response(items if many else items[0])

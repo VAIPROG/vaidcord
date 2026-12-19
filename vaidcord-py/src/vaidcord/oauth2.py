@@ -53,6 +53,7 @@ class OAuth2Scope(str, Enum):
     GUILDS = "guilds"
     GUILDS_JOIN = "guilds.join"
     GUILDS_MEMBERS_READ = "guilds.members.read"
+    OPENID = "openid"
     IDENTIFY = "identify"
     MESSAGES_READ = "messages.read"
     RELATIONSHIPS_READ = "relationships.read"
@@ -509,63 +510,33 @@ class OAuth2Client:
             if current and token in (current.access_token, current.refresh_token):
                 self._current_token = None
 
-    async def get_current_authorization(self, access_token: str) -> dict[str, Any]:
-        """
-        Get information about the current authorization.
-
-        Args:
-            access_token: Bearer token for authentication
-
-        Returns:
-            Authorization information including application, scopes, and user
-        """
+    async def _oauth_get(self, path: str, authorization: str | None = None) -> dict[str, Any]:
         session = await self._get_session()
-
-        headers = {"Authorization": f"Bearer {access_token}"}
-
-        async with session.get(
-            self.config.auth_info_url,
-            headers=headers,
-            proxy=self.config.proxy,
-        ) as response:
+        url = f"{self.config.base_url}/v{self.config.api_version}/oauth2/{path}"
+        headers = {"Authorization": authorization} if authorization else {}
+        async with session.get(url, headers=headers, proxy=self.config.proxy, allow_redirects=False) as response:
+            data = await response.json()
             if response.status != 200:
-                error_data = await response.json()
                 raise OAuth2Error(
                     status=response.status,
-                    code=error_data.get("code", 0),
-                    message=error_data.get("message", "Unknown error"),
+                    code=data.get("code", 0),
+                    message=data.get("message", "Unknown error"),
                 )
+            return data
 
-            return await response.json()
+    async def get_current_authorization(self, access_token: str) -> dict[str, Any]:
+        return await self._oauth_get("@me", f"Bearer {access_token}")
+
+    async def get_user_info(self, access_token: str) -> dict[str, Any]:
+        """Read OpenID Connect claims using an access token with the openid scope."""
+        return await self._oauth_get("userinfo", f"Bearer {access_token}")
+
+    async def get_public_keys(self) -> dict[str, Any]:
+        return await self._oauth_get("keys")
 
     async def get_bot_application_info(self, access_token: str) -> dict[str, Any]:
-        """
-        Get bot application information.
-
-        Args:
-            access_token: Bearer token for authentication
-
-        Returns:
-            Application information
-        """
-        session = await self._get_session()
-
-        headers = {"Authorization": f"Bearer {access_token}"}
-
-        async with session.get(
-            self.config.app_info_url,
-            headers=headers,
-            proxy=self.config.proxy,
-        ) as response:
-            if response.status != 200:
-                error_data = await response.json()
-                raise OAuth2Error(
-                    status=response.status,
-                    code=error_data.get("code", 0),
-                    message=error_data.get("message", "Unknown error"),
-                )
-
-            return await response.json()
+        """Pass the raw bot token. The argument keeps its historical keyword name."""
+        return await self._oauth_get("applications/@me", f"Bot {access_token}")
 
     async def ensure_valid_token(self) -> OAuth2Token | None:
         """

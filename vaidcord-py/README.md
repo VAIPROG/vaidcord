@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/local.webp)
+
+[First run](../docs/README.md) · [Examples](examples/) · [API lookup](../tools/COVERAGE.md#rest-methods) · [Voice](../docs/voice.md)
+
 # VaidCord Python SDK (`vaidcord`)
 
 Use VaidCord to build a Discord bot in Python 3.12 or later. Register handlers
@@ -66,7 +70,7 @@ uv add "vaidcord[voice]"
 
 ## Recommended entry points
 
-1. Start with [examples/hello_echo_bot.py](examples/hello_echo_bot.py) for the smallest runnable bot.
+1. Start with [examples/Your_First_ECHO_bot.py](examples/Your_First_ECHO_bot.py) after [installing MockCord](../docs/examples.md).
 2. Read [docs/PYTHON_DRIVER.md](docs/PYTHON_DRIVER.md) for the architecture and runtime model.
 3. Browse [examples/README.md](examples/README.md) for feature-focused examples.
 4. Use [docs/OAUTH2.md](docs/OAUTH2.md) and [docs/APPLICATION_API.md](docs/APPLICATION_API.md) when you need auth or application resources.
@@ -89,7 +93,7 @@ uv add "vaidcord[voice]"
 - Use `router.provide("name", value)` for feature-local services.
 - Use `F` for expressive filters like `F.message.content.startswith("/start")`.
 - Use `@router.on_message_state(...)` when a flow depends on FSM state.
-- Use `MockBot` or `MockDiscordServer` for deterministic tests.
+- Use `MockCord` or `MockCordClient` for deterministic tests.
 
 ## Sending messages
 
@@ -121,7 +125,7 @@ message = await bot.send_dm(
 )
 ```
 
-See runnable example: [examples/send_dm_to_user.py](examples/send_dm_to_user.py).
+See runnable example: [examples/send_a_dm.py](examples/send_a_dm.py).
 
 ## Filter composition semantics
 
@@ -159,7 +163,7 @@ await dp.start_webhook_many([bot_a, bot_b], drop_pending_updates=True)
 | Interactions | partial | Decorator-based slash/user/message command registration and command sync are available; continue validating edge-cases for large command trees. |
 | OAuth2 | supported | URL, token, refresh, revoke, and userinfo helpers. |
 | FSM | supported | Scoped storage with memory, SQLite, Redis, Mongo, and Postgres backends. |
-| Mock server/testing | supported | Local mock server, mock bot, builders, and deterministic test helpers. |
+| Mock server/testing | supported | MockCord process management, profiles and test helpers. |
 | Multi-bot startup | experimental | `start_polling_many` and `start_webhook_many` are covered by regression tests, but large deployments should load-test their router/middleware mix. |
 | Voice | partial | Voice gateway + UDP + speaking state + transport-level frame/file streaming helpers are available; full media pipeline/e2ee/codec tooling is still expanding. |
 

@@ -77,6 +77,7 @@ __all__ = [
     "Reaction",
     "Ready",
     "Resume",
+    "GatewayRateLimit",
     "Role",
     "SoundboardSound",
     "StageInstance",
@@ -508,6 +509,15 @@ class Ready:
 
 
 @dataclass(frozen=True, slots=True)
+class GatewayRateLimit:
+    """A Gateway command limit, with retry_after in seconds."""
+
+    opcode: int
+    retry_after: float
+    meta: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class Resume:
     """Typed payload for the Discord RESUMED gateway event."""
 
@@ -624,6 +634,7 @@ class Event:
     payload: Any | None = None
     ready: Ready | None = None
     resume: Resume | None = None
+    rate_limit: GatewayRateLimit | None = None
     deleted_message: DeletedMessage | None = None
     deleted_messages: BulkDeletedMessages | None = None
     reaction: Reaction | None = None

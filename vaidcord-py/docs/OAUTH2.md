@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # OAuth2 in VaidCord
 
 The OAuth2 helpers in VaidCord cover the parts of Discord auth that are most annoying to hand-roll: authorization URLs, callback parsing, code exchange, refresh, revocation, and a few common identity lookups.
@@ -88,7 +92,9 @@ Use the bearer token helpers when you want to inspect the current session:
 - `get_current_user(access_token)` fetches the user identity.
 - `get_user_connections(access_token)` lists linked connections.
 - `get_user_guilds(access_token)` lists guilds the user can see.
-- `get_bot_application_info(access_token)` fetches the app info endpoint.
+- `get_bot_application_info(bot_token)` now sends Bot authentication. If you used a user access token here, switch to the raw bot token.
+- `get_user_info(access_token)` reads OpenID Connect claims with the `openid` scope.
+- `get_public_keys()` retrieves Discord's public keys. See the [four SDK examples](../../docs/oauth.md).
 
 ## A practical flow
 
@@ -101,5 +107,5 @@ Use the bearer token helpers when you want to inspect the current session:
 
 ## Example files
 
-- [examples/oauth2_examples.py](../examples/oauth2_examples.py) - the smallest authorization URL example.
-- [examples/oauth2_workflow.py](../examples/oauth2_workflow.py) - a richer install-link and token-helper example.
+- [examples/build_install_links.py](../examples/build_install_links.py) - the smallest authorization URL example.
+- [examples/oauth_token_walkthrough.py](../examples/oauth_token_walkthrough.py) - a richer install-link and token-helper example.

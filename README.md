@@ -8,65 +8,44 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/VAIPROG/vaidcord/vaidcord-go.svg)](https://pkg.go.dev/github.com/VAIPROG/vaidcord/vaidcord-go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Build Discord bots in Python, Go or Rust. Start with a local HTTP request.
-You can run the example without a Discord account or bot token.
+Build Discord bots with Python, Rust, Go or TypeScript on Bun. This checkout targets
+**1.0.0rc1**. Try a command locally before setting up a Discord application.
+
+## Your first echo
+
+Install Rust and uv, then run these commands from the repository root.
 
 ```sh
+cargo install --locked --path mockcord
 cd vaidcord-py
-uv run --locked python examples/local_stage.py
+uv run --locked python examples/Your_First_ECHO_bot.py
 ```
 
-You should see `42 Sound check` and `['US West']`. The example starts a
-mock server, reads a stage, tests an empty region list and shuts down.
+The bot receives `!echo hello`, checks its own reply and prints `hello`.
+[Try Mod Desk, Bot Club or a two-bot test](docs/examples.md) · [Open the browser chat](docs/local.md)
 
-[Run all three clients locally](docs/local.md) · [Typed REST methods](tools/RESOURCES.md) · [Generate clients](tools/README.md)
+![MockCord local chat with channels and bot profiles](docs/assets/mockcord.png)
 
 ## Choose an SDK
 
-| SDK | Start here | Voice support |
-| --- | --- | --- |
-| [Python](vaidcord-py/README.md) | [Examples](vaidcord-py/examples) and the [mock server](docs/local.md) | Playback, receive and a DAVE adapter |
-| [Go](vaidcord-go/) | [Examples](vaidcord-go/examples) | RTP transport and playback helpers |
-| [Rust](vaidcord-rust/) | [Examples](vaidcord-rust/examples) | RTP transport and optional Opus support |
-
-Go and Rust still need separate DAVE support for encrypted calls.
-The local stage example reads metadata over HTTP. It never joins a call.
+| SDK | Examples | Gateway and voice |
+|---|---|---|
+| [Python](vaidcord-py/README.md) | [Commands, FSM and audio](vaidcord-py/examples) | Gateway, playback, recording and DAVE |
+| [Rust](vaidcord-rust/README.md) | [Routers, events and calls](vaidcord-rust/examples) | Gateway and full-duplex DAVE with the voice feature |
+| [Go](vaidcord-go/README.md) | [Modules and transport](vaidcord-go/examples) | Gateway and RTP helpers. No bundled DAVE backend. |
+| [TypeScript](vaidcord-ts/README.md) | [Bun 1.4.4+ examples](vaidcord-ts/examples) | REST, JSON Gateway v10 and MockCord. No Discord voice client yet. |
 
 ## Documentation
 
-- [`UNITED.md`](UNITED.md) — single, cross-language description of the
-  framework's architecture and conventions. Start here.
-- `vaidcord-py/docs/` — Python-specific reference (filters, middleware,
-  voice, OAuth2, DAVE).
-- `vaidcord-rust/` — inline rustdoc; run `cargo doc --open --no-deps` from
-  inside the directory.
-- `vaidcord-go/` — inline godoc; run `go doc ./...` from inside the
-  directory.
+- [First run and troubleshooting](docs/README.md) walks through a button interaction in all four SDKs.
+- [SDK cookbook](docs/sdk.md) compares method names across languages.
+- [REST lookup](tools/COVERAGE.md#rest-methods) maps each Discord path to its SDK methods.
+- [MockCord](mockcord/README.md) lets you switch test users, inspect events and simulate failures.
+- [Gateway](docs/updates.md) covers event handlers, reconnects and command limits.
+- [OAuth2 and widgets](docs/oauth.md) covers access tokens, application info, keys and PNG downloads.
+- [Voice](docs/voice.md) explains codecs, encryption and live checks.
+- [Architecture](UNITED.md) and [code generation](tools/README.md) cover the implementation.
 
-## Getting started (Python)
+## Contributing
 
-```bash
-cd vaidcord-py
-uv sync --locked --extra dev --extra voice
-uv run --no-sync python -m pytest -q
-uv run python examples/mock_server_ui.py   # then open http://127.0.0.1:18080
-```
-
-Then read [`vaidcord-py/README.md`](vaidcord-py/README.md) and the docs in
-[`vaidcord-py/docs/`](vaidcord-py/docs/).
-
-## Getting started (Rust)
-
-```bash
-cd vaidcord-rust
-cargo test
-cargo run --example decorator_router
-```
-
-## Getting started (Go)
-
-```bash
-cd vaidcord-go
-go test ./...
-go run ./examples/router-middleware
-```
+[How to contribute](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Report a security concern](SECURITY.md)

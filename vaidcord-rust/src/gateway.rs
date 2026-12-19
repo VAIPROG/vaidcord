@@ -62,6 +62,14 @@ impl Intents {
     pub const GUILD_MESSAGE_POLLS: Intents = Intents(1 << 24);
     pub const DIRECT_MESSAGE_POLLS: Intents = Intents(1 << 25);
 
+    pub fn select(flags: impl IntoIterator<Item = Self>) -> Self {
+        flags.into_iter().fold(Self::none(), |set, flag| set | flag)
+    }
+
+    pub const fn text_commands() -> Self {
+        Self(Self::GUILDS.0 | Self::GUILD_MESSAGES.0 | Self::MESSAGE_CONTENT.0)
+    }
+
     /// No intents.
     pub const fn none() -> Intents {
         Intents(0)
@@ -120,6 +128,12 @@ impl Intents {
     /// Whether no intents are set.
     pub const fn is_empty(self) -> bool {
         self.0 == 0
+    }
+}
+
+impl From<u64> for Intents {
+    fn from(value: u64) -> Self {
+        Self::from_bits(value)
     }
 }
 
@@ -337,11 +351,15 @@ impl GatewayHandle {
 
     /// Send an op 8 Request Guild Members; results arrive as
     /// `GUILD_MEMBERS_CHUNK` dispatches.
-    pub async fn request_guild_members(
-        &self,
-        request: &GuildMembersRequest,
-    ) -> Result<(), Error> {
+    pub async fn request_guild_members(&self, request: &GuildMembersRequest) -> Result<(), Error> {
         self.send(request_guild_members_payload(request)).await
+    }
+
+    #[cfg(feature = "voice")]
+    pub(crate) fn try_leave(&self, guild: u64) {
+        let _ = self.commands.try_send(GatewayCommand::Send(
+            json!({"op":4,"d":{"guild_id":guild.to_string(),"channel_id":null,"self_mute":false,"self_deaf":false}})
+        ));
     }
 
     /// Cleanly close the connection and stop the reconnect loop.
@@ -353,7 +371,9 @@ impl GatewayHandle {
 /// A running gateway connection: an event stream plus a command handle.
 #[derive(Debug)]
 pub struct GatewayConnection {
-    events: mpsc::Receiver<GatewayEvent>,
+    #[cfg(feature = "voice")]
+    pub(crate) pending: std::collections::VecDeque<GatewayEvent>,
+    pub(crate) events: mpsc::Receiver<GatewayEvent>,
     handle: GatewayHandle,
 }
 
@@ -361,6 +381,10 @@ impl GatewayConnection {
     /// Receive the next lifecycle/dispatch event (`None` when the runner has
     /// stopped for good).
     pub async fn next_event(&mut self) -> Option<GatewayEvent> {
+        #[cfg(feature = "voice")]
+        if let Some(event) = self.pending.pop_front() {
+            return Some(event);
+        }
         self.events.recv().await
     }
 
@@ -413,6 +437,8 @@ impl GatewayClient {
         };
         tokio::spawn(runner.run());
         Ok(GatewayConnection {
+            #[cfg(feature = "voice")]
+            pending: Default::default(),
             events: events_rx,
             handle: GatewayHandle {
                 commands: commands_tx,
@@ -482,7 +508,9 @@ impl GatewayRunner {
             let started = Instant::now();
             match self.run_connection(resume).await {
                 Ok(ConnectionEnd::Shutdown) | Ok(ConnectionEnd::Fatal) => return,
-                Ok(ConnectionEnd::Reconnect { resume: next_resume }) => {
+                Ok(ConnectionEnd::Reconnect {
+                    resume: next_resume,
+                }) => {
                     resume = next_resume;
                     // A connection that lived for a while resets the backoff.
                     if started.elapsed() > Duration::from_secs(60) {
@@ -523,7 +551,7 @@ impl GatewayRunner {
     async fn run_connection(&mut self, resume: bool) -> Result<ConnectionEnd, Error> {
         let can_resume = resume && self.session.session_id.is_some();
         let url = self.gateway_url(can_resume).await?;
-        let (stream, _) = tokio_tungstenite::connect_async(url).await?;
+        let stream = crate::socket::connect(url).await?;
         let (mut sink, mut stream) = stream.split();
 
         let (outbound_tx, mut outbound_rx) = mpsc::channel::<OutboundMessage>(64);
@@ -873,4 +901,16 @@ mod tests {
         assert!(url.contains("v=10"));
         assert!(url.contains("encoding=json"));
     }
+}
+
+#[test]
+fn select_named_intents() {
+    let mask = Intents::select([
+        Intents::GUILDS,
+        Intents::GUILD_MESSAGES,
+        Intents::MESSAGE_CONTENT,
+        Intents::GUILDS,
+    ]);
+    assert_eq!(mask, Intents::text_commands());
+    assert_eq!(mask, Intents::from(33281));
 }

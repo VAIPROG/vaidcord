@@ -46,6 +46,29 @@ pub fn mention_role(role_id: impl AsRef<str>) -> String {
     format!("<@&{}>", role_id.as_ref())
 }
 
+pub fn underline(text: &str) -> String {
+    format!("__{text}__")
+}
+pub fn strikethrough(text: &str) -> String {
+    format!("~~{text}~~")
+}
+pub fn spoiler(text: &str) -> String {
+    format!("||{text}||")
+}
+pub fn quote(text: &str) -> String {
+    format!("> {}", text.replace('\n', "\n> "))
+}
+pub fn relative_time(seconds: i64) -> String {
+    format!("<t:{seconds}:R>")
+}
+pub fn message_link(guild: &str, channel: &str, message: &str) -> String {
+    format!("https://discord.com/channels/{guild}/{channel}/{message}")
+}
+/// Unix milliseconds. Divide by 1000 for Discord timestamps.
+pub fn snowflake_time_ms(id: u64) -> i64 {
+    (id >> 22) as i64 + 1420070400000
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

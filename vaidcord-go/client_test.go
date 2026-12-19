@@ -194,3 +194,28 @@ func TestVoiceCloseCodeReconnectPolicy(t *testing.T) {
 		t.Fatal("server crash close code should reconnect")
 	}
 }
+
+func TestReactionPage(t *testing.T) {
+	c := NewClient(Config{Token: "local"}, &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if !strings.HasSuffix(r.URL.Path, "/reactions/💜") {
+			t.Fatal(r.URL.Path)
+		}
+		if r.Method == "DELETE" {
+			return &http.Response{StatusCode: 204, Body: http.NoBody}, nil
+		}
+		if r.URL.RawQuery != "after=42&limit=1&type=1" {
+			t.Fatal(r.URL.RawQuery)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`[{"id":"43"}]`))}, nil
+	})})
+	users, err := c.ListReactions(t.Context(), "1", "2", "💜", ReactionQuery{After: 42, Limit: 1, SuperOnly: true})
+	if err != nil || len(users) != 1 || users[0].ID != "43" {
+		t.Fatalf("%v %v", users, err)
+	}
+	if err := c.ClearEmoji(t.Context(), "1", "2", "💜"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ListReactions(t.Context(), "1", "2", "💜", ReactionQuery{Limit: 101}); err == nil {
+		t.Fatal("invalid limit accepted")
+	}
+}

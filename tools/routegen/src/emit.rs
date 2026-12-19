@@ -16,8 +16,18 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
     {
         out.push_str("\"net/url\";");
     }
+    if routes
+        .iter()
+        .any(|r| r.ids.iter().any(|p| p.ends_with("_code")))
+    {
+        out.push_str("\"errors\";");
+    }
     let queries = routes.iter().any(|r| !r.query.is_empty());
-    if queries {
+    if routes
+        .iter()
+        .flat_map(|r| &r.query)
+        .any(|field| !matches!(field.kind, Kind::Ids | Kind::Strings))
+    {
         out.push_str("\"fmt\";");
     }
     out.push_str(")\n\n");
@@ -61,6 +71,7 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
             writeln!(out,"// {method}Query holds query parameters for {method}. Nil fields are omitted.\ntype {method}Query struct {{").unwrap();
             for f in query {
                 let ty = match f.kind {
+                    Kind::Ids | Kind::Strings => "[]string",
                     Kind::Uint => "uint64",
                     Kind::Bool => "bool",
                     _ => "string",
@@ -94,11 +105,35 @@ pub fn go(routes: &[Route], models: &crate::models::Models) -> String {
             args.join(", ")
         )
         .unwrap();
+        for id in ids.iter().filter(|id| id.ends_with("_code")) {
+            let arg = go_arg(id);
+            let ret = if ty.is_empty() {
+                "return ".to_owned()
+            } else {
+                format!("var zero {ty}; return zero,")
+            };
+            writeln!(out, "if {arg}==\"\" || {arg}==\".\" || {arg}==\"..\" {{ {ret}errors.New(\"invalid {id}\") }}").unwrap();
+        }
         if !query.is_empty() {
             writeln!(out, "path := {url}\nparams := url.Values{{}}").unwrap();
             for f in query {
                 let key = &f.name;
                 let field = camel(key);
+                if matches!(f.kind, Kind::Ids | Kind::Strings) {
+                    let values = if f.required {
+                        format!("opts.{field}")
+                    } else {
+                        format!("*opts.{field}")
+                    };
+                    if !f.required {
+                        writeln!(out, "if opts.{field} != nil {{").unwrap();
+                    }
+                    writeln!(out, "for _, v := range {values} {{params.Add({key:?},v)}}").unwrap();
+                    if !f.required {
+                        out.push_str("}\n");
+                    }
+                    continue;
+                }
                 if f.required {
                     writeln!(out, "params.Set(\"{key}\",fmt.Sprint(opts.{field}))").unwrap();
                 } else {
@@ -136,6 +171,8 @@ pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
             let ty = match field.kind {
                 Kind::Id | Kind::Uint => "u64",
                 Kind::Bool => "bool",
+                Kind::Ids => "Vec<u64>",
+                Kind::Strings => "Vec<String>",
                 Kind::Text => "String",
             };
             let ty = if field.required {
@@ -160,7 +197,12 @@ pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
             query,
         } = route;
         let mut args = vec!["&self".to_string()];
-        args.extend(ids.iter().map(|id| format!("{id}: u64")));
+        args.extend(ids.iter().map(|id| {
+            format!(
+                "{id}: {}",
+                if id.ends_with("_code") { "&str" } else { "u64" }
+            )
+        }));
         let payload = if *body {
             args.push("payload: &Value".into());
             "Some(payload)"
@@ -191,6 +233,9 @@ pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
             args.join(", ")
         )
         .unwrap();
+        for id in ids.iter().filter(|id| id.ends_with("_code")) {
+            writeln!(out,"if matches!({id}, \"\" | \".\" | \"..\") {{ return Err(Error::Other(\"invalid {id}\".into())); }}\nlet {id} = crate::client::encode_path_segment({id});").unwrap();
+        }
         let mut url = if ids.is_empty() {
             format!("\"{path}\"")
         } else {
@@ -210,6 +255,25 @@ pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
                 } else {
                     "value".into()
                 };
+                if matches!(f.kind, Kind::Ids | Kind::Strings) {
+                    let item = if f.kind == Kind::Ids {
+                        "&item.to_string()"
+                    } else {
+                        "item"
+                    };
+                    if !f.required {
+                        writeln!(out, "if let Some(value)=&opts.{k}{{").unwrap();
+                    }
+                    writeln!(
+                        out,
+                        "for item in {value} {{params.append_pair({k:?},{item});}}"
+                    )
+                    .unwrap();
+                    if !f.required {
+                        out.push_str("}\n");
+                    }
+                    continue;
+                }
                 let text = if f.kind == Kind::Text {
                     value
                 } else {
@@ -243,7 +307,18 @@ pub fn rust(routes: &[Route], models: &crate::models::Models) -> String {
 pub fn rust_tests(routes: &[Route]) -> String {
     let mut out = String::from("{\n");
     for r in routes {
-        let mut args: Vec<_> = (101..101 + r.ids.len()).map(|id| id.to_string()).collect();
+        let mut args: Vec<_> = r
+            .ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                if id.ends_with("_code") {
+                    "\"a/b ?#%猫\"".into()
+                } else {
+                    (101 + i).to_string()
+                }
+            })
+            .collect();
         if r.body {
             args.push("&payload".into());
         }
@@ -251,6 +326,8 @@ pub fn rust_tests(routes: &[Route]) -> String {
             let mut opts = format!("&{}Query {{", camel(&r.name));
             for f in &r.query {
                 let sample = match f.kind {
+                    Kind::Ids => "vec![42,43]",
+                    Kind::Strings => r#"vec!["a+b".into(),"cat".into()]"#,
                     Kind::Id => "42",
                     Kind::Uint => "7",
                     Kind::Bool => "false",
@@ -277,4 +354,110 @@ pub fn rust_tests(routes: &[Route]) -> String {
         .unwrap();
     }
     out + "}\n"
+}
+
+/// Keep hand-written special cases (files, custom parameters and return types)
+/// on APIClient. Generate the JSON fallback for every remaining shared route.
+pub fn python_routes(routes: &[Route], client: &str) -> String {
+    let manual: std::collections::HashSet<_> = client
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    async def ")?
+                .split_once('(')
+                .map(|pair| pair.0)
+        })
+        .collect();
+    let mut out = String::from(
+        "# Generated by tools/routegen. DO NOT EDIT.\nfrom typing import Any\nfrom urllib.parse import quote\n\n\ndef encode_code(code: str) -> str:\n    if code in (\"\", \".\", \"..\"):\n        raise ValueError(\"Expected a non-empty invite or template code\")\n    return quote(code, safe=\"\")\n\n\nclass GeneratedRoutes:\n    async def request(self, method: str, endpoint: str, **kwargs: Any) -> Any:\n        raise NotImplementedError\n",
+    );
+    for route in routes.iter().filter(|r| !manual.contains(r.name.as_str())) {
+        let mut args = vec!["self".to_owned()];
+        args.extend(route.ids.iter().map(|id| {
+            format!(
+                "{id}: {}",
+                if id.ends_with("_code") {
+                    "str"
+                } else {
+                    "int | str"
+                }
+            )
+        }));
+        let mut kwargs = String::new();
+        if route.body {
+            args.push("payload: dict[str, Any]".into());
+            kwargs.push_str(", json=payload");
+        }
+        if !route.query.is_empty() {
+            args.push("*".into());
+            for field in &route.query {
+                let ty = match field.kind {
+                    Kind::Ids => "list[int | str]",
+                    Kind::Strings => "list[str]",
+                    Kind::Id => "int | str",
+                    Kind::Uint => "int",
+                    Kind::Text => "str",
+                    Kind::Bool => "bool",
+                };
+                let default = if field.required { "" } else { " | None = None" };
+                args.push(format!("{}: {ty}{default}", field.name));
+            }
+            kwargs.push_str(", params=params or None");
+        }
+        let result = if route.result == Shape::List {
+            "list[dict[str, Any]]"
+        } else {
+            "dict[str, Any]"
+        };
+        writeln!(
+            out,
+            "\n    async def {}(\n        {},\n    ) -> {result}:",
+            route.name,
+            args.join(",\n        ")
+        )
+        .unwrap();
+        if !route.query.is_empty() {
+            out.push_str("        params: dict[str, Any] = {}\n");
+            for field in &route.query {
+                let key = &field.name;
+                let expr = if field.kind == Kind::Ids {
+                    format!("[str(item) for item in {key}]")
+                } else if field.kind == Kind::Id {
+                    format!("str({key})")
+                } else {
+                    key.clone()
+                };
+                let indent = if field.required {
+                    ""
+                } else {
+                    writeln!(out, "        if {key} is not None:").unwrap();
+                    "    "
+                };
+                writeln!(out, "        {indent}params[\"{key}\"] = {expr}").unwrap();
+            }
+        }
+        for id in route.ids.iter().filter(|id| id.ends_with("_code")) {
+            writeln!(out, "        {id} = encode_code({id})").unwrap();
+        }
+        let prefix = if route.ids.is_empty() { "" } else { "f" };
+        writeln!(
+            out,
+            "        return await self.request(\"{}\", {prefix}\"{}\"{kwargs})",
+            route.verb, route.path
+        )
+        .unwrap();
+    }
+    out
+}
+
+#[test]
+fn python_keeps_custom_methods_and_optional_false() {
+    let routes = crate::schema::parse(
+        "custom GET /custom - object\nlookup GET /items/{item_id} - object implicit:bool after:id",
+    )
+    .unwrap();
+    let python = python_routes(&routes, "    async def custom(self):");
+    assert!(!python.contains("def custom("));
+    assert!(python.contains("async def lookup("));
+    assert!(python.contains("if implicit is not None:"));
+    assert!(python.contains("params[\"after\"] = str(after)"));
 }

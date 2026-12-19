@@ -8,7 +8,7 @@ impl Project {
     fn new(name: &str) -> Self {
         let root = std::env::temp_dir().join(format!("routegen-{}-{name}", std::process::id()));
         fs::create_dir(&root).unwrap();
-        for path in ["tools", "vaidcord-go", "vaidcord-rust/src"] {
+        for path in ["tools", "vaidcord-go", "vaidcord-rust/src", "vaidcord-ts"] {
             fs::create_dir_all(root.join(path)).unwrap();
         }
         let project = Self(root);
@@ -54,6 +54,9 @@ fn repeatable_and_check_never_writes() {
     assert!(go.exists());
     assert!(!p.0.join("vaidcord-rust/src/resources_gen.rs").exists());
     p.ok(&["--target", "rust"]);
+    p.ok(&["--target", "typescript"]);
+    let ts = fs::read_to_string(p.0.join("vaidcord-ts/resources.gen.ts")).unwrap();
+    assert!(ts.contains("listItems: (guildId: string, query: { q: string; limit?: number })"));
     p.ok(&["--check"]);
     assert!(p.ok(&[]).contains("0 files updated"));
     fs::write(&go, "stale").unwrap();
