@@ -101,6 +101,31 @@ class MockCordClient(APIClient):
         finally:
             await super().close()
 
+    async def ask(
+        self, content: str, *, channel_id: int = 123, user_id: int = 2,
+        dispatcher: Dispatcher | None = None, expected: str | None = None, timeout_ms: int = 5000,
+    ) -> dict[str, Any]:
+        """Send a guest command and await the bot. Supply a dispatcher for offline handlers."""
+        if dispatcher is None:
+            prompt = await self.inject_message(channel_id, user_id, content)
+        else:
+            event = await self.feed_message(dispatcher, channel_id, user_id, content)
+            prompt = {"id": event.data["id"], "channel_id": channel_id}
+        return await self.wait_for_reply(prompt, content=expected, timeout_ms=timeout_ms)
+
+    def local_webhook(self):
+        """Incoming webhook for channel 123 on the local server."""
+        return self.webhook(7, "mock-hook")
+
+    async def wait_for_reply(
+        self, prompt: dict[str, Any], *, content: str | None = None, timeout_ms: int = 5000,
+    ) -> dict[str, Any]:
+        """Find the first bot message after the prompt, including an already delivered reply."""
+        return await self.post("/mock/wait", json={
+            "channel_id": str(prompt["channel_id"]), "after": str(prompt["id"]),
+            "author_id": "1", "content": content, "timeout_ms": timeout_ms,
+        })
+
     async def inject_message(self, channel_id: int, user_id: int, content: str) -> dict[str, Any]:
         return await self.post("/mock/messages", json={
             "channel_id": str(channel_id), "user_id": str(user_id), "content": content,

@@ -1,6 +1,6 @@
 # MockCord local test server
 
-[First run](../docs/README.md) · [Profiles](#profiles-and-appearance) · [Buttons](#try-a-button-in-the-browser) · [Faults](#break-a-connection-on-purpose)
+[First run](../docs/README.md) · [Ask a bot](#ask-a-bot-and-check-its-reply) · [Profiles](#profiles-and-appearance) · [Buttons](#try-a-button-in-the-browser) · [Faults](#break-a-connection-on-purpose)
 
 ![Chat with an embed and clickable buttons](../docs/assets/mockcord.png)
 
@@ -73,6 +73,50 @@ asyncio.run(check())
 
 The decorator controls process lifetime and injects a REST client.
 Use `async with mock as api` for the same lifecycle inside a larger test.
+
+## Ask a bot and check its reply
+
+With a bot connected to MockCord, send a guest command and wait for its
+first reply in the same channel. These calls use channel 123 and guest 42.
+
+| SDK | Command | Local webhook |
+|---|---|---|
+| Python | `await api.ask("!ping", user_id=42)` | `await api.local_webhook().send("Build passed")` |
+| Rust | `mock.ask(123, 42, "!ping").await?` | `mock.webhook().send("Build passed").await?` |
+| Go | `mock.Ask(ctx, "123", "42", "!ping")` | `mock.Webhook().Send(ctx, "Build passed")` |
+| TypeScript | `await mock.ask("!ping", { user: "42" })` | `await mock.webhook().send("Build passed")` |
+
+In Python you can also run a handler in process without starting a Gateway client.
+
+```python
+from vaidcord import Dispatcher
+from vaidcord.mock import MockCord
+
+app = Dispatcher()
+
+@app.command("ping")
+async def ping(message):
+    await message.answer("Pong!")
+
+async def test_ping():
+    async with MockCord() as api:
+        reply = await api.ask("!ping", dispatcher=app, expected="Pong!")
+        assert reply["author"]["bot"]
+```
+
+Use `wait_for_reply(prompt)` (`WaitForReply(ctx, prompt)` in Go,
+`waitForReply(prompt)` in TypeScript) when you already have a guest message.
+MockCord checks recent history, then waits for a new message from bot ID 1
+for up to five seconds. A timeout returns HTTP 404. Python and TypeScript
+accept an exact `expected` string on `ask`. The match uses channel, author
+and a newer message ID. Concurrent commands in one channel can match the same
+response, so use separate channels or distinct expected text.
+
+The local webhook uses synthetic credentials and posts to channel 123.
+Select 124 as the thread ID to test routing to the second channel. Fetch,
+send, edit and delete JSON messages through the handle and watch the events
+in the inspector. The fixture has no external delivery, attachment uploads,
+webhook administration or interaction-token support.
 
 ## Try a button in the browser
 

@@ -132,3 +132,24 @@ pub struct StateReport {
     pub before: Option<String>,
     pub after: Option<String>,
 }
+
+impl MockCord {
+    /// Inject a guest command and wait for a connected local bot.
+    pub async fn ask(&self, channel: u64, user: u64, content: &str) -> Result<Message, Error> {
+        let prompt = self.inject_message(channel, user, content).await?;
+        self.wait_for_reply(&prompt).await
+    }
+
+    /// Local incoming webhook for channel 123.
+    pub fn webhook(&self) -> crate::webhooks::WebhookClient {
+        self.0.webhook(7, "mock-hook").expect("valid local fixture")
+    }
+
+    /// Return the first bot message after the prompt in its channel within five seconds.
+    pub async fn wait_for_reply(&self, prompt: &Message) -> Result<Message, Error> {
+        let body = json!({"channel_id":prompt.channel_id,"after":prompt.id,"author_id":"1","timeout_ms":5000});
+        self.0
+            .request_json(Method::POST, "/mock/wait", Some(&body))
+            .await
+    }
+}

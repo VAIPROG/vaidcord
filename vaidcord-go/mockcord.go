@@ -102,3 +102,25 @@ func (m *MockCord) SetProfile(ctx context.Context, user string, fields map[strin
 	err := m.api.DoJSON(ctx, "PATCH", "/mock/users/"+user, fields, &result)
 	return result, err
 }
+
+// Webhook returns the local incoming webhook for channel 123.
+func (m *MockCord) Webhook() WebhookClient { return m.api.Webhook("7", "mock-hook") }
+
+// WaitForReply waits up to five seconds for the first bot message after prompt.
+// Pass a shorter context deadline to stop earlier.
+func (m *MockCord) WaitForReply(ctx context.Context, prompt Message) (Message, error) {
+	var result Message
+	err := m.api.DoJSON(ctx, "POST", "/mock/wait", map[string]any{
+		"channel_id": prompt.ChannelID, "after": prompt.ID, "author_id": "1", "timeout_ms": 5000,
+	}, &result)
+	return result, err
+}
+
+// Ask injects a guest command and waits for a connected local bot.
+func (m *MockCord) Ask(ctx context.Context, channel, user, content string) (Message, error) {
+	prompt, err := m.InjectMessage(ctx, channel, user, content)
+	if err != nil {
+		return Message{}, err
+	}
+	return m.WaitForReply(ctx, prompt)
+}

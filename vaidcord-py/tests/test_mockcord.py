@@ -62,7 +62,7 @@ async def test_mockcord_dialogue():
         await api.inject_message(123, 2, "keep")
         for user, text in [(42, "!join"), (43, "!join"), (43, "Bee"), (42, "Luna"),
                            (42, "yes"), (43, "yes")]:
-            await api.feed_message(app, 124, user, text)
+            await api.ask(text, dispatcher=app, channel_id=124, user_id=user, timeout_ms=0)
         rows = await api.list_messages(124)
         replies = [row["content"] for row in reversed(rows) if row["author"]["bot"]]
         assert replies == ["Your name?", "Your name?", "Confirm?", "Confirm?",
@@ -245,3 +245,35 @@ async def test_oauth_and_widget():
             await api.get_guild_widget_png(999, "bad")
         with pytest.raises(ValueError):
             await api.get_user_info("")
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_webhook_lifecycle_and_reply():
+    from vaidcord.errors import NotFoundError
+
+    mock = MockCord(os.environ["MOCKCORD_BIN"])
+
+    @mock.dispatch
+    async def scenario(api):
+        await api.send_message(123, {"content": "old"})
+        prompt = await api.inject_message(123, 42, "!ping")
+        hook = api.local_webhook()
+        assert (await hook.fetch())["channel_id"] == "123"
+        msg = await hook.send({"content": "ping", "username": "Build"})
+        assert msg["webhook_id"] == "7" and msg["author"]["username"] == "Build"
+        assert (await hook.edit(msg["id"], "done"))["content"] == "done"
+        assert (await hook.get_message(msg["id"]))["content"] == "done"
+        with pytest.raises(NotFoundError):
+            await hook.delete_message(prompt["id"])
+        await hook.delete_message(msg["id"])
+        with pytest.raises(NotFoundError):
+            await hook.get_message(msg["id"])
+        await hook.thread(124).send("silent", wait=False)
+        assert (await api.list_messages(124))[0]["content"] == "silent"
+        with pytest.raises(NotFoundError):
+            await api.wait_for_reply(prompt, timeout_ms=0)
+        sent = await api.send_message(123, {"content": "pong"})
+        assert await api.wait_for_reply(prompt, timeout_ms=0) == sent
+
+    await scenario()

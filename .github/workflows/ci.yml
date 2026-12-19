@@ -189,5 +189,5 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
           bun test
-          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run TestMockIdentity .)
-          (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity)
+          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply)' .)
+          (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)

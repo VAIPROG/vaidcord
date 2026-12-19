@@ -100,7 +100,8 @@ test("client gateway exchanges messages with a second MockCord client", async ()
   const mock = new MockCord();
   const gateway = mock.api.gateway({ intents: 1 | 512 | 32768 });
   const replies: string[] = [];
-  gateway.on("READY", () => mock.injectMessage("123", "42", "!ping"));
+  let answer: ReturnType<MockCord["ask"]> | undefined;
+  gateway.on("READY", () => { answer = mock.ask("!ping", { user: "42", expected: "Pong!" }); });
   gateway.on("MESSAGE_CREATE", async message => {
     if (message.content === "!ping") await mock.api.sendMessage("123", "Pong!");
     if (message.author?.bot && message.content === "Pong!") {
@@ -110,4 +111,5 @@ test("client gateway exchanges messages with a second MockCord client", async ()
   });
   await gateway.start(AbortSignal.timeout(3000));
   expect(replies).toEqual(["Pong!"]);
+  expect((await answer)?.content).toBe("Pong!");
 });

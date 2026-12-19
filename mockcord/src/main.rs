@@ -1,6 +1,7 @@
 mod control;
 mod identity;
 mod rich;
+mod scenario;
 mod search;
 use axum::{
     Json, Router,
@@ -59,16 +60,29 @@ async fn history(
 }
 
 fn insert(room: &Room, id: &str, user: &str, body: &Value) -> Result<Json<Value>, Failure> {
+    publish(room, id, room.profile(user), body, None)
+}
+
+fn publish(
+    room: &Room,
+    id: &str,
+    author: Value,
+    body: &Value,
+    hook: Option<&str>,
+) -> Result<Json<Value>, Failure> {
     static NEXT: AtomicU64 = AtomicU64::new(1000);
     let mut messages = channel(room, id)?;
     rich::validate(body)?;
     let content = body["content"].as_str().unwrap_or_default();
 
-    let message = json!({
+    let mut message = json!({
         "id":NEXT.fetch_add(1, Ordering::Relaxed).to_string(), "channel_id":id,"guild_id":"999",
         "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":body.get("embeds").cloned().unwrap_or(json!([])),"components":body.get("components").cloned().unwrap_or(json!([])),"mentions":[],
-        "author":room.profile(user)
+        "author":author
     });
+    if let Some(id) = hook {
+        message["webhook_id"] = json!(id);
+    }
     messages.push_front(message.clone());
     messages.truncate(100);
     room.emit("MESSAGE_CREATE", message.clone());
@@ -127,11 +141,35 @@ async fn message(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<axum::response::Response, Failure> {
+    access(
+        &room,
+        &id,
+        &mid,
+        method,
+        if headers.contains_key("authorization") {
+            "1"
+        } else {
+            "2"
+        },
+        &body,
+        false,
+    )
+}
+
+fn access(
+    room: &Room,
+    id: &str,
+    mid: &str,
+    method: axum::http::Method,
+    caller: &str,
+    body: &[u8],
+    hook: bool,
+) -> Result<axum::response::Response, Failure> {
     use axum::http::Method;
-    let mut rows = channel(&room, &id)?;
+    let mut rows = channel(room, id)?;
     let index = rows
         .iter()
-        .position(|row| row["id"] == mid)
+        .position(|row| row["id"] == mid && (!hook || row["webhook_id"] == caller))
         .ok_or_else(|| error(StatusCode::NOT_FOUND, 10008, "Unknown Message"))?;
     match method {
         Method::DELETE => {
@@ -143,11 +181,6 @@ async fn message(
             return Ok(StatusCode::NO_CONTENT.into_response());
         }
         Method::PATCH => {
-            let caller = if headers.contains_key("authorization") {
-                "1"
-            } else {
-                "2"
-            };
             if rows[index]["author"]["id"] != caller {
                 return Err(error(
                     StatusCode::FORBIDDEN,
@@ -155,7 +188,7 @@ async fn message(
                     "Cannot edit a message authored by another user",
                 ));
             }
-            let patch: Value = serde_json::from_slice(&body).map_err(|_| invalid())?;
+            let patch: Value = serde_json::from_slice(body).map_err(|_| invalid())?;
             let mut edited = rows[index].clone();
             let mut changed = false;
             for key in ["content", "components", "embeds"] {
@@ -246,6 +279,9 @@ async fn main() {
             }),
         )
         .route("/health", get(|| async { Json(json!({"mockcord":1})) }))
+        .route("/api/v10/mock/wait", post(scenario::wait))
+        .route("/api/v10/webhooks/{id}/{token}",get(scenario::fetch).post(scenario::execute))
+        .route("/api/v10/webhooks/{id}/{token}/messages/{mid}",get(scenario::message).patch(scenario::message).delete(scenario::message))
         .route("/api/v10/mock/messages", post(inject))
         .route("/api/v10/mock/reset", post(reset))
         .route(

@@ -168,3 +168,15 @@ test("public user data excludes test notes", async () => {
   await expect(mock.setProfile("61", { bio: "a".repeat(191) })).rejects.toThrow("400");
   await expect(mock.api.rest.fetchUser("6144444")).rejects.toThrow("404");
 });
+
+test("wait for the next matching bot reply without polling", async () => {
+  const mock = new MockCord();
+  const prompt = await mock.injectMessage("123", "42", "!ping");
+  const pending = mock.waitForReply(prompt, { content: "pong" });
+  await mock.webhook().send("pong");
+  await mock.api.sendMessage("124", "pong");
+  await mock.api.sendMessage("123", "other");
+  const sent = await mock.api.sendMessage("123", "pong");
+  expect((await pending).id).toBe(sent.id);
+  await expect(mock.waitForReply(sent, { timeoutMs: 10 })).rejects.toThrow("404");
+});
