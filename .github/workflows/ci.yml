@@ -70,6 +70,9 @@ jobs:
         run: |
           uv run --no-sync python examples/build_message_card.py | diff -u ../tools/message-card.txt -
           uv run --no-sync python examples/two_bot_vote.py
+          for demo in build_install_links oauth_token_walkthrough simulate_dave_session check_voice_roundtrip; do
+            uv run --no-sync python "examples/$demo.py"
+          done
 
       - name: Lint (ruff)
         run: uv run --no-sync ruff check src tests examples
