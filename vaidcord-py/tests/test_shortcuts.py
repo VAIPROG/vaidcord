@@ -55,3 +55,20 @@ async def test_webhook_validation():
             await api.update_invite_target_users("team", ["12\n34"])
     finally:
         await api.close()
+
+
+@pytest.mark.asyncio
+async def test_message_guard():
+    from vaidcord import MessageGuard
+    from vaidcord.types import Event, EventType
+
+    guard = MessageGuard(prefix="!", channels=(42,))
+
+    async def accept(event, data):
+        return True
+
+    for channel, bot, text, ok in [("42", False, "!go", True), ("42", True, "!go", False),
+                                   ("43", False, "!go", False), ("42", False, "go", False)]:
+        event = Event(EventType.MESSAGE_CREATE, {"channel_id": channel, "content": text, "author": {"bot": bot}})
+        assert bool(await guard(accept, event, {})) == ok
+    assert await guard(accept, Event(EventType.READY, {}), {})

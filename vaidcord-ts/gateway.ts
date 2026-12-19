@@ -1,3 +1,4 @@
+import { runMessage, type MessageMiddleware } from "./conversation";
 import { Intents, type IntentName } from "./intents";
 import type { DispatchMap, DispatchName } from "./dispatch";
 
@@ -16,6 +17,13 @@ const discord = "wss://gateway.discord.gg/";
 
 /** Discord Gateway v10, uncompressed JSON. Each instance owns one session. */
 export class Gateway {
+  #middleware: MessageMiddleware[] = [];
+
+  use(...layers: MessageMiddleware[]) {
+    this.#middleware = [...this.#middleware, ...layers];
+    return this;
+  }
+
   readonly #handlers = new Map<string, Set<Handler>>();
   readonly #options: GatewayOptions;
   readonly #base: string;
@@ -171,6 +179,13 @@ export class Gateway {
               this.#failures = 0;
             }
             this.#sequence = s;
+            if (t === "MESSAGE_CREATE" && this.#middleware.length) {
+              const handlers = [...(this.#handlers.get(t) ?? [])];
+              void runMessage(this.#middleware, d, async () => {
+                await Promise.all(handlers.map(async fn => fn(d, s)));
+              }).catch(this.#options.onError ?? console.error);
+              break;
+            }
             for (const fn of this.#handlers.get(t) ?? []) {
               Promise.resolve().then(() => fn(d, s)).catch(this.#options.onError ?? console.error);
             }

@@ -38,6 +38,7 @@ __lazy_imports__ = {
     "RouterFilterConfig": ".router",
     "BaseMiddleware": ".middleware",
     "ConcurrencyLimit": ".middleware",
+    "MessageGuard": ".middleware",
     # Filters
     "F": ".filters",
     "FilterExpr": ".filters",
@@ -225,6 +226,7 @@ __all__ = [
     "RouterFilterConfig",
     "BaseMiddleware",
     "ConcurrencyLimit",
+    "MessageGuard",
     "F",
     "FilterExpr",
     "MagicFilter",

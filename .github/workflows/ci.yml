@@ -191,3 +191,18 @@ jobs:
           bun test
           (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply)' .)
           (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
+
+  npm-package:
+    name: Install npm archive on Bun 1.4.4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - working-directory: vaidcord-ts
+        run: bash ../.github/scripts/pack-bun.sh

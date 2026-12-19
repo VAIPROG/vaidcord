@@ -289,9 +289,8 @@ func (b *RouteBuilder) Handle(handler Handler) {
 			Route:  routeName(b.name, handler),
 			Type:   b.event,
 		},
-		filters:     b.filters,
-		middlewares: append([]Middleware(nil), b.router.middlewares...),
-		handler:     handler,
+		filters: b.filters,
+		handler: handler,
 	})
 }
 

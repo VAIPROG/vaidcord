@@ -4,7 +4,8 @@
 
 # TypeScript on Bun
 
-Use Bun 1.4.4 or later. The SDK runs directly from this checkout.
+Use Bun 1.4.4 or later. After publication install the candidate with `bun add vaidcord@next`.
+The SDK also runs directly from this checkout.
 It includes REST, JSON Gateway v10 and local test helpers. Discord voice is pending.
 
 ## Receive a message

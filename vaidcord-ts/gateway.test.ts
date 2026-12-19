@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Gateway, MockCord } from "./index";
+import { Gateway, MockCord, messageGuard } from "./index";
 
 test("Gateway resumes a dropped connection and routes member chunks and opcode 8 limits", async () => {
   const mock = new MockCord();
@@ -100,6 +100,7 @@ test("client gateway exchanges messages with a second MockCord client", async ()
   const mock = new MockCord();
   const gateway = mock.api.gateway({ intents: 1 | 512 | 32768 });
   const replies: string[] = [];
+  gateway.use(messageGuard({ channels: ["123"], allowBots: true }));
   let answer: ReturnType<MockCord["ask"]> | undefined;
   gateway.on("READY", () => { answer = mock.ask("!ping", { user: "42", expected: "Pong!" }); });
   gateway.on("MESSAGE_CREATE", async message => {

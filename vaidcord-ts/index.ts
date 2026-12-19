@@ -1,3 +1,4 @@
+export { Form, messageGuard, type MessageMiddleware } from "./conversation";
 import { WebhookClient, invitePath, readTargets, snowflake, targetsForm } from "./webhooks";
 import { segment } from "./rest";
 export { WebhookClient, type SendOptions } from "./webhooks";

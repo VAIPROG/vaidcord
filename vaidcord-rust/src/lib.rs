@@ -27,6 +27,8 @@ pub mod formatter;
 pub mod gateway;
 pub mod http;
 pub mod middleware;
+pub mod conversation;
+pub use conversation::{Form, MessageGuard};
 pub mod mockcord;
 pub mod models;
 #[cfg(test)]

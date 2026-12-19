@@ -35,6 +35,26 @@ class FSMContext:
         """Enter the first or next step, keeping data and stopping at the last."""
         return await self._move(group, backwards=False)
 
+    async def capture(self, group: type[StatesGroup], value: Any) -> State | None:
+        """Save the answer under the current step name and advance, retaining the last step."""
+        state = await self.get_state()
+        if state is None:
+            raise ValueError("Start the form before capturing an answer")
+        target = group.adjacent(state)
+        field_name = next(name for name, step in vars(group).items() if isinstance(step, State) and step == state)
+        answers = dict(await self.get_data())
+        answers[field_name] = value
+        await self.set_data(answers)
+        if target is not None:
+            await self.set_state(target)
+        return target
+
+    async def finish(self) -> dict[str, Any]:
+        """Return the answers and clear state and data."""
+        answers = await self.get_data()
+        await self.clear()
+        return answers
+
     async def rewind(self, group: type[StatesGroup]) -> State | None:
         """Go back one step without discarding answers."""
         return await self._move(group, backwards=True)

@@ -1,4 +1,5 @@
 # One release per line: <workflow file> <tag>
-publish-pypi.yml py-v0.3.0
-release-rust.yml rust-v0.3.0
-release-go.yml vaidcord-go/v0.3.0
+publish-pypi.yml py-v1.0.0rc1
+release-rust.yml rust-v1.0.0-rc.1
+release-go.yml vaidcord-go/v1.0.0-rc.1
+publish-npm.yml ts-v1.0.0-rc.1
