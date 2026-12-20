@@ -14,7 +14,7 @@ without installing the generator.
 [The report](COVERAGE.md) lists one REST method per SDK for each operation
 in a pinned Discord API v10 snapshot. The first line of [the inventory](discord-v10.txt)
 is the upstream commit. Subsequent rows contain a verb, a path and three
-manual method names in Python, Rust and Go order. A dash leaves a slot
+manual method names in Python, Rust and Go order. An optional sixth column names a direct TypeScript client method. A dash leaves a slot
 empty. A matching shared route fills all four SDK columns at generation time.
 [go-extra.txt](go-extra.txt) adds operations for Go and Bun where Rust and
 Python already have hand-written methods. [typescript-extra.txt](typescript-extra.txt)

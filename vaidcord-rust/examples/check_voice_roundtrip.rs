@@ -44,8 +44,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .await??
     .parse()?;
     println!("Gateway ready. Joining self-deafened.");
-    let mut call = gateway.join_voice(guild, channel, user, false).await?;
+    let mut call = match gateway.join_voice(guild, channel, user, false).await {
+        Ok(call) => call,
+        Err(err) => {
+            gateway.handle().shutdown().await;
+            return Err(err.into());
+        }
+    };
     println!("Transport {}, DAVE v1 negotiated.", call.mode());
+    if env::args().any(|arg| arg == "--probe-only") {
+        call.disconnect().await?;
+        gateway.handle().shutdown().await;
+        println!("Voice probe complete. No audio sent.");
+        return Ok(());
+    }
     let sent = call.play(&mut chime::chime()?).await;
     call.disconnect().await?;
     gateway.handle().shutdown().await;

@@ -21,6 +21,11 @@ async def recorder():
         )
         files = {k: v.file.read() for k, v in body.items() if hasattr(v, "file")}
         seen.append((request.method, path, request.headers, files))
+        if (
+            path.endswith(("/attachment", "/stickers"))
+            and sum(row[1] == path for row in seen) == 1
+        ):
+            return web.Response(status=503)
         if path.endswith("/target-users"):
             if request.method == "GET":
                 return web.Response(
@@ -164,3 +169,48 @@ async def test_install_and_failed_start(monkeypatch, tmp_path):
         async with mock:
             pytest.fail("unexpected startup")
     assert mock._process is None
+
+
+@pytest.mark.asyncio
+async def test_oauth_is_per_request(recorder):
+    bot, seen = recorder
+    await bot.get_current_user_guild_member(5, access_token="user")
+    await bot.get_current_user_connections(access_token="user")
+    await bot.get_current_user_application_role_connection(7, access_token="user")
+    await bot.update_current_user_application_role_connection(
+        7, access_token="user", metadata={"wins": "2"}
+    )
+    await bot.delete_current_user_application_role_connection(7, access_token="user")
+    assert all(row[2]["Authorization"] == "Bearer user" for row in seen)
+    await bot.api_client.get_current_user()
+    assert seen[-1][2]["Authorization"] == "Bot test"
+    with pytest.raises(ValueError):
+        await bot.get_current_user_connections(access_token="bad token")
+
+
+@pytest.mark.asyncio
+async def test_file_upload_retries(recorder):
+    from io import BytesIO
+
+    from vaidcord.types import AttachmentFile
+
+    bot, seen = recorder
+    api = bot.api_client
+    await api.upload_application_attachment(1, AttachmentFile("a.bin", BytesIO(b"ABC")))
+    await api.create_guild_sticker(
+        1,
+        name="Star",
+        description="Blue",
+        tags="star",
+        file=AttachmentFile("s.png", BytesIO(b"XYZ")),
+    )
+    assert [row[3]["file"] for row in seen] == [b"ABC", b"ABC", b"XYZ", b"XYZ"]
+
+
+def test_oauth_secrets_stay_out_of_logs():
+    from vaidcord.http import sanitize_payload
+
+    keys = ["external_auth_token", "client_secret", "access_token", "refresh_token"]
+    assert sanitize_payload([dict.fromkeys(keys, "private")]) == [
+        dict.fromkeys(keys, "<redacted>")
+    ]

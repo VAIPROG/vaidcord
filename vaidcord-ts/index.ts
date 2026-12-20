@@ -1,6 +1,6 @@
 export { Form, messageGuard, type MessageMiddleware } from "./conversation";
 import { WebhookClient, invitePath, readTargets, snowflake, targetsForm } from "./webhooks";
-import { segment } from "./rest";
+import { segment, withRateLimitRetry } from "./rest";
 export { WebhookClient, type SendOptions } from "./webhooks";
 export { Intents, type IntentName } from "./intents";
 import { Gateway, type GatewayOptions } from "./gateway";
@@ -145,13 +145,13 @@ export class Client {
     if (!/^\/webhooks\/[^/]+\//.test(path)) headers.set("Authorization", bearer === undefined ? "Bot " + this.#token : "Bearer " + bearer);
     if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
     if (event !== undefined) headers.set("X-GitHub-Event", event);
-    const res = await fetch(this.#base + path, {
+    const res = await withRateLimitRetry(() => fetch(this.#base + path, {
       method,
       headers,
       body: body instanceof FormData ? body : JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
-    });
+    }));
     if (!res.ok) throw new Error("Message request failed with status " + res.status);
     if (csv) return await res.text() as T;
     if (png) {
@@ -161,6 +161,86 @@ export class Client {
     }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
+  }
+
+  #userRequest<T>(path: string, token: string, method: string, body?: object) {
+    if (!token || /\s/.test(token)) throw new TypeError("Expected an OAuth2 access token");
+    return this.#request<T>(path, method, body, token);
+  }
+
+  uploadApplicationAttachment(applicationId: string, file: File) {
+    const form = new FormData();
+    form.set("file", file);
+    return this.#request<Record<string, unknown>>(`/applications/${snowflake(applicationId)}/attachment`, "POST", form);
+  }
+
+  editApplicationCommandPermissions(applicationId: string, guildId: string, commandId: string, token: string, payload: Record<string, unknown>) {
+    return this.#userRequest<Record<string, unknown>>(`/applications/${snowflake(applicationId)}/guilds/${snowflake(guildId)}/commands/${snowflake(commandId)}/permissions`, token, "PUT", payload);
+  }
+
+  updateApplicationRoleConnectionMetadata(applicationId: string, payload: readonly Record<string, unknown>[]) {
+    return this.#request<Record<string, unknown>[] | null>(`/applications/${snowflake(applicationId)}/role-connections/metadata`, "PUT", payload);
+  }
+
+  groupDmAddRecipient(channelId: string, userId: string, payload: Record<string, unknown>) {
+    return this.#request<Record<string, unknown> | undefined>(`/channels/${snowflake(channelId)}/recipients/${snowflake(userId)}`, "PUT", payload);
+  }
+
+  getGuildNewMemberWelcome(guildId: string) {
+    return this.#request<Record<string, unknown> | undefined>(`/guilds/${snowflake(guildId)}/new-member-welcome`, "GET");
+  }
+
+  createGuildSticker(guildId: string, name: string, description: string, tags: string, file: File) {
+    const form = new FormData();
+    form.set("name", name);
+    form.set("description", description);
+    form.set("tags", tags);
+    form.set("file", file);
+    return this.#request<Record<string, unknown>>(`/guilds/${snowflake(guildId)}/stickers`, "POST", form);
+  }
+
+  bulkUpdateLobbyMembers(lobbyId: string, payload: readonly Record<string, unknown>[]) {
+    return this.#request<Record<string, unknown>[] | null>(`/lobbies/${snowflake(lobbyId)}/members/bulk`, "POST", payload);
+  }
+
+  updateUserMessageExternalModerationMetadata(userId1: string, userId2: string, messageId: string, payload: Record<string, unknown>) {
+    return this.#request<void>(`/partner-sdk/dms/${snowflake(userId1)}/${snowflake(userId2)}/messages/${snowflake(messageId)}/moderation-metadata`, "PUT", payload);
+  }
+
+  partnerSdkUnmergeProvisionalAccount(payload: Record<string, unknown>) {
+    return this.#request<void>(`/partner-sdk/provisional-accounts/unmerge`, "POST", payload);
+  }
+
+  botPartnerSdkUnmergeProvisionalAccount(payload: Record<string, unknown>) {
+    return this.#request<void>(`/partner-sdk/provisional-accounts/unmerge/bot`, "POST", payload);
+  }
+
+  partnerSdkToken(payload: Record<string, unknown>) {
+    return this.#request<Record<string, unknown>>(`/partner-sdk/token`, "POST", payload);
+  }
+
+  botPartnerSdkToken(payload: Record<string, unknown>) {
+    return this.#request<Record<string, unknown>>(`/partner-sdk/token/bot`, "POST", payload);
+  }
+
+  deleteCurrentUserApplicationRoleConnection(applicationId: string, token: string) {
+    return this.#userRequest<void>(`/users/@me/applications/${snowflake(applicationId)}/role-connection`, token, "DELETE");
+  }
+
+  getCurrentUserApplicationRoleConnection(applicationId: string, token: string) {
+    return this.#userRequest<Record<string, unknown>>(`/users/@me/applications/${snowflake(applicationId)}/role-connection`, token, "GET");
+  }
+
+  updateCurrentUserApplicationRoleConnection(applicationId: string, token: string, payload: Record<string, unknown>) {
+    return this.#userRequest<Record<string, unknown>>(`/users/@me/applications/${snowflake(applicationId)}/role-connection`, token, "PUT", payload);
+  }
+
+  getCurrentUserConnections(token: string) {
+    return this.#userRequest<Record<string, unknown>[] | null>(`/users/@me/connections`, token, "GET");
+  }
+
+  getCurrentUserGuildMember(guildId: string, token: string) {
+    return this.#userRequest<Record<string, unknown>>(`/users/@me/guilds/${snowflake(guildId)}/member`, token, "GET");
   }
 
   #bearer(path: string, token: string) {

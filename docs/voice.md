@@ -107,6 +107,19 @@ implement the specified codec and RTP packetization, keyframes, bandwidth
 feedback, DAVE video encryption and audio sync. Verify screen sharing and
 camera separately with an official client before exposing a public method.
 
+## Probe a Rust call without playback
+
+Set the same environment variables as for playback below. From vaidcord-rust run
+
+```sh
+cargo run --locked --features voice --example check_voice_roundtrip -- --live --probe-only
+```
+
+The bot joins self-deafened, negotiates transport and DAVE, and leaves without
+sending audio. UDP discovery sends up to three probes within five seconds and
+ignores stale responses with a different SSRC. A socket refusal can end the
+probe immediately. Gateway READY alone confirms only the control connection.
+
 ## Confirm live playback
 
 Set `DISCORD_BOT_TOKEN`, `VAIDCORD_VOICE_GUILD_ID` and

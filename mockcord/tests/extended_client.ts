@@ -1,0 +1,27 @@
+// Run under mockcord/tests/extended.py.
+import { Client } from "../../vaidcord-ts/index";
+const api = new Client("MOCK");
+const file = new File(["abc"], "fixture.bin");
+if ((await api.uploadApplicationAttachment("1", file))?.id !== "9") throw Error("upload_application_attachment");
+if ((await api.editApplicationCommandPermissions("1", "2", "3", "demo", {"permissions":[]}))?.id !== "9") throw Error("edit_application_command_permissions");
+if (!Array.isArray(await api.updateApplicationRoleConnectionMetadata("1", [{"key":"wins","type":1,"name":"Wins","description":"Games won"}]))) throw Error("update_application_role_connection_metadata");
+if ((await api.groupDmAddRecipient("1", "2", {"access_token":"guest"}))?.id !== "9") throw Error("group_dm_add_recipient");
+if ((await api.groupDmAddRecipient("1", "2", {"access_token":"guest"})) !== undefined) throw Error("group_dm_add_recipient");
+if ((await api.rest.modifyGuildChannelPositions("1", [{"id":"9","position":2}])) !== undefined) throw Error("modify_guild_channel_positions");
+if ((await api.rest.addGuildMember("1", "2", {"access_token":"guest"}))?.id !== "9") throw Error("add_guild_member");
+if ((await api.rest.addGuildMember("1", "2", {"access_token":"guest"})) !== undefined) throw Error("add_guild_member");
+if ((await api.getGuildNewMemberWelcome("1"))?.id !== "9") throw Error("get_guild_new_member_welcome");
+if ((await api.getGuildNewMemberWelcome("1")) !== undefined) throw Error("get_guild_new_member_welcome");
+if (!Array.isArray(await api.rest.modifyGuildRolePositions("1", [{"id":"9","position":2}]))) throw Error("modify_guild_role_positions");
+if ((await api.createGuildSticker("1", "Star","Blue","star", file))?.id !== "9") throw Error("create_guild_sticker");
+if (!Array.isArray(await api.bulkUpdateLobbyMembers("1", [{"id":"9"}]))) throw Error("bulk_update_lobby_members");
+if ((await api.updateUserMessageExternalModerationMetadata("1", "2", "3", {"flag":"review"})) !== undefined) throw Error("update_user_message_external_moderation_metadata");
+if ((await api.partnerSdkUnmergeProvisionalAccount({"client_id":"1","external_auth_type":1,"external_auth_token":"demo"})) !== undefined) throw Error("partner_sdk_unmerge_provisional_account");
+if ((await api.botPartnerSdkUnmergeProvisionalAccount({"external_user_id":"guest"})) !== undefined) throw Error("bot_partner_sdk_unmerge_provisional_account");
+if ((await api.partnerSdkToken({"client_id":"1","external_auth_type":1,"external_auth_token":"demo"}))?.id !== "9") throw Error("partner_sdk_token");
+if ((await api.botPartnerSdkToken({"external_user_id":"guest"}))?.id !== "9") throw Error("bot_partner_sdk_token");
+if ((await api.deleteCurrentUserApplicationRoleConnection("1", "demo")) !== undefined) throw Error("delete_current_user_application_role_connection");
+if ((await api.getCurrentUserApplicationRoleConnection("1", "demo"))?.id !== "9") throw Error("get_current_user_application_role_connection");
+if ((await api.updateCurrentUserApplicationRoleConnection("1", "demo", {"metadata":{"wins":"2"}}))?.id !== "9") throw Error("update_current_user_application_role_connection");
+if (!Array.isArray(await api.getCurrentUserConnections("demo"))) throw Error("get_current_user_connections");
+if ((await api.getCurrentUserGuildMember("1", "demo"))?.id !== "9") throw Error("get_current_user_guild_member");

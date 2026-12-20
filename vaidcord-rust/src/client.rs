@@ -154,7 +154,7 @@ impl Client {
     ///
     /// Handles rate limiting (bucket wait, 429 sleep-and-retry via
     /// `retry_after`) and retries 5xx/transport errors with backoff.
-    async fn request_bytes<B>(
+    pub(crate) async fn request_bytes<B>(
         &self,
         method: reqwest::Method,
         path: &str,

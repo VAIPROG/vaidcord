@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { resources } from "./resources.gen";
-import { queryString, segment } from "./rest";
+import { queryString, segment, withRateLimitRetry } from "./rest";
 
 test("all generated methods preserve path segments, verb, body and query values", async () => {
   let call: unknown[];
@@ -33,4 +33,25 @@ test("all generated methods preserve path segments, verb, body and query values"
   }
   expect(() => segment("..")).toThrow();
   expect(queryString({ omitted: undefined })).toBe("");
+});
+
+test("Discord 429 honors fractional seconds and a Retry-After fallback", async () => {
+  const replies = [
+    Response.json({retry_after: 0.001}, {status: 429}),
+    new Response("", {status: 429, headers: {"Retry-After": "0"}}),
+    new Response(null, {status: 204}),
+  ];
+  expect((await withRateLimitRetry(async () => replies.shift()!)).status).toBe(204);
+  expect(replies).toHaveLength(0);
+});
+
+test("invalid or excessive waits fail immediately and repeated 429s stop", async () => {
+  for (const [seconds, count] of [[-1, 1], [60, 1], [0, 3]]) {
+    let calls = 0;
+    await expect(withRateLimitRetry(async () => {
+      calls++;
+      return Response.json({retry_after: seconds}, {status: 429});
+    })).rejects.toThrow("429");
+    expect(calls).toBe(count);
+  }
 });

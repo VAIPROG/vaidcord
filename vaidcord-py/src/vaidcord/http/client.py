@@ -267,6 +267,7 @@ class HTTPClient:
     ) -> HTTPResponseData:
         route = _log_route(endpoint)
         is_webhook = endpoint.startswith("/webhooks/") and endpoint.count("/") >= 3
+        multipart_factory = kwargs.pop("multipart_factory", None)
         target_csv = kwargs.pop("target_csv", None)
         last_exception: Exception | None = None
         request_headers = sanitize_headers(kwargs.get("headers"))
@@ -286,6 +287,8 @@ class HTTPClient:
                 payload=sanitized_payload,
             )
             try:
+                if multipart_factory is not None:
+                    kwargs["data"] = multipart_factory()
                 if target_csv is not None:
                     form = aiohttp.FormData()
                     form.add_field("target_users_file", target_csv, filename="users.csv", content_type="text/csv")

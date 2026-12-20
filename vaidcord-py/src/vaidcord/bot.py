@@ -1266,9 +1266,13 @@ class Bot(Router):
             self._guilds[guild.id] = guild
         return guilds
 
-    async def get_current_user_guild_member(self, guild_id: int) -> dict[str, Any]:
+    async def get_current_user_guild_member(
+        self, guild_id: int, *, access_token: str | None = None
+    ) -> dict[str, Any]:
         """Get current user guild member object for a guild."""
-        return await self.api_client.get_current_user_guild_member(guild_id)
+        return await self.api_client.get_current_user_guild_member(
+            guild_id, access_token=access_token
+        )
 
     async def leave_guild(self, guild_id: int) -> dict[str, Any]:
         """Leave a guild as current user."""
@@ -1276,22 +1280,43 @@ class Bot(Router):
         self._guilds.pop(guild_id, None)
         return result
 
-    async def create_group_dm(self, access_tokens: list[str], nicks: dict[str, str]) -> Channel:
+    async def create_group_dm(
+        self, access_tokens: list[str], nicks: dict[str, str]
+    ) -> Channel:
         data = await self.api_client.create_group_dm(access_tokens, nicks)
         return self._parse_channel(data)
 
-    async def get_current_user_connections(self) -> list[dict[str, Any]]:
-        return await self.api_client.get_current_user_connections()
+    async def get_current_user_connections(
+        self, *, access_token: str | None = None
+    ) -> list[dict[str, Any]]:
+        return await self.api_client.get_current_user_connections(
+            access_token=access_token
+        )
 
-    async def get_current_user_application_role_connection(self, application_id: int) -> dict[str, Any]:
-        return await self.api_client.get_current_user_application_role_connection(application_id)
+    async def get_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str | None = None
+    ) -> dict[str, Any]:
+        return await self.api_client.get_current_user_application_role_connection(
+            application_id, access_token=access_token
+        )
 
     async def update_current_user_application_role_connection(
         self,
         application_id: int,
+        *,
+        access_token: str | None = None,
         **payload: Any,
     ) -> dict[str, Any]:
-        return await self.api_client.update_current_user_application_role_connection(application_id, payload)
+        return await self.api_client.update_current_user_application_role_connection(
+            application_id, payload, access_token=access_token
+        )
+
+    async def delete_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str
+    ) -> None:
+        await self.api_client.delete_current_user_application_role_connection(
+            application_id, access_token=access_token
+        )
 
     async def fetch_invite(self, invite_code: str, **params: Any) -> dict[str, Any]:
         return await self.api_client.fetch_invite(invite_code, **params)

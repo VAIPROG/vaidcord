@@ -4,7 +4,7 @@ PATCH /applications/@me - - -
 GET /applications/{application_id} - - -
 PATCH /applications/{application_id} - - -
 GET /applications/{application_id}/activity-instances/{instance_id} - - -
-POST /applications/{application_id}/attachment - - -
+POST /applications/{application_id}/attachment upload_application_attachment upload_application_attachment UploadApplicationAttachment uploadApplicationAttachment
 GET /applications/{application_id}/commands list_global_commands list_global_commands ListGlobalCommands
 POST /applications/{application_id}/commands - - -
 PUT /applications/{application_id}/commands bulk_overwrite_global_commands bulk_overwrite_global_commands BulkOverwriteGlobalCommands
@@ -29,9 +29,9 @@ DELETE /applications/{application_id}/guilds/{guild_id}/commands/{command_id} - 
 GET /applications/{application_id}/guilds/{guild_id}/commands/{command_id} - - -
 PATCH /applications/{application_id}/guilds/{guild_id}/commands/{command_id} - - -
 GET /applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions - - -
-PUT /applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions edit_application_command_permissions - -
+PUT /applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions edit_application_command_permissions edit_application_command_permissions EditApplicationCommandPermissions editApplicationCommandPermissions
 GET /applications/{application_id}/role-connections/metadata - - -
-PUT /applications/{application_id}/role-connections/metadata update_application_role_connection_metadata - -
+PUT /applications/{application_id}/role-connections/metadata update_application_role_connection_metadata update_application_role_connection_metadata UpdateApplicationRoleConnectionMetadata updateApplicationRoleConnectionMetadata
 DELETE /channels/{channel_id} delete_channel delete_channel DeleteChannel
 GET /channels/{channel_id} fetch_channel fetch_channel FetchChannel
 PATCH /channels/{channel_id} modify_channel modify_channel ModifyChannel
@@ -65,7 +65,7 @@ PUT /channels/{channel_id}/pins/{message_id} pin_message - -
 GET /channels/{channel_id}/polls/{message_id}/answers/{answer_id} get_poll_answer_voters - -
 POST /channels/{channel_id}/polls/{message_id}/expire - - -
 DELETE /channels/{channel_id}/recipients/{user_id} group_dm_remove_recipient - -
-PUT /channels/{channel_id}/recipients/{user_id} group_dm_add_recipient - -
+PUT /channels/{channel_id}/recipients/{user_id} group_dm_add_recipient group_dm_add_recipient GroupDMAddRecipient groupDmAddRecipient
 POST /channels/{channel_id}/send-soundboard-sound - - -
 GET /channels/{channel_id}/thread-members - - -
 DELETE /channels/{channel_id}/thread-members/@me leave_thread leave_thread LeaveThread
@@ -99,7 +99,7 @@ GET /guilds/{guild_id}/bans/{user_id} - - -
 PUT /guilds/{guild_id}/bans/{user_id} ban_guild_member create_guild_ban -
 POST /guilds/{guild_id}/bulk-ban - - -
 GET /guilds/{guild_id}/channels list_guild_channels get_guild_channels GetGuildChannels
-PATCH /guilds/{guild_id}/channels modify_guild_channel_positions - -
+PATCH /guilds/{guild_id}/channels modify_guild_channel_positions modify_guild_channel_positions ModifyGuildChannelPositions
 POST /guilds/{guild_id}/channels - - -
 GET /guilds/{guild_id}/emojis - - -
 POST /guilds/{guild_id}/emojis - - -
@@ -116,11 +116,11 @@ GET /guilds/{guild_id}/members/search - - -
 DELETE /guilds/{guild_id}/members/{user_id} remove_guild_member remove_guild_member -
 GET /guilds/{guild_id}/members/{user_id} get_guild_member get_guild_member GetGuildMember
 PATCH /guilds/{guild_id}/members/{user_id} - - -
-PUT /guilds/{guild_id}/members/{user_id} add_guild_member - -
+PUT /guilds/{guild_id}/members/{user_id} add_guild_member add_guild_member AddGuildMember
 DELETE /guilds/{guild_id}/members/{user_id}/roles/{role_id} remove_guild_member_role remove_guild_member_role -
 PUT /guilds/{guild_id}/members/{user_id}/roles/{role_id} add_guild_member_role add_guild_member_role -
 GET /guilds/{guild_id}/messages/search - - -
-GET /guilds/{guild_id}/new-member-welcome get_guild_new_member_welcome - -
+GET /guilds/{guild_id}/new-member-welcome get_guild_new_member_welcome get_guild_new_member_welcome GetGuildNewMemberWelcome getGuildNewMemberWelcome
 GET /guilds/{guild_id}/onboarding - - -
 PUT /guilds/{guild_id}/onboarding - - -
 GET /guilds/{guild_id}/permissions/member/{user_id} - - -
@@ -132,7 +132,7 @@ GET /guilds/{guild_id}/regions - - -
 GET /guilds/{guild_id}/requests - - -
 PATCH /guilds/{guild_id}/requests/{request_id} - - -
 GET /guilds/{guild_id}/roles list_guild_roles get_guild_roles GetGuildRoles
-PATCH /guilds/{guild_id}/roles modify_guild_role_positions - -
+PATCH /guilds/{guild_id}/roles modify_guild_role_positions modify_guild_role_positions ModifyGuildRolePositions
 POST /guilds/{guild_id}/roles create_guild_role create_guild_role -
 GET /guilds/{guild_id}/roles/member-counts - - -
 DELETE /guilds/{guild_id}/roles/{role_id} delete_guild_role delete_guild_role -
@@ -155,7 +155,7 @@ DELETE /guilds/{guild_id}/soundboard-sounds/{sound_id} - - -
 GET /guilds/{guild_id}/soundboard-sounds/{sound_id} - - -
 PATCH /guilds/{guild_id}/soundboard-sounds/{sound_id} - - -
 GET /guilds/{guild_id}/stickers - - -
-POST /guilds/{guild_id}/stickers create_guild_sticker - -
+POST /guilds/{guild_id}/stickers create_guild_sticker create_guild_sticker CreateGuildSticker createGuildSticker
 DELETE /guilds/{guild_id}/stickers/{sticker_id} - - -
 GET /guilds/{guild_id}/stickers/{sticker_id} - - -
 PATCH /guilds/{guild_id}/stickers/{sticker_id} - - -
@@ -176,12 +176,12 @@ PATCH /guilds/{guild_id}/welcome-screen - - -
 GET /guilds/{guild_id}/widget - - -
 PATCH /guilds/{guild_id}/widget - - -
 GET /guilds/{guild_id}/widget.json - - -
-GET /guilds/{guild_id}/widget.png get_guild_widget_png get_guild_widget_png GetGuildWidgetPNG
-POST /interactions/{interaction_id}/{interaction_token}/callback create_interaction_response create_interaction_response CreateInteractionResponse
+GET /guilds/{guild_id}/widget.png get_guild_widget_png get_guild_widget_png GetGuildWidgetPNG getGuildWidgetPng
+POST /interactions/{interaction_id}/{interaction_token}/callback create_interaction_response create_interaction_response CreateInteractionResponse respond
 DELETE /invites/{code} delete_invite - -
 GET /invites/{code} fetch_invite - -
-GET /invites/{code}/target-users get_invite_target_users get_invite_target_users GetInviteTargetUsers
-PUT /invites/{code}/target-users update_invite_target_users update_invite_target_users UpdateInviteTargetUsers
+GET /invites/{code}/target-users get_invite_target_users get_invite_target_users GetInviteTargetUsers getInviteTargetUsers
+PUT /invites/{code}/target-users update_invite_target_users update_invite_target_users UpdateInviteTargetUsers updateInviteTargetUsers
 POST /invites/{code}/target-users/bulk-add - - -
 POST /invites/{code}/target-users/bulk-delete - - -
 GET /invites/{code}/target-users/job-status - - -
@@ -195,22 +195,22 @@ PATCH /lobbies/{lobby_id} - - -
 PATCH /lobbies/{lobby_id}/channel-linking - - -
 DELETE /lobbies/{lobby_id}/members/@me - - -
 POST /lobbies/{lobby_id}/members/@me/invites - - -
-POST /lobbies/{lobby_id}/members/bulk bulk_update_lobby_members - -
+POST /lobbies/{lobby_id}/members/bulk bulk_update_lobby_members bulk_update_lobby_members BulkUpdateLobbyMembers bulkUpdateLobbyMembers
 DELETE /lobbies/{lobby_id}/members/{user_id} - - -
 PUT /lobbies/{lobby_id}/members/{user_id} - - -
 POST /lobbies/{lobby_id}/members/{user_id}/invites - - -
 GET /lobbies/{lobby_id}/messages - - -
 POST /lobbies/{lobby_id}/messages - - -
 PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata - - -
-GET /oauth2/@me get_current_authorization get_current_authorization GetCurrentAuthorization
+GET /oauth2/@me get_current_authorization get_current_authorization GetCurrentAuthorization getCurrentAuthorization
 GET /oauth2/applications/@me get_bot_application_info get_bot_application_info GetBotApplicationInfo
 GET /oauth2/keys - - -
-GET /oauth2/userinfo get_user_info get_user_info GetUserInfo
-PUT /partner-sdk/dms/{user_id_1}/{user_id_2}/messages/{message_id}/moderation-metadata - - -
-POST /partner-sdk/provisional-accounts/unmerge - - -
-POST /partner-sdk/provisional-accounts/unmerge/bot - - -
-POST /partner-sdk/token - - -
-POST /partner-sdk/token/bot - - -
+GET /oauth2/userinfo get_user_info get_user_info GetUserInfo getUserInfo
+PUT /partner-sdk/dms/{user_id_1}/{user_id_2}/messages/{message_id}/moderation-metadata update_user_message_external_moderation_metadata update_user_message_external_moderation_metadata UpdateUserMessageExternalModerationMetadata updateUserMessageExternalModerationMetadata
+POST /partner-sdk/provisional-accounts/unmerge partner_sdk_unmerge_provisional_account partner_sdk_unmerge_provisional_account PartnerSDKUnmergeProvisionalAccount partnerSdkUnmergeProvisionalAccount
+POST /partner-sdk/provisional-accounts/unmerge/bot bot_partner_sdk_unmerge_provisional_account bot_partner_sdk_unmerge_provisional_account BotPartnerSDKUnmergeProvisionalAccount botPartnerSdkUnmergeProvisionalAccount
+POST /partner-sdk/token partner_sdk_token partner_sdk_token PartnerSDKToken partnerSdkToken
+POST /partner-sdk/token/bot bot_partner_sdk_token bot_partner_sdk_token BotPartnerSDKToken botPartnerSdkToken
 GET /skus/{sku_id}/subscriptions - - -
 GET /skus/{sku_id}/subscriptions/{subscription_id} - - -
 GET /soundboard-default-sounds - - -
@@ -224,14 +224,14 @@ GET /stickers/{sticker_id} - - -
 GET /users/@me get_current_user get_current_user GetCurrentUser
 PATCH /users/@me - - -
 GET /users/@me/applications/{application_id}/entitlements - - -
-DELETE /users/@me/applications/{application_id}/role-connection - - -
-GET /users/@me/applications/{application_id}/role-connection get_current_user_application_role_connection - -
-PUT /users/@me/applications/{application_id}/role-connection update_current_user_application_role_connection - -
+DELETE /users/@me/applications/{application_id}/role-connection delete_current_user_application_role_connection delete_current_user_application_role_connection DeleteCurrentUserApplicationRoleConnection deleteCurrentUserApplicationRoleConnection
+GET /users/@me/applications/{application_id}/role-connection get_current_user_application_role_connection get_current_user_application_role_connection GetCurrentUserApplicationRoleConnection getCurrentUserApplicationRoleConnection
+PUT /users/@me/applications/{application_id}/role-connection update_current_user_application_role_connection update_current_user_application_role_connection UpdateCurrentUserApplicationRoleConnection updateCurrentUserApplicationRoleConnection
 POST /users/@me/channels create_dm - -
-GET /users/@me/connections get_current_user_connections - -
+GET /users/@me/connections get_current_user_connections get_current_user_connections GetCurrentUserConnections getCurrentUserConnections
 GET /users/@me/guilds get_current_user_guilds - -
 DELETE /users/@me/guilds/{guild_id} - - -
-GET /users/@me/guilds/{guild_id}/member get_current_user_guild_member - -
+GET /users/@me/guilds/{guild_id}/member get_current_user_guild_member get_current_user_guild_member GetCurrentUserGuildMember getCurrentUserGuildMember
 GET /users/{user_id} - - -
 GET /voice/regions - - -
 DELETE /webhooks/{webhook_id} delete_webhook_resource - -

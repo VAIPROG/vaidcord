@@ -1,6 +1,6 @@
 ![VaidCord local development](assets/local.webp)
 
-[Project](../README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods) · [MockCord](../mockcord/README.md) · [Intents, webhooks and invites](webhooks.md) · [Middleware and forms](conversations.md)
+[Project](../README.md) · [REST lookup](../tools/COVERAGE.md#rest-methods) · [What the tests cover](rest-checks.md) · [MockCord](../mockcord/README.md) · [Intents, webhooks and invites](webhooks.md) · [Middleware and forms](conversations.md)
 
 # Build your first bot
 

@@ -37,10 +37,77 @@ class APIClient(GeneratedRoutes):
             session_closer=session_closer,
         )
 
-    async def _bearer_get(self, path: str, access_token: str) -> dict[str, Any]:
+    @staticmethod
+    def _user_auth(access_token: str | None) -> dict[str, Any]:
+        if access_token is None:
+            return {}
         if not access_token or any(c.isspace() for c in access_token):
             raise ValueError("Expected an OAuth2 access token")
-        return await self.get(path, headers={"Authorization": f"Bearer {access_token}"}, allow_redirects=False)
+        return {
+            "headers": {"Authorization": f"Bearer {access_token}"},
+            "allow_redirects": False,
+        }
+
+    async def upload_application_attachment(
+        self, application_id: int, file: AttachmentFile
+    ) -> dict[str, Any]:
+        return await self.post(
+            f"/applications/{application_id}/attachment",
+            multipart_factory=self._file_form(file),
+        )
+
+    @staticmethod
+    def _file_form(
+        file: AttachmentFile, **fields: str
+    ) -> Callable[[], aiohttp.FormData]:
+        # aiohttp consumes the multipart writer. Buffer the input only once,
+        # then create a fresh writer, including its boundary, on every attempt.
+        data = file.read_bytes()
+        filename, content_type = file.upload_filename, file.content_type
+
+        def build() -> aiohttp.FormData:
+            form = aiohttp.FormData()
+            for key, value in fields.items():
+                form.add_field(key, value)
+            form.add_field("file", data, filename=filename, content_type=content_type)
+            return form
+
+        return build
+
+    async def update_user_message_external_moderation_metadata(
+        self, user_id_1: int, user_id_2: int, message_id: int, payload: dict[str, Any]
+    ) -> None:
+        await self.put(
+            f"/partner-sdk/dms/{user_id_1}/{user_id_2}/messages/{message_id}/moderation-metadata",
+            json=payload,
+        )
+
+    async def partner_sdk_unmerge_provisional_account(
+        self, payload: dict[str, Any]
+    ) -> None:
+        await self.post("/partner-sdk/provisional-accounts/unmerge", json=payload)
+
+    async def bot_partner_sdk_unmerge_provisional_account(
+        self, payload: dict[str, Any]
+    ) -> None:
+        await self.post("/partner-sdk/provisional-accounts/unmerge/bot", json=payload)
+
+    async def partner_sdk_token(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self.post("/partner-sdk/token", json=payload)
+
+    async def bot_partner_sdk_token(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self.post("/partner-sdk/token/bot", json=payload)
+
+    async def delete_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str
+    ) -> None:
+        await self.delete(
+            f"/users/@me/applications/{application_id}/role-connection",
+            **self._user_auth(access_token),
+        )
+
+    async def _bearer_get(self, path: str, access_token: str) -> dict[str, Any]:
+        return await self.get(path, **self._user_auth(access_token))
 
     async def get_current_authorization(self, access_token: str) -> dict[str, Any]:
         return await self._bearer_get("/oauth2/@me", access_token)
@@ -479,8 +546,8 @@ class APIClient(GeneratedRoutes):
     async def get_current_user_guilds(self, **params: Any) -> list[dict[str, Any]]:
         return await self.get("/users/@me/guilds", params=params)  # type: ignore[return-value]
 
-    async def get_current_user_guild_member(self, guild_id: int) -> dict[str, Any]:
-        return await self.get(f"/users/@me/guilds/{guild_id}/member")
+    async def get_current_user_guild_member(self, guild_id: int, *, access_token: str | None = None) -> dict[str, Any]:
+        return await self.get(f"/users/@me/guilds/{guild_id}/member", **self._user_auth(access_token))
 
     async def leave_guild(self, guild_id: int) -> dict[str, Any]:
         return await self.delete(f"/users/@me/guilds/{guild_id}")
@@ -494,21 +561,36 @@ class APIClient(GeneratedRoutes):
             json={"access_tokens": access_tokens, "nicks": nicks},
         )
 
-    async def get_current_user_connections(self) -> list[dict[str, Any]]:
-        return await self.get("/users/@me/connections")  # type: ignore[return-value]
+    async def get_current_user_connections(
+        self, *, access_token: str | None = None
+    ) -> list[dict[str, Any]]:
+        return await self.get("/users/@me/connections", **self._user_auth(access_token))  # type: ignore[return-value]
 
-    async def get_current_user_application_role_connection(self, application_id: int) -> dict[str, Any]:
-        return await self.get(f"/users/@me/applications/{application_id}/role-connection")
+    async def get_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str | None = None
+    ) -> dict[str, Any]:
+        return await self.get(
+            f"/users/@me/applications/{application_id}/role-connection",
+            **self._user_auth(access_token),
+        )
 
     async def update_current_user_application_role_connection(
         self,
         application_id: int,
         payload: dict[str, Any],
+        *,
+        access_token: str | None = None,
     ) -> dict[str, Any]:
-        return await self.put(f"/users/@me/applications/{application_id}/role-connection", json=payload)
+        return await self.put(
+            f"/users/@me/applications/{application_id}/role-connection",
+            json=payload,
+            **self._user_auth(access_token),
+        )
 
     async def fetch_invite(self, invite_code: str, **params: Any) -> dict[str, Any]:
-        return await self.get(f"/invites/{encode_code(invite_code)}", params=params or None)
+        return await self.get(
+            f"/invites/{encode_code(invite_code)}", params=params or None
+        )
 
     async def delete_invite(self, invite_code: str) -> dict[str, Any]:
         return await self.delete(f"/invites/{encode_code(invite_code)}")
@@ -861,17 +943,11 @@ class APIClient(GeneratedRoutes):
         reason: str | None = None,
     ) -> dict[str, Any]:
         """Create a guild sticker (multipart). Route: POST /guilds/{guild_id}/stickers."""
-        form = aiohttp.FormData(quote_fields=False)
-        form.add_field("name", name)
-        form.add_field("description", description)
-        form.add_field("tags", tags)
-        form.add_field(
-            "file",
-            file.read_bytes(),
-            filename=file.upload_filename,
-            content_type=file.content_type,
+        return await self.post(
+            f"/guilds/{guild_id}/stickers",
+            multipart_factory=self._file_form(file, name=name, description=description, tags=tags),
+            **self._audit_kwargs(reason),
         )
-        return await self.post(f"/guilds/{guild_id}/stickers", data=form, **self._audit_kwargs(reason))
 
     async def modify_guild_sticker(
         self,
@@ -1514,6 +1590,8 @@ class APIClient(GeneratedRoutes):
         guild_id: int | str,
         command_id: int | str,
         permissions: list[dict[str, Any]],
+        *,
+        access_token: str | None = None,
     ) -> dict[str, Any]:
         """Edit permissions for one command.
 
@@ -1522,6 +1600,7 @@ class APIClient(GeneratedRoutes):
         return await self.put(
             f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions",
             json={"permissions": permissions},
+            **self._user_auth(access_token),
         )
 
     async def batch_edit_application_command_permissions(

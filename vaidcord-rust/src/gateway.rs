@@ -364,7 +364,14 @@ impl GatewayHandle {
 
     /// Cleanly close the connection and stop the reconnect loop.
     pub async fn shutdown(&self) {
-        let _ = self.commands.send(GatewayCommand::Shutdown).await;
+        // Enqueuing shutdown alone lets a short-lived runtime cancel the writer
+        // before earlier payloads (notably a voice leave) reach the socket.
+        let _ = tokio::time::timeout(Duration::from_secs(5), async {
+            if self.commands.send(GatewayCommand::Shutdown).await.is_ok() {
+                self.commands.closed().await;
+            }
+        })
+        .await;
     }
 }
 
@@ -913,4 +920,22 @@ fn select_named_intents() {
     ]);
     assert_eq!(mask, Intents::text_commands());
     assert_eq!(mask, Intents::from(33281));
+}
+
+#[cfg(test)]
+mod shutdown_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn shutdown_waits_for_the_gateway_writer() {
+        let (commands, mut rx) = mpsc::channel(2);
+        let handle = GatewayHandle { commands };
+        handle.send(json!({"op":4})).await.unwrap();
+        let end = tokio::spawn(async move { handle.shutdown().await });
+        assert!(matches!(rx.recv().await, Some(GatewayCommand::Send(_))));
+        assert!(matches!(rx.recv().await, Some(GatewayCommand::Shutdown)));
+        assert!(!end.is_finished());
+        drop(rx);
+        end.await.unwrap();
+    }
 }
