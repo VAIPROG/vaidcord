@@ -9,6 +9,21 @@ Discord v10 preview. A single method can accept several payloads or return
 different responses. The count stays the same if you add a query parameter,
 a permission check or a new response type. Discord can also change after the snapshot.
 
+## How CI checks the inventory
+
+The [shared route suite](../tools/routes.txt) exercises 175 operations in this
+snapshot and one outside it. [Python](../vaidcord-py/tests/test_resource_contracts.py)
+and [Bun](../vaidcord-ts/rest.test.ts) intercept calls at the request boundary.
+[Go](../vaidcord-go/resources_test.go) uses a test HTTP transport and
+[Rust](../vaidcord-rust/src/resource_tests.rs) uses a loopback HTTP peer.
+
+The recorder suites below add 61 core and extended routes and 17 webhook
+and invite routes. Three overlap the shared suite. The combined sets cover
+250 distinct method/path pairs per SDK. The inventory check reports missing
+pairs when the pinned schema changes. Passing all suites confirms at least
+one local request case per operation. It does not establish full payload,
+error, authorization or live Discord compatibility.
+
 ## Check requests locally
 
 Stop any server on port 18081. Install uv, Go, Rust and Bun 1.4.4+, then run
@@ -21,6 +36,8 @@ uv run --locked --extra dev python ../mockcord/tests/webhooks.py
 ```
 
 Each script starts its own loopback HTTP recorder and runs all four clients.
+[Core fixtures](../mockcord/tests/core.json) check 41 operations including messages,
+roles, threads, reactions, commands, interaction callbacks and the widget signature.
 The [extended fixtures](../mockcord/tests/extended.json) exercise 20 routes in
 23 requests per client. Each row gives the verb, path, expected authorization,
 JSON body, status and response. The recorder inspects multipart file bytes and

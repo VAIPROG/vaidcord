@@ -109,5 +109,56 @@ async fn extended_rest() -> Result<(), vaidcord::Error> {
         api.get_current_user_guild_member(1, "demo").await?,
         json!({"id":"9"})
     );
+
+    api.delete_channel(1).await?;
+    api.delete_message(1, 2).await?;
+    api.delete_all_reactions(1, 2).await?;
+    api.clear_emoji(1, 2, "wave:77").await?;
+    api.delete_own_reaction(1, 2, "wave:77").await?;
+    api.delete_user_reaction(1, 2, "wave:77", 4).await?;
+    api.leave_thread(1).await?;
+    api.remove_guild_ban(1, 2).await?;
+    api.remove_guild_member(1, 2).await?;
+    api.remove_guild_member_role(1, 2, 3).await?;
+    api.delete_guild_role(1, 2).await?;
+    api.list_global_commands(1).await?;
+    api.list_guild_commands(1, 2).await?;
+    api.fetch_channel(1).await?;
+    api.get_messages(1, 10).await?;
+    api.get_message(1, 2).await?;
+    api.list_reactions(1, 2, "wave:77", Default::default())
+        .await?;
+    api.get_guild(1).await?;
+    api.get_guild_channels(1).await?;
+    api.list_guild_members(1, 10).await?;
+    api.get_guild_member(1, 2).await?;
+    api.get_guild_roles(1).await?;
+    api.get_guild_widget_png(1, "shield").await?;
+    api.get_current_authorization("demo").await?;
+    api.get_bot_application_info().await?;
+    api.get_user_info("demo").await?;
+    api.get_current_user().await?;
+    api.modify_channel(1, &json!({"name": "test"})).await?;
+    api.edit_message(1, 2, &vaidcord::MessagePayload::text("hello"))
+        .await?;
+    api.modify_guild_role(1, 2, &json!({"name": "test"}))
+        .await?;
+    api.send_message(1, &vaidcord::MessagePayload::text("hello"))
+        .await?;
+    api.start_thread_from_message(1, 2, "test").await?;
+    api.start_thread(1, "test", 11).await?;
+    api.create_guild_role(1, &json!({"name": "test"})).await?;
+    api.create_interaction_response(
+        1,
+        "sample",
+        &vaidcord::InteractionResponse::message("hello"),
+    )
+    .await?;
+    api.bulk_overwrite_global_commands(1, &[]).await?;
+    api.bulk_overwrite_guild_commands(1, 2, &[]).await?;
+    api.create_reaction(1, 2, "wave:77").await?;
+    api.join_thread(1).await?;
+    api.create_guild_ban(1, 2, 5).await?;
+    api.add_guild_member_role(1, 2, 3).await?;
     Ok(())
 }
