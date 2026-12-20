@@ -24,6 +24,9 @@ pairs when the pinned schema changes. Passing all suites confirms at least
 one local request case per operation. It does not establish full payload,
 error, authorization or live Discord compatibility.
 
+For an opt-in test with a real private channel, role, messages and webhook, see
+the [live integration runner](../tools/live/README.md).
+
 ## Check requests locally
 
 Stop any server on port 18081. Install uv, Go, Rust and Bun 1.4.4+, then run

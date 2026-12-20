@@ -27,12 +27,22 @@ class APIClient(GeneratedRoutes):
         *,
         base_url: str = "https://discord.com/api",
         api_version: str = "10",
+        proxy: str | None = None,
+        max_attempts: int = 3,
         session_provider: Callable[[], Awaitable[ClientSession]] | None = None,
         session_closer: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least one")
         self.typed = TypedResources(self)
         self._http = HTTPClient(
-            HTTPConfig(token=token, base_url=base_url, api_version=api_version),
+            HTTPConfig(
+                token=token,
+                base_url=base_url,
+                api_version=api_version,
+                proxy=proxy,
+                max_retries=max_attempts,
+            ),
             session_provider=session_provider,
             session_closer=session_closer,
         )
