@@ -328,3 +328,31 @@ for await (const hit of api.iterSearchHits("999", { content: "join", limit: 50 }
 ```
 
 [Reproduce a pending index in MockCord](../mockcord/README.md#test-a-pending-index).
+
+## Open a showcase forum
+
+On a Community server, use a client with Manage Channels to create the
+forum **once**. Gallery layout shows a preview for each project. Save the
+returned channel ID and the ID of the Rust tag from `available_tags`.
+
+| SDK | Create a gallery |
+| --- | --- |
+| Python | `forum = await api.create_forum(guild_id, "demos", "Rust", "Go", gallery=True)` |
+| Rust | `let forum = api.create_forum(guild_id, "demos", &["Rust", "Go"], true).await?;` |
+| Go | `forum, err := api.CreateForum(ctx, guildID, "demos", []string{"Rust", "Go"}, true)` |
+| TypeScript | `const forum = await api.createForum(guildId, "demos", ["Rust", "Go"], true);` |
+
+Use the saved IDs to start a thread and send its first message in one request.
+Discord returns IDs as decimal strings. Convert both to integers for Python
+and Rust. Use strings in Go and TypeScript.
+
+| SDK | Publish a project |
+| --- | --- |
+| Python | `post = await api.forum_post(channel_id, "Echo", "Try /ping", tag_id)` |
+| Rust | `let post = api.forum_post(channel_id, "Echo", "Try /ping", &[tag_id]).await?;` |
+| Go | `post, err := api.ForumPost(ctx, channelID, "Echo", "Try /ping", tagID)` |
+| TypeScript | `const post = await api.forumPost(channelId, "Echo", "Try /ping", tagId);` |
+
+A forum can have up to 20 tags. Apply up to five per post. The opening
+message disables mention notifications, even if a demo contains `@everyone`.
+Use the returned thread ID for replies.

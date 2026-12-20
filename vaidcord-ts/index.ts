@@ -91,6 +91,23 @@ export interface IndexPending {
 }
 
 export class Client {
+  createForum(guild: string, name: string, tags: readonly string[] = [], gallery = false) {
+    if (tags.length > 20 || tags.some(tag => !tag.trim() || [...tag].length > 20))
+      throw new RangeError("Expected at most 20 tags of 1–20 characters");
+    return this.rest.createGuildChannel(snowflake(guild), {
+      name, type: 15, default_forum_layout: gallery ? 2 : 1,
+      available_tags: tags.map(name => ({ name })),
+    });
+  }
+
+  forumPost(channel: string, title: string, content: string, ...tagIds: string[]) {
+    if (tagIds.length > 5) throw new RangeError("Expected at most five tag IDs");
+    return this.rest.startThreadWithoutMessage(snowflake(channel), {
+      name: title, applied_tags: tagIds.map(id => snowflake(id)),
+      message: { content, allowed_mentions: { parse: [] } },
+    });
+  }
+
   readonly rest = resources(<T>(path: string, method: string, body?: object) => this.#request<T>(path, method, body));
   readonly #mode: Mode;
   readonly #base: string;

@@ -39,5 +39,7 @@
   ["PUT", "/channels/1/messages/2/reactions/wave:77/@me", "Bot local", null, 204, null],
   ["PUT", "/channels/1/thread-members/@me", "Bot local", null, 204, null],
   ["PUT", "/guilds/1/bans/2", "Bot local", {"delete_message_seconds": 5}, 204, null],
-  ["PUT", "/guilds/1/members/2/roles/3", "Bot local", null, 204, null]
+  ["PUT", "/guilds/1/members/2/roles/3", "Bot local", null, 204, null],
+  ["POST", "/guilds/1/channels", "Bot local", {"name":"demos","type":15,"available_tags":[{"name":"Rust"}],"default_forum_layout":2}, 200, {"id":"1"}],
+  ["POST", "/channels/1/threads", "Bot local", {"name":"Echo","message":{"content":"@everyone","allowed_mentions":{"parse":[]}},"applied_tags":["42"]}, 201, {"id":"2"}]
 ]

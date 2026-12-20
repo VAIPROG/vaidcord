@@ -1,4 +1,4 @@
-"""Check 61 REST operations across the four clients. No real credentials."""
+"""Check 62 REST operations across the four clients. No real credentials."""
 
 import asyncio
 import json
@@ -107,7 +107,7 @@ async def main():
                 env={**os.environ, "VAIDCORD_RECORDER": "1"},
             )
             code = await proc.wait()
-            if code or len(seen) != len(CASES) or len(set(seen)) != 61:
+            if code or len(seen) != len(CASES) or len(set(seen)) != 62:
                 raise RuntimeError(f"{sdk} stopped after {len(seen)} requests")
             print(
                 sdk,

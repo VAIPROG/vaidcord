@@ -205,4 +205,10 @@ func TestExtendedREST(t *testing.T) {
 	if err := api.AddGuildMemberRole(ctx, "1", "2", "3"); err != nil {
 		t.Fatal("AddGuildMemberRole", err)
 	}
+	if _, err := api.CreateForum(ctx, "1", "demos", []string{"Rust"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := api.ForumPost(ctx, "1", "Echo", "@everyone", "42"); err != nil {
+		t.Fatal(err)
+	}
 }

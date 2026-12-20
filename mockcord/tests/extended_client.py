@@ -117,6 +117,8 @@ async def main():
         await api.join_thread(1)
         await api.ban_guild_member(1, 2, delete_message_seconds=5)
         await api.add_guild_member_role(1, 2, 3)
+        await api.create_forum(1, "demos", "Rust", gallery=True)
+        await api.forum_post(1, "Echo", "@everyone", 42)
     finally:
         await api.close()
 

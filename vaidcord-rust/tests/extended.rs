@@ -160,5 +160,7 @@ async fn extended_rest() -> Result<(), vaidcord::Error> {
     api.join_thread(1).await?;
     api.create_guild_ban(1, 2, 5).await?;
     api.add_guild_member_role(1, 2, 3).await?;
+    api.create_forum(1, "demos", &["Rust"], true).await?;
+    api.forum_post(1, "Echo", "@everyone", &[42]).await?;
     Ok(())
 }

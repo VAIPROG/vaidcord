@@ -67,3 +67,5 @@ await api.rest.addReaction("1", "2", "wave:77");
 await api.rest.joinThread("1");
 await api.rest.createGuildBan("1", "2", {"delete_message_seconds": 5});
 await api.rest.addGuildMemberRole("1", "2", "3");
+await api.createForum("1", "demos", ["Rust"], true);
+await api.forumPost("1", "Echo", "@everyone", "42");

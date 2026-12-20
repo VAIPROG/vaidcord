@@ -429,6 +429,26 @@ class APIClient(GeneratedRoutes):
     ) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/messages/{message_id}/threads", json=payload)
 
+    async def create_forum(
+        self, guild_id: int, name: str, *tags: str, gallery: bool = False
+    ) -> dict[str, Any]:
+        """Create a forum with named tags and a list or gallery layout."""
+        if len(tags) > 20 or any(not tag.strip() or len(tag) > 20 for tag in tags):
+            raise ValueError("Expected at most 20 tags of 1–20 characters")
+        return await self.create_guild_channel(guild_id, {
+            "name": name, "type": 15, "default_forum_layout": 2 if gallery else 1,
+            "available_tags": [{"name": tag} for tag in tags],
+        })
+
+    async def forum_post(self, channel_id: int, title: str, content: str, *tag_ids: int) -> dict[str, Any]:
+        """Start a forum thread without notifying mentions in the first message."""
+        if len(tag_ids) > 5 or any(tag <= 0 for tag in tag_ids):
+            raise ValueError("Expected at most five positive tag IDs")
+        return await self.start_thread_without_message(channel_id, {
+            "name": title, "applied_tags": [str(tag) for tag in tag_ids],
+            "message": {"content": content, "allowed_mentions": {"parse": []}},
+        })
+
     async def start_thread_without_message(self, channel_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/threads", json=payload)
 

@@ -789,6 +789,61 @@ impl Client {
     // Threads                                                             //
     // ------------------------------------------------------------------ //
 
+    /// Create a forum with named tags and a list or gallery layout.
+    pub async fn create_forum(
+        &self,
+        guild_id: u64,
+        name: &str,
+        tags: &[&str],
+        gallery: bool,
+    ) -> Result<Value, Error> {
+        use serde_json::json;
+        if tags.len() > 20
+            || tags
+                .iter()
+                .any(|tag| tag.trim().is_empty() || tag.chars().count() > 20)
+        {
+            return Err(Error::Other(
+                "Expected at most 20 tags of 1–20 characters".into(),
+            ));
+        }
+        let tags: Vec<_> = tags.iter().map(|tag| json!({"name":tag})).collect();
+        self.create_guild_channel(
+            guild_id,
+            &json!({
+                "name":name,"type":15,"default_forum_layout":if gallery { 2 } else { 1 },
+                "available_tags":tags
+            }),
+        )
+        .await
+    }
+
+    /// Start a forum thread with mentions disabled in its opening message.
+    pub async fn forum_post(
+        &self,
+        channel_id: u64,
+        title: &str,
+        content: &str,
+        tag_ids: &[u64],
+    ) -> Result<Value, Error> {
+        if tag_ids.len() > 5 || tag_ids.contains(&0) {
+            return Err(Error::Other(
+                "Expected at most five positive tag IDs".into(),
+            ));
+        }
+        let ids: Vec<_> = tag_ids.iter().map(u64::to_string).collect();
+        let body = serde_json::json!({
+            "name":title,"applied_tags":ids,
+            "message":{"content":content,"allowed_mentions":{"parse":[]}}
+        });
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/channels/{channel_id}/threads"),
+            Some(&body),
+        )
+        .await
+    }
+
     /// `POST /channels/{c}/messages/{m}/threads`
     pub async fn start_thread_from_message(
         &self,

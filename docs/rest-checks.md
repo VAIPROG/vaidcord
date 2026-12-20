@@ -17,8 +17,8 @@ and [Bun](../vaidcord-ts/rest.test.ts) intercept calls at the request boundary.
 [Go](../vaidcord-go/resources_test.go) uses a test HTTP transport and
 [Rust](../vaidcord-rust/src/resource_tests.rs) uses a loopback HTTP peer.
 
-The recorder suites below add 61 core and extended routes and 17 webhook
-and invite routes. Three overlap the shared suite. The combined sets cover
+The recorder suites below add 62 core and extended routes and 17 webhook
+and invite routes. Four overlap the shared suite. The combined sets cover
 250 distinct method/path pairs per SDK. The inventory check reports missing
 pairs when the pinned schema changes. Passing all suites confirms at least
 one local request case per operation. It does not establish full payload,
