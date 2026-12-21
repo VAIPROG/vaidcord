@@ -114,14 +114,18 @@ export class Client {
   readonly #token: string;
 
   readonly #proxy?: string;
+  #socks?: ReturnType<typeof import("./socks").socksTransport>;
 
   constructor(mode: Mode = "MOCK", token = "", localBotId = "1", options: {proxyUrl?: string} = {}) {
     if (options.proxyUrl !== undefined) {
       if (mode !== "PROD" || typeof Bun === "undefined") throw Error("REST proxy requires Bun in PROD");
       try {
         const endpoint = new URL(options.proxyUrl);
-        if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.port === "0" ||
-            endpoint.pathname !== "/" || endpoint.search || endpoint.hash) throw Error();
+        const socks = ["socks4:", "socks5:", "socks5h:"].includes(endpoint.protocol);
+        if ((!socks && !["http:", "https:"].includes(endpoint.protocol)) ||
+            !endpoint.hostname || (socks && !endpoint.port) || endpoint.port === "0" ||
+            (endpoint.protocol === "socks4:" && (endpoint.username || endpoint.password)) ||
+            !["", "/"].includes(endpoint.pathname) || endpoint.search || endpoint.hash) throw Error();
         this.#proxy = endpoint.href;
       } catch { throw Error("Invalid or unsupported REST proxy"); }
     }
@@ -173,8 +177,12 @@ export class Client {
     if (!/^\/webhooks\/[^/]+\//.test(path)) headers.set("Authorization", bearer === undefined ? "Bot " + this.#token : "Bearer " + bearer);
     if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
     if (event !== undefined) headers.set("X-GitHub-Event", event);
-    const res = await withRateLimitRetry(() => fetch(this.#base + path, {
-      ...(this.#proxy ? {proxy: this.#proxy} : {}),
+    if (this.#proxy?.startsWith("socks") && !this.#socks) {
+      this.#socks = (await import("./socks")).socksTransport(new URL(this.#proxy));
+    }
+    const send = this.#socks ?? fetch;
+    const res = await withRateLimitRetry(() => send(this.#base + path, {
+      ...(this.#proxy && !this.#socks ? {proxy: this.#proxy} : {}),
       method,
       headers,
       body: body instanceof FormData ? body : JSON.stringify(body),

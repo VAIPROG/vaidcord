@@ -37,8 +37,13 @@ class APIClient(GeneratedRoutes):
         if proxy is not None:
             try:
                 url = urlsplit(proxy)
-                valid = (url.scheme in {"http", "https"} and url.hostname and url.port != 0
-                         and url.path in {"", "/"} and not url.query and not url.fragment)
+                valid = (
+                    url.scheme in {"http", "https", "socks4", "socks5", "socks5h"}
+                    and url.hostname and url.port != 0
+                    and url.path in {"", "/"} and not url.query and not url.fragment
+                    and (not url.scheme.startswith("socks") or url.port is not None)
+                    and (url.scheme != "socks4" or url.username is None)
+                )
             except ValueError:
                 valid = False
             if not valid:

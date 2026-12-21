@@ -24,16 +24,44 @@ type Client struct {
 	proxyError error
 }
 
+func validProxy(endpoint *url.URL) bool {
+	if endpoint.Hostname() == "" || endpoint.RawQuery != "" || endpoint.Fragment != "" ||
+		(endpoint.Path != "" && endpoint.Path != "/") {
+		return false
+	}
+	if endpoint.Port() != "" {
+		port, err := strconv.ParseUint(endpoint.Port(), 10, 16)
+		if err != nil || port == 0 {
+			return false
+		}
+	}
+	switch endpoint.Scheme {
+	case "http", "https":
+		return true
+	case "socks4":
+		return endpoint.Port() != "" && endpoint.User == nil
+	case "socks5", "socks5h":
+		return endpoint.Port() != ""
+	default:
+		return false
+	}
+}
+
 func NewClient(config Config, httpClient *http.Client) *Client {
 	config = config.WithDefaults()
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 		if config.ProxyURL != "" {
 			proxyURL, err := url.Parse(config.ProxyURL)
-			if err != nil || proxyURL.Hostname() == "" || proxyURL.Port() == "0" || (proxyURL.Path != "" && proxyURL.Path != "/") || proxyURL.RawQuery != "" || proxyURL.Fragment != "" || (proxyURL.Scheme != "http" && proxyURL.Scheme != "https" && proxyURL.Scheme != "socks5" && proxyURL.Scheme != "socks5h") {
+			if err != nil || !validProxy(proxyURL) {
 				return &Client{config: config, proxyError: errors.New("invalid or unsupported REST proxy")}
 			}
-			httpClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+			transport := &http.Transport{Proxy: http.ProxyURL(proxyURL)}
+			if proxyURL.Scheme == "socks4" {
+				transport.Proxy = nil
+				transport.DialContext = socks4Dialer(proxyURL.Host)
+			}
+			httpClient = &http.Client{Transport: transport}
 		}
 	}
 	return &Client{config: config, http: httpClient, limiter: newRateLimiter()}

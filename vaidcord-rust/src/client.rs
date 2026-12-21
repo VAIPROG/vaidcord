@@ -986,11 +986,17 @@ fn build_http_client(config: &Config) -> Result<reqwest::Client, &'static str> {
     let mut builder = reqwest::Client::builder();
     if let Some(raw) = &config.proxy_url {
         let invalid = "Invalid or unsupported REST proxy";
-        let url = reqwest::Url::parse(raw).map_err(|_| invalid)?;
-        if !matches!(url.scheme(), "http" | "https")
+        let mut url = reqwest::Url::parse(raw).map_err(|_| invalid)?;
+        if url.scheme() == "socks5" {
+            url.set_scheme("socks5h").map_err(|_| invalid)?;
+        }
+        if !matches!(url.scheme(), "http" | "https" | "socks4" | "socks5h")
+            || (url.scheme() == "socks4"
+                && (!url.username().is_empty() || url.password().is_some()))
+            || (url.scheme().starts_with("socks") && url.port().is_none())
             || !url.has_host()
             || url.port() == Some(0)
-            || url.path() != "/"
+            || !matches!(url.path(), "" | "/")
             || url.query().is_some()
             || url.fragment().is_some()
         {
@@ -1036,7 +1042,7 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_proxy() {
-        for url in ["socks4://localhost:9000", "ss://private", "bad"] {
+        for url in ["socks6://localhost:9000", "ss://private", "bad"] {
             assert!(
                 Client::new(Config::new("local").with_proxy_url(url))
                     .http

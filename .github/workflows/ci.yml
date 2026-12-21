@@ -178,6 +178,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+      - working-directory: vaidcord-ts
+        run: bun install --frozen-lockfile
       - working-directory: mockcord
         run: |
           cargo fmt --check
@@ -198,6 +200,7 @@ jobs:
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
           uv run --no-sync python ../mockcord/tests/webhooks.py
           uv run --no-sync python ../mockcord/tests/extended.py
+          uv run --no-sync python ../mockcord/tests/socks.py
           bun test ../mockcord/tests/runner.test.js
       - working-directory: vaidcord-ts
         run: |

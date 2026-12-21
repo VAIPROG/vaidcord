@@ -221,7 +221,7 @@ func TestReactionPage(t *testing.T) {
 }
 
 func TestInvalidProxyDoesNotFallBack(t *testing.T) {
-	for _, endpoint := range []string{"ss://secret", "socks4://localhost:123", "bad"} {
+	for _, endpoint := range []string{"ss://secret", "socks6://localhost:123", "bad"} {
 		c := NewClient(Config{ProxyURL: endpoint}, nil)
 		if c.proxyError == nil || c.DoJSON(context.Background(), "GET", "/users/@me", nil, nil) == nil {
 			t.Fatal("proxy silently ignored")

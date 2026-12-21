@@ -11,10 +11,25 @@
   "type": "module",
   "exports": "./index.ts",
   "types": "./index.ts",
-  "engines": { "bun": ">=1.4.4" },
+  "engines": {
+    "bun": ">=1.4.4"
+  },
   "files": [
-    "index.ts", "conversation.ts", "gateway.ts", "dispatch.ts", "intents.ts",
-    "resources.gen.ts", "rest.ts", "webhooks.ts"
+    "index.ts",
+    "conversation.ts",
+    "gateway.ts",
+    "dispatch.ts",
+    "intents.ts",
+    "resources.gen.ts",
+    "rest.ts",
+    "socks.ts",
+    "webhooks.ts"
   ],
-  "publishConfig": { "access": "public" }
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "socks": "^2.8.7",
+    "undici": "^7"
+  }
 }

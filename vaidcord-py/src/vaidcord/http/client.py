@@ -299,7 +299,7 @@ class HTTPClient:
                 else:
                     session = await self._transport.get_session()
                 url = f"{self.config.base_url}/v{self.config.api_version}{endpoint}"
-                proxy = self.config.proxy
+                proxy = None if self._transport.socks else self.config.proxy
                 proxy_auth = self.config.proxy_auth
 
                 async with session.request(
