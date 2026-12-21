@@ -8,6 +8,11 @@ on:
         description: 'Tag matching package.json, for example ts-v1.0.0-rc.1'
         required: true
         type: string
+      stage_only:
+        description: "Stage for manual approval with npm 2FA"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -55,18 +60,28 @@ jobs:
           else
             echo "DIST_TAG=latest" >> "$GITHUB_ENV"
           fi
+      - name: Install npm with staging support
+        run: npm install --global npm@11.19.1 --ignore-scripts
+      - run: bun install --frozen-lockfile
       - run: bun test conversation.test.ts rest.test.ts
       - run: bash ../.github/scripts/pack-bun.sh
       - name: Publish the tested archive using OIDC or a bootstrap token
         env:
+          STAGE_ONLY: ${{ inputs.stage_only }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [[ -n "$NODE_AUTH_TOKEN" ]]; then
             export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
             echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
           fi
-          npm publish "$ARCHIVE" --ignore-scripts --access public --provenance --tag "$DIST_TAG"
+          if [[ "$STAGE_ONLY" == true ]]; then
+            npm stage publish "./$ARCHIVE" --ignore-scripts --access public --provenance --tag "$DIST_TAG"
+            echo 'Awaiting 2FA approval in npm Staged Packages. Do not rerun publish.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            npm publish "$ARCHIVE" --ignore-scripts --access public --provenance --tag "$DIST_TAG"
+          fi
       - name: Attach npm archive to GitHub release
+        if: inputs.stage_only != true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

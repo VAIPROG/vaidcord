@@ -6,7 +6,7 @@
 
 Use Bun 1.4.4 or later. After publication install the candidate with `bun add vaidcord@next`.
 The SDK also runs directly from this checkout.
-It includes REST, JSON Gateway v10 and local test helpers. Discord voice is pending.
+It includes REST, JSON Gateway v10 and local test helpers. [DAVE radio playback](../docs/voice.md#play-radio-in-multiple-guilds) uses the shared Rust worker.
 
 ## Receive a message
 

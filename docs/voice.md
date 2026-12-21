@@ -13,7 +13,101 @@
 | DAVE | Native adapter with the voice extra | v1 with the voice feature | No bundled MLS backend |
 
 **TypeScript** can test the [local PCM relay](../vaidcord-ts/mockcord.test.ts) with two WebSockets.
-The Bun SDK does not implement Discord voice negotiation, Opus or DAVE.
+Bun and Go use the shared native radio worker for DAVE playback.
+
+## Play radio in multiple guilds
+
+One bot account can hold one voice state **per guild**. Two channels in
+one guild need two separate bots. A guild can have many text listeners.
+A Gateway shard does not grant an extra voice state.
+
+Use the Rust worker for the same audio in several guilds. It owns one
+Gateway session and independent voice WebSockets, DAVE sessions, UDP
+sockets and RTP counters. It encodes PCM once and sends each 20 ms Opus
+frame to all calls. It requests self-deafen and leaves the microphone
+unmuted. No audio is recorded. Playback waits for all joins and stops
+the group on a failed join or send. A slow call can delay other calls.
+The worker uses a separate session from any existing bot Gateway. Avoid
+running multiple voice controllers for the same bot. REST proxy settings
+do not apply to the worker.
+
+### Test on Linux or WSL
+
+Use a current stable Rust toolchain, Go 1.26.2+ and Bun 1.4.4+. From the
+repository root on Debian or Ubuntu run the following in Bash.
+
+```bash
+sudo apt-get install build-essential pkg-config libopus-dev ffmpeg
+cargo build --locked --manifest-path vaidcord-rust/Cargo.toml --features voice --bin vaidcord-radio
+export PATH="$PWD/vaidcord-rust/target/debug:$PATH"
+bash .github/scripts/test-radio.sh
+cargo run --locked --manifest-path vaidcord-rust/Cargo.toml --features voice-test --example simulate_voice_call
+```
+
+The first test checks the codec and PCM pipe from all three languages.
+The second starts local voice peers with independent keys in two simulated
+guilds. Neither needs a token.
+
+### Listen in Discord
+
+Invite the bot with View Channel, Connect and Speak. Choose ordinary voice
+channels with willing listeners. Stop other voice tests. Use one pair for
+a single guild or separate several pairs with commas and no spaces.
+
+```bash
+read -rsp 'Bot token: ' DISCORD_BOT_TOKEN; echo
+export DISCORD_BOT_TOKEN
+export VAIDCORD_VOICE_TARGETS='GUILD_ID:VOICE_CHANNEL_ID'
+vaidcord-radio --live
+(cd vaidcord-go && go run ./examples/radio --live)
+(cd vaidcord-ts && bun examples/radio.ts --live)
+```
+
+Run one command at a time. Expect two notes, a deafened headphones icon
+during playback and a disconnect. For a longer test stream a local track
+you have permission to play. Use separate guilds for the two targets.
+
+```bash
+export VAIDCORD_VOICE_TARGETS='GUILD_A:CHANNEL_A,GUILD_B:CHANNEL_B'
+ffmpeg -v error -i track.mp3 -t 15 -ar 48000 -ac 2 -f s16le - | vaidcord-radio --live --pcm
+unset DISCORD_BOT_TOKEN
+```
+
+### Embed playback in a bot
+
+The [Go](../vaidcord-go/examples/radio/main.go) and [Bun](../vaidcord-ts/examples/radio.ts)
+helpers launch `vaidcord-radio` on PATH. Supply a trusted executable with
+`Binary` or `binary`. Pass raw 48 kHz stereo signed 16-bit little-endian PCM.
+Leaving out the input plays the test notes. Keep the token out of command
+arguments, logs and source control.
+
+```go
+radio := vaidcord.Radio{Token: token, Targets: map[string]string{
+    guildA: channelA, guildB: channelB,
+}}
+err := radio.Play(ctx, pcmReader)
+```
+
+```ts
+import { playRadio } from "vaidcord";
+await playRadio({ token, targets: { [guildA]: channelA, [guildB]: channelB }, pcm: stream });
+```
+
+In Rust use an existing Gateway and `voice::broadcast(&mut calls, &mut source).await`
+with a mutable slice of joined calls. Drain the Gateway during playback,
+then disconnect each call even on error.
+
+### Show the deafened icon
+
+Self-deafen tells Discord to stop sending incoming audio. Self-mute would
+also prevent playback. A voice state update alone does not negotiate media.
+
+| SDK | Send a playback-only state |
+| --- | --- |
+| Python | `async with bot.voice_channel(guild, channel, self_deaf=True) as call:` |
+| Rust | `gateway.join_voice(guild, channel, bot_id, false).await?` |
+| Go | `gateway.UpdateVoiceState(guild, channel, false, true)` |
+| Bun | `gateway.updateVoiceState(guild, channel, { mute: false, deaf: true })` |
 
 ## First test without Discord
 

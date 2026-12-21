@@ -33,6 +33,21 @@ impl Drop for Membership {
     }
 }
 
+impl GatewayHandle {
+    /// Update the bot voice state for one guild. Use None to leave.
+    pub async fn update_voice_state(
+        &self,
+        guild: u64,
+        channel: Option<u64>,
+        mute: bool,
+        deaf: bool,
+    ) -> Result<(), Error> {
+        let mut payload = state(guild, channel, deaf);
+        payload["d"]["self_mute"] = json!(mute);
+        self.send(payload).await
+    }
+}
+
 impl GatewayConnection {
     /// Call after READY with GUILD_VOICE_STATES enabled. Other dispatches
     /// remain available via next_event. Set listen only with speaker consent.
@@ -271,27 +286,7 @@ impl VoiceCall {
     }
     /// Play 20 ms Opus packets, including the five silence packets at EOF.
     pub async fn play(&mut self, source: &mut impl AudioSource) -> Result<usize, Error> {
-        let Some(first) = source.next_frame().await? else {
-            return Ok(0);
-        };
-        if self.commands.send(Command::Speaking(true)).await.is_err() {
-            return Err(self.stopped().await);
-        }
-        let _speaking = Speaking(self.commands.clone());
-        self.send(first).await?;
-        let mut count = 1;
-        let mut pacer = FramePacer::new();
-        pacer.tick().await;
-        while let Some(frame) = source.next_frame().await? {
-            pacer.tick().await;
-            self.send(frame).await?;
-            count += 1;
-        }
-        for _ in 0..5 {
-            pacer.tick().await;
-            self.send(SILENCE_FRAME.to_vec()).await?;
-        }
-        Ok(count)
+        broadcast(std::slice::from_mut(self), source).await
     }
     /// Move receive access to a separate task while retaining playback here.
     pub fn take_input(&mut self) -> Option<VoiceInput> {
@@ -362,4 +357,50 @@ async fn control(
         other => dave::handle(ws, session, other).await?,
     }
     Ok(())
+}
+
+/// Play a single Opus stream in multiple guilds. Each call owns its DAVE
+/// session, speaking state, transport keys and packet sequence.
+pub async fn broadcast(
+    calls: &mut [VoiceCall],
+    source: &mut impl AudioSource,
+) -> Result<usize, Error> {
+    use futures_util::future::try_join_all;
+    if calls.is_empty() {
+        return Err(error("no voice calls"));
+    }
+    let mut guilds = std::collections::HashSet::new();
+    if calls.iter().any(|c| !guilds.insert(c.membership.guild)) {
+        return Err(error("Discord permits one voice channel per guild"));
+    }
+    let Some(first) = source.next_frame().await? else {
+        return Ok(0);
+    };
+    let mut guards = Vec::new();
+    for call in calls.iter() {
+        call.commands
+            .send(Command::Speaking(true))
+            .await
+            .map_err(|_| error("voice worker stopped"))?;
+        guards.push(Speaking(call.commands.clone()));
+    }
+    let mut pacer = FramePacer::new();
+    let mut packet = Some(first);
+    let mut count = 0;
+    while let Some(frame) = packet {
+        pacer.tick().await;
+        try_join_all(calls.iter_mut().map(|call| call.send(frame.clone()))).await?;
+        count += 1;
+        packet = source.next_frame().await?;
+    }
+    for _ in 0..5 {
+        pacer.tick().await;
+        try_join_all(
+            calls
+                .iter_mut()
+                .map(|call| call.send(SILENCE_FRAME.to_vec())),
+        )
+        .await?;
+    }
+    Ok(count)
 }

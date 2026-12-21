@@ -1,3 +1,4 @@
+export { playRadio, type RadioOptions } from "./radio";
 import { IdentifyQueue, ShardGroup, type SessionStartLimit } from "./shards";
 import { Router } from "./router";
 export { IdentifyQueue, ShardGroup, Router, type SessionStartLimit };

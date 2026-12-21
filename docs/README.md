@@ -39,7 +39,7 @@ Select **Event inspector → INTERACTION**. Look for `data.custom_id` and
 | Organize commands into modules | [Meetup example](sdk.md#split-a-bot-into-feature-modules) | Python, Rust, Go |
 | Handle a vote or a partial update | [Reactions](reactions.md) and [Gateway updates](updates.md) | REST and Gateway in four SDKs. |
 | Read identity claims or download a widget | [OAuth2 and PNG](oauth.md) | All four SDKs |
-| Test a call | [Voice capabilities and examples](voice.md) | Python and Rust support DAVE. Go has transport helpers. Bun tests the local PCM relay. |
+| Test a call | [Voice capabilities and examples](voice.md) | Python and Rust support DAVE. Go and Bun share the Rust DAVE radio worker. |
 | Add a missing REST method | [Generator guide](../tools/README.md) | Rust CLI, four SDK outputs |
 
 ## Which server do I need?

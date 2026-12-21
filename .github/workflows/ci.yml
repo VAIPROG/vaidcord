@@ -116,6 +116,7 @@ jobs:
       - name: Verify voice and shared formatting without Discord
         run: |
           cargo test --locked --features voice --lib voice::input
+          cargo test --locked --features voice --bin vaidcord-radio
           cargo clippy --locked --all-features --all-targets -- -D warnings
           cargo run --locked --example replay_gateway_events
           cargo run --locked --features voice-test --example simulate_voice_call
@@ -189,6 +190,12 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo build --locked
+      - name: Check the radio worker from Rust, Go and Bun
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libopus-dev
+          cargo build --locked --manifest-path vaidcord-rust/Cargo.toml --features voice --bin vaidcord-radio
+          bash .github/scripts/test-radio.sh
       - run: bash .github/scripts/test-managed.sh
       - working-directory: vaidcord-py
         run: |
@@ -241,4 +248,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - working-directory: vaidcord-ts
-        run: bash ../.github/scripts/pack-bun.sh
+        run: |
+          bash ../.github/scripts/pack-bun.sh
+          npm install --global npm@11.19.1 --ignore-scripts
+          npm stage publish ./vaidcord-*.tgz --ignore-scripts --access public --tag next --dry-run

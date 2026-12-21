@@ -36,9 +36,12 @@ async fn check_call() {
     );
     let mut input = call.take_input().unwrap();
     assert!(call.take_input().is_none());
+    let mut second = gateway.join_voice(11, 21, 30, false).await.unwrap();
+    assert!(second.take_input().is_none());
+    let mut calls = [call, second];
     let mut track = chime::chime().unwrap();
     {
-        let playback = call.play(&mut track);
+        let playback = vaidcord::voice::broadcast(&mut calls, &mut track);
         tokio::pin!(playback);
         let reply = tokio::select! {
             r = input.recv_pcm() => r.unwrap().unwrap(),
@@ -56,10 +59,12 @@ async fn check_call() {
         drop(input);
         assert_eq!(playback.await.unwrap(), 40);
     }
-    call.disconnect().await.unwrap();
+    for call in calls {
+        call.disconnect().await.unwrap();
+    }
     server.await.unwrap();
     gateway.handle().shutdown().await;
     println!(
-        "DAVE v1: 40 audio packets, five silence packets, one padded reply and a clean leave."
+        "DAVE v1 in two guilds. Each received 40 audio packets and five silence packets. Both left cleanly."
     );
 }

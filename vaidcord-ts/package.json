@@ -22,6 +22,7 @@
     "intents.ts",
     "resources.gen.ts",
     "rest.ts",
+    "radio.ts",
     "router.ts",
     "shards.ts",
     "socks.ts",

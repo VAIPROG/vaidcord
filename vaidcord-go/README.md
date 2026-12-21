@@ -94,6 +94,8 @@ headers keep the client from hitting limits in the first place.
 
 ## Voice
 
+For encrypted playback, see [multi-guild radio](../docs/voice.md#play-radio-in-multiple-guilds). The low-level client below requires an external DAVE adapter.
+
 ```go
 conn := vaidcord.NewVoiceConnection(vaidcord.VoiceServerInfo{
     GuildID:   guildID,

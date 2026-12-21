@@ -19,27 +19,40 @@ A merge alone does not publish packages.
 2. Check ownership and availability of the unscoped package `vaidcord` on npm.
    If it does not exist yet, sign in with the intended owner and enable 2FA.
    In [npm Access Tokens](https://www.npmjs.com/settings/~/tokens), generate
-   a short-lived granular token with read/write package permissions and
-   bypass 2FA for unattended publishing. A new unscoped package can require
-   all-package access. Use a dedicated publisher account and revoke this
-   token immediately after the bootstrap. Save it in the `npm` environment
-   as `NPM_TOKEN`. Never put it in a PR or commit.
+   a short-lived granular token named `vaidcord-stage`. Select **Read and write
+   (stage only)** under Packages and scopes. Leave **Bypass 2FA** unchecked,
+   Organizations at **No access** and IP ranges blank for hosted runners.
+   Select only `vaidcord` when possible. If the new name is unavailable in
+   the selector, prefer local staging with an authenticated npm account.
+   An all-packages grant can stage other names too. Keep the expiry short.
+   Save the token only in the GitHub `npm` environment as `NPM_TOKEN`.
 3. Verify the [PyPI publisher](https://pypi.org/manage/project/vaidcord/settings/publishing/)
    uses owner VAIPROG, repository vaidcord, workflow publish-pypi.yml and
    environment pypi. Confirm that the crates.io token is unexpired and
    can publish vaidcord. The existing vaidcord-macros 0.2.0 is reused.
-4. Confirm the eight PR checks are green and test the selected main commit.
+4. Confirm the PR checks are green and test the selected main commit.
    Check that repository rules permit release tags and the release-assets branch.
 
 ## Publish and verify
 
-From GitHub Actions run each workflow on main with the tag in the table.
-Alternatively the existing release/cut branch trigger dispatches all four
-workflows from main. Use one method only. The npm workflow validates the
-version, installs the tarball in a clean directory, publishes it with provenance
-under `next`, then creates a GitHub prerelease. Keep the previous stable
-dist-tag unchanged. If publication succeeds but the GitHub release fails, repair
-the GitHub release separately. Published versions cannot be reused.
+Run the npm workflow manually from main with `ts-v1.0.0-rc.1` and
+`stage_only` checked. The default manual mode stages the tested archive
+with dist-tag `next`. Open **Staged Packages** on npm, review the version,
+contents and tag, then approve with 2FA. A new name can receive a public
+`0.0.0-stage` placeholder. The actual staged package awaits approval.
+This path skips GitHub release creation. Do not run a second publish for
+the same version. For local staging, use Node 24 and npm 11.15+ in
+`vaidcord-ts` after a clean checkout of the tested main commit.
+
+```sh
+npm login
+bash ../.github/scripts/pack-bun.sh
+npm stage publish ./vaidcord-1.0.0-rc.1.tgz --tag next --access public --ignore-scripts
+```
+
+Use either local or workflow staging. A tag push or manual run with
+`stage_only` disabled performs direct publication and requires direct
+publish permission. Keep the stable dist-tag unchanged during RC testing.
 
 After bootstrap, delete the environment secret and revoke the token. In npm
 package settings add a [GitHub trusted publisher](https://docs.npmjs.com/trusted-publishers/)

@@ -59,28 +59,49 @@ pub async fn serve(listener: TcpListener) {
         json!({"op":0,"s":1,"t":"READY","d":{"session_id":"main","user":{"id":"30"}}}),
     )
     .await;
-    assert_eq!(read(&mut gateway, 4).await["channel_id"], "20");
-    // Server update arrives first. Ignore another user's session.
-    for (seq, name, data) in [
-        (
-            2,
-            "VOICE_SERVER_UPDATE",
-            json!({"guild_id":"10","endpoint":format!("ws://{addr}"),"token":"local"}),
-        ),
-        (
-            3,
-            "VOICE_STATE_UPDATE",
-            json!({"guild_id":"10","channel_id":"20","user_id":"40","session_id":"other"}),
-        ),
-        (
-            4,
-            "VOICE_STATE_UPDATE",
-            json!({"guild_id":"10","channel_id":"20","user_id":"30","session_id":"mine"}),
-        ),
-    ] {
-        send(&mut gateway, json!({"op":0,"s":seq,"t":name,"d":data})).await;
+    let mut legs = Vec::new();
+    for i in 0..2u64 {
+        let channel = 20 + i;
+        let guild = (10 + i).to_string();
+        let request = read(&mut gateway, 4).await;
+        assert_eq!(request["guild_id"], guild);
+        assert_eq!(request["channel_id"], channel.to_string());
+        assert_eq!(request["self_deaf"], i == 1);
+        assert_eq!(request["self_mute"], false);
+        // Server update arrives first. Ignore another user's session.
+        for (seq, name, data) in [
+            (
+                2,
+                "VOICE_SERVER_UPDATE",
+                json!({"guild_id":guild,"endpoint":format!("ws://{addr}"),"token":"local"}),
+            ),
+            (
+                3,
+                "VOICE_STATE_UPDATE",
+                json!({"guild_id":guild,"channel_id":channel.to_string(),"user_id":"40","session_id":"other"}),
+            ),
+            (
+                4,
+                "VOICE_STATE_UPDATE",
+                json!({"guild_id":guild,"channel_id":channel.to_string(),"user_id":"30","session_id":"mine"}),
+            ),
+        ] {
+            send(&mut gateway, json!({"op":0,"s":seq+i*3,"t":name,"d":data})).await;
+        }
+        let ws = accept(&listener).await;
+        legs.push(tokio::spawn(media(ws, channel)));
     }
-    let mut ws = accept(&listener).await;
+    for guild in ["10", "11"] {
+        let leave = read(&mut gateway, 4).await;
+        assert_eq!(leave["guild_id"], guild);
+        assert_eq!(leave["channel_id"], Value::Null);
+    }
+    for leg in legs {
+        leg.await.unwrap();
+    }
+}
+
+async fn media(mut ws: Socket, channel: u64) {
     let udp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let id = read(&mut ws, 0).await;
     assert_eq!(id["session_id"], "mine");
@@ -95,7 +116,7 @@ pub async fn serve(listener: TcpListener) {
     buf[72..74].copy_from_slice(&addr.port().to_be_bytes());
     udp.send_to(&buf[..74], addr).await.unwrap();
     assert_eq!(read(&mut ws, 1).await["data"]["port"], addr.port());
-    let key = [7u8; 32];
+    let key = [channel as u8; 32];
     send(
         &mut ws,
         json!({"op":4,"d":{"mode":MODE_AES256_GCM,"secret_key":key,"dave_protocol_version":1}}),
@@ -106,7 +127,7 @@ pub async fn serve(listener: TcpListener) {
         json!({"op":5,"d":{"ssrc":44,"user_id":"40","speaking":1}}),
     )
     .await;
-    let mut peer = join_group(&mut ws).await;
+    let mut peer = join_group(&mut ws, channel).await;
     let cipher = create_voice_box(MODE_AES256_GCM, &key).unwrap();
     let mut decoder = Decoder::new().unwrap();
     let mut pcm = Vec::new();
@@ -120,7 +141,7 @@ pub async fn serve(listener: TcpListener) {
         }
         let opus = peer.decrypt(30, MediaType::AUDIO, &data).unwrap();
         pcm.extend(decoder.decode(Some(&opus), false).unwrap());
-        if i == 10 {
+        if i == 10 && channel == 20 {
             let mut payload = peer.encrypt_opus(&opus).unwrap().into_owned();
             payload.extend([0, 0, 0, 4]);
             let mut h = build_rtp_header(120, 1, 960, 44);
@@ -142,10 +163,9 @@ pub async fn serve(listener: TcpListener) {
             .count();
         assert!((crossings * 5).abs_diff(expected) < 15);
     }
-    assert_eq!(read(&mut gateway, 4).await["channel_id"], Value::Null);
 }
 
-async fn join_group(ws: &mut Socket) -> DaveSession {
+async fn join_group(ws: &mut Socket, channel: u64) -> DaveSession {
     let package = loop {
         if let Message::Binary(packet) = ws.next().await.unwrap().unwrap() {
             assert_eq!(packet[0], 26);
@@ -162,7 +182,7 @@ async fn join_group(ws: &mut Socket) -> DaveSession {
     )
     .tls_serialize_detached()
     .unwrap();
-    let mut peer = DaveSession::new(NonZeroU16::MIN, 40, 20, None).unwrap();
+    let mut peer = DaveSession::new(NonZeroU16::MIN, 40, channel, None).unwrap();
     peer.set_external_sender(&sender).unwrap();
     let provider = OpenMlsRustCrypto::default();
     let kp = KeyPackageIn::tls_deserialize_exact_bytes(&package[1..])
@@ -171,7 +191,7 @@ async fn join_group(ws: &mut Socket) -> DaveSession {
         .unwrap();
     let add = ExternalProposal::new_add::<OpenMlsRustCrypto>(
         kp,
-        GroupId::from_slice(&20u64.to_be_bytes()),
+        GroupId::from_slice(&channel.to_be_bytes()),
         GroupEpoch::from(0),
         &signer,
         SenderExtensionIndex::new(0),

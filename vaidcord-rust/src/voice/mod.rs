@@ -53,7 +53,7 @@ mod call;
 #[cfg(feature = "voice")]
 mod dave;
 #[cfg(feature = "voice")]
-pub use call::VoiceCall;
+pub use call::{VoiceCall, broadcast};
 #[cfg(feature = "opus")]
 mod pcm;
 #[cfg(feature = "opus")]

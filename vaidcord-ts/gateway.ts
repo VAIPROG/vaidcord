@@ -72,6 +72,16 @@ export class Gateway {
     this.#sequence = null;
   }
 
+  /** Set the voice icon or leave with channelId=null. Media needs a voice worker. */
+  updateVoiceState(guildId: string, channelId: string | null, {mute = false, deaf = true} = {}) {
+    if (!this.#ready || this.#socket?.readyState !== WebSocket.OPEN) throw Error("Gateway is not ready");
+    if (!/^[1-9]\d*$/.test(guildId) || (channelId !== null && !/^[1-9]\d*$/.test(channelId)))
+      throw RangeError("Invalid voice target");
+    this.#socket.send(JSON.stringify({op: 4, d: {
+      guild_id: guildId, channel_id: channelId, self_mute: mute, self_deaf: deaf,
+    }}));
+  }
+
   requestGuildMembers(guildId: string, { query = "", limit = 0, nonce }: { query?: string; limit?: number; nonce?: string } = {}) {
     if (!this.#ready || this.#socket?.readyState !== WebSocket.OPEN) throw new Error("Gateway is not ready");
     if (!/^\d+$/.test(guildId) || !Number.isInteger(limit) || limit < 0 || limit > 1000 ||
