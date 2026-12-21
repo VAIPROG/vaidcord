@@ -55,3 +55,10 @@ test("invalid or excessive waits fail immediately and repeated 429s stop", async
     expect(calls).toBe(count);
   }
 });
+
+test("unsupported REST proxy cannot become a direct request", async () => {
+  const { Client } = await import("./index");
+  for (const proxyUrl of ["ss://secret", "socks4://localhost:123", "bad"]) {
+    expect(() => new Client("PROD", "local", "1", {proxyUrl})).toThrow("unsupported REST proxy");
+  }
+});

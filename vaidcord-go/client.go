@@ -18,9 +18,10 @@ import (
 // with exponential backoff on 5xx/network failures. All methods accept a
 // context and honour its cancellation.
 type Client struct {
-	config  Config
-	http    *http.Client
-	limiter *rateLimiter
+	config     Config
+	http       *http.Client
+	limiter    *rateLimiter
+	proxyError error
 }
 
 func NewClient(config Config, httpClient *http.Client) *Client {
@@ -29,9 +30,10 @@ func NewClient(config Config, httpClient *http.Client) *Client {
 		httpClient = http.DefaultClient
 		if config.ProxyURL != "" {
 			proxyURL, err := url.Parse(config.ProxyURL)
-			if err == nil {
-				httpClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+			if err != nil || proxyURL.Hostname() == "" || proxyURL.Port() == "0" || (proxyURL.Path != "" && proxyURL.Path != "/") || proxyURL.RawQuery != "" || proxyURL.Fragment != "" || (proxyURL.Scheme != "http" && proxyURL.Scheme != "https" && proxyURL.Scheme != "socks5" && proxyURL.Scheme != "socks5h") {
+				return &Client{config: config, proxyError: errors.New("invalid or unsupported REST proxy")}
 			}
+			httpClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
 		}
 	}
 	return &Client{config: config, http: httpClient, limiter: newRateLimiter()}
@@ -44,6 +46,9 @@ func (c *Client) Endpoint(path string) string {
 
 func (c *Client) NewRequest(ctx context.Context, method string, path string, body any) (*http.Request, error) {
 	var reader io.Reader
+	if c.proxyError != nil {
+		return nil, c.proxyError
+	}
 	var payload []byte
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -77,6 +82,9 @@ func (c *Client) DoJSON(ctx context.Context, method string, path string, body an
 }
 
 func (c *Client) requestData(ctx context.Context, method string, path string, body any, out any, bearer string) error {
+	if c.proxyError != nil {
+		return c.proxyError
+	}
 	var payload []byte
 	wire, custom := body.(wireBody)
 	if custom {

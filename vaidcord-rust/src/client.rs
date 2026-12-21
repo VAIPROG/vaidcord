@@ -36,20 +36,24 @@ pub struct RequestParts {
 #[derive(Debug, Clone)]
 pub struct Client {
     config: Config,
-    http: reqwest::Client,
+    http: Result<reqwest::Client, &'static str>,
     rate_limiter: Arc<RateLimiter>,
 }
 
 impl Client {
     pub fn new(config: Config) -> Self {
         let http = build_http_client(&config);
-        Self::with_http_client(config, http)
+        Self {
+            config,
+            http,
+            rate_limiter: Arc::new(RateLimiter::new()),
+        }
     }
 
     pub fn with_http_client(config: Config, http: reqwest::Client) -> Self {
         Self {
             config,
-            http,
+            http: Ok(http),
             rate_limiter: Arc::new(RateLimiter::new()),
         }
     }
@@ -127,8 +131,12 @@ impl Client {
         method: reqwest::Method,
         path: &str,
         bearer: Option<&str>,
-    ) -> reqwest::RequestBuilder {
-        let mut request = self.http.request(method, self.endpoint(path));
+    ) -> Result<reqwest::RequestBuilder, Error> {
+        let http = self
+            .http
+            .as_ref()
+            .map_err(|msg| Error::Other((*msg).into()))?;
+        let mut request = http.request(method, self.endpoint(path));
         if !token_webhook(path) {
             request = match bearer {
                 Some(token) => request.bearer_auth(token),
@@ -138,7 +146,7 @@ impl Client {
                 ),
             };
         }
-        request
+        Ok(request
             .header(reqwest::header::USER_AGENT, USER_AGENT)
             .header(
                 reqwest::header::ACCEPT,
@@ -147,7 +155,7 @@ impl Client {
                 } else {
                     "application/json"
                 },
-            )
+            ))
     }
 
     /// Perform a request and return the raw response body on success.
@@ -188,7 +196,7 @@ impl Client {
         for attempt in 0..MAX_ATTEMPTS {
             self.rate_limiter.acquire(&bucket_key).await;
 
-            let request = build(self.request_builder(method.clone(), path, bearer));
+            let request = build(self.request_builder(method.clone(), path, bearer)?);
 
             let response = match request.send().await {
                 Ok(response) => response,
@@ -974,14 +982,25 @@ pub(crate) fn encode_path_segment(segment: &str) -> String {
     out
 }
 
-fn build_http_client(config: &Config) -> reqwest::Client {
+fn build_http_client(config: &Config) -> Result<reqwest::Client, &'static str> {
     let mut builder = reqwest::Client::builder();
-    if let Some(proxy_url) = &config.proxy_url
-        && let Ok(proxy) = reqwest::Proxy::all(proxy_url)
-    {
-        builder = builder.proxy(proxy);
+    if let Some(raw) = &config.proxy_url {
+        let invalid = "Invalid or unsupported REST proxy";
+        let url = reqwest::Url::parse(raw).map_err(|_| invalid)?;
+        if !matches!(url.scheme(), "http" | "https")
+            || !url.has_host()
+            || url.port() == Some(0)
+            || url.path() != "/"
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return Err(invalid);
+        }
+        builder = builder.proxy(reqwest::Proxy::all(url).map_err(|_| invalid)?);
     }
-    builder.build().unwrap_or_else(|_| reqwest::Client::new())
+    builder
+        .build()
+        .map_err(|_| "REST transport initialization failed")
 }
 
 fn token_webhook(path: &str) -> bool {
@@ -1013,6 +1032,17 @@ mod tests {
         let request = client.request_parts("POST", "/channels/1/messages", true);
 
         assert_eq!(request.content_type.as_deref(), Some("application/json"));
+    }
+
+    #[test]
+    fn rejects_unsupported_proxy() {
+        for url in ["socks4://localhost:9000", "ss://private", "bad"] {
+            assert!(
+                Client::new(Config::new("local").with_proxy_url(url))
+                    .http
+                    .is_err()
+            );
+        }
     }
 
     #[test]

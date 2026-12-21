@@ -6,7 +6,7 @@ import io
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 from aiohttp import ClientSession
@@ -34,6 +34,15 @@ class APIClient(GeneratedRoutes):
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least one")
+        if proxy is not None:
+            try:
+                url = urlsplit(proxy)
+                valid = (url.scheme in {"http", "https"} and url.hostname and url.port != 0
+                         and url.path in {"", "/"} and not url.query and not url.fragment)
+            except ValueError:
+                valid = False
+            if not valid:
+                raise ValueError("Invalid or unsupported REST proxy")
         self.typed = TypedResources(self)
         self._http = HTTPClient(
             HTTPConfig(

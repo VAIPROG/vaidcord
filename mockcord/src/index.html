@@ -110,6 +110,13 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 #steps input,#steps select,#steps button{font-size:13px;padding:6px 8px}
 #steps input{grid-column:2/-1;background:#1e1f22}
 #steps .expected{font:12px monospace;color:#b6bdff}
+#guildSettings{overflow:hidden;white-space:nowrap;max-width:75%}
+#guildName{overflow:hidden;text-overflow:ellipsis}
+.messageTools{display:flex;gap:5px;margin-top:4px}
+.messageTools button,#cancelReply{font-size:13px;color:inherit;padding:3px 7px;border-radius:6px;background:var(--bg-3,#25262b)}
+.messageTools button:hover{outline:1px solid currentColor}
+#replyBar{margin:0 14px;padding:7px;background:#26272c;border-radius:8px}
+.quote{display:block;border-left:2px solid #838691;padding-left:8px;color:#b3b6bf;font-size:13px}
 </style>
 <link rel="stylesheet" href="/appearance.css">
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -122,7 +129,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <nav><button id="home" title="Test profiles" aria-label="Test profiles"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20q0-6 7-6t7 6M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5"/></svg></button><hr>
 <button id="guild" title="MockCord" aria-label="MockCord"><img alt="" src="/favicon.svg"></button><button id="add" title="New test profile"><svg><use href="#user"/></svg></button></nav>
 <aside>
-<header>MockCord <small id="status">Local</small></header>
+<header><button id="guildSettings" aria-label="Guild settings"><span id="guildName">MockCord</span> ⌄</button><small id="status">Local</small></header>
 <div id="shortcuts"><button id="backChat"><svg><use href="#hash"/></svg>Back to chat</button><h2>Send as</h2><div></div></div>
 <button id="inspectLink"><svg><use href="#pulse"/></svg>Event inspector</button>
 <button id="scenarioLink"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 9l5 3-5 3z"/></svg>Scenario runner</button>
@@ -141,6 +148,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <p>Send a message here or from your SDK. Try **bold** or `code`.</p></div>
 <div id="messages" aria-live="polite"></div>
 </section>
+<div id="replyBar" hidden><span></span> <button id="cancelReply">Cancel reply</button></div>
 <div id="warning" role="alert"></div>
 <form><input maxlength="2000" required placeholder="Message #general" aria-label="Message" autocomplete="off"><button aria-label="Send"><svg viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 3-9zm3 9h15"/></svg></button></form>
 </main>
@@ -191,6 +199,12 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <section id="activity"><h2>Recent activity</h2><div></div></section>
 </section>
 <script src="/appearance.js"></script>
+<dialog id="guildDialog">
+<h2>Guild settings</h2>
+<label for="serverName">Server name</label><input id="serverName" maxlength="100">
+<label for="serverDescription">Description</label><input id="serverDescription" maxlength="120">
+<p role="alert"></p><div class="dialog-actions"><button id="closeGuild">Cancel</button><button id="saveGuild">Save changes</button></div>
+</dialog>
 <dialog id="createDialog"><h2></h2><label for="newName">Name</label><input id="newName" maxlength="100" autocomplete="off"><p role="alert"></p><div class="dialog-actions"><button id="removeChannel">Delete</button><button id="cancelCreate">Cancel</button><button id="saveCreate">Create</button></div></dialog>
 <script>
 const $ = selector => document.querySelector(selector)
@@ -342,9 +356,65 @@ $('#indexDelay').onclick=()=>fault({kind:'index_pending',count:1,retry_after:1},
 $('#undo').onclick=()=>fault({kind:'clear'},'Pending faults cleared.')
 
 let url = '/api/v10/channels/123/messages'
+let reply
+function selectReply(message) {
+  reply=message
+  $('#replyBar').hidden=!reply
+  $('#replyBar span').textContent=reply?'Replying to '+reply.author.username+' · '+reply.content.slice(0,55):''
+  if(reply) $('form input').focus()
+}
+$('#cancelReply').onclick=()=>selectReply()
+async function guildInfo(patch) {
+  const response=await fetch('/api/v10/guilds/999',patch && {
+    method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)
+  })
+  if (!response.ok) throw Error('Use 2–100 characters for the name and up to 120 for the description.')
+  const data=await response.json()
+  $('#guildName').textContent=data.name
+  $('#guildSettings').title=data.description||'Guild settings'
+  return data
+}
+guildInfo().catch(()=>$('#status').textContent='Offline')
+$('#guildSettings').onclick=async()=>{
+  try {
+    const data=await guildInfo()
+    $('#serverName').value=data.name
+    $('#serverDescription').value=data.description||''
+    $('#guildDialog p').textContent=''
+    $('#guildDialog').showModal()
+  } catch(e){$('#warning').textContent=e.message}
+}
+$('#closeGuild').onclick=()=>$('#guildDialog').close()
+$('#saveGuild').onclick=async()=>{
+  try {
+    await guildInfo({name:$('#serverName').value,description:$('#serverDescription').value||null})
+    $('#guildDialog').close()
+  }catch(e){$('#guildDialog p').textContent=e.message}
+}
+function messageTools(m) {
+  const tools=node('div','')
+  tools.className='messageTools'
+  const respond=node('button','Reply')
+  respond.onclick=()=>selectReply(m)
+  tools.append(respond)
+  const counts=new Map((m.reactions||[]).map(r=>[r.emoji.name,r.count]))
+  for(const emoji of new Set(['👍','❤️','🎉',...counts.keys()])) {
+    const btn=node('button',emoji+(counts.has(emoji)?' '+counts.get(emoji):''))
+    btn.title='Toggle '+emoji
+    btn.onclick=async()=>{
+      try {
+        await request('reaction',{user_id:actor,channel_id:m.channel_id,message_id:m.id,emoji})
+        await refresh()
+      } catch(e){$('#warning').textContent=e.message}
+    }
+    tools.append(btn)
+  }
+  return tools
+}
 function bindChannel(button) {
   button.onclick = () => {
     const id = button.dataset.channel, name = button.textContent
+    selectReply()
     url = '/api/v10/channels/' + id + '/messages'
     for (const item of document.querySelectorAll('[data-channel]')) {
       item.classList.toggle('selected', item === button)
@@ -442,14 +512,21 @@ function render(m) {
   id.textContent='ID '+m.author.id
   row.querySelector('p').before(id)
   const p = row.querySelector('p')
-  for (const part of m.content.split(/(\*\*[^*]+\*\*|`[^`]+`|~~[^~]+~~)/g)) {
-    const tag = part.startsWith('**') && part.endsWith('**') ? 'strong' : part.startsWith('`') && part.endsWith('`') ? 'code' : part.startsWith('~~') && part.endsWith('~~') ? 's' : ''
+  for (const part of m.content.split(/(\*\*[^*]+\*\*|`[^`]+`|~~[^~]+~~|__[^_]+__|\*[^*]+\*)/g)) {
+    const tag = part.startsWith('**') && part.endsWith('**') ? 'strong' : part.startsWith('`') && part.endsWith('`') ? 'code' : part.startsWith('~~') && part.endsWith('~~') ? 's' : part.startsWith('__') && part.endsWith('__') ? 'u' : part.startsWith('*') && part.endsWith('*') ? 'em' : ''
     if (!tag) { p.append(part); continue }
-    const span = document.createElement(tag), n = tag === 'code' ? 1 : 2
+    const span = document.createElement(tag), n = tag === 'code' || tag === 'em' ? 1 : 2
     span.textContent = part.slice(n,-n)
     p.append(span)
   }
+  if(m.referenced_message){
+    const parent=m.referenced_message
+    const quote=node('span','↳ '+parent.author.username+' · '+(parent.content||'[rich message]').slice(0,120))
+    quote.className='quote'
+    row.lastChild.prepend(quote)
+  }
   renderRich(row.lastChild,m)
+  row.lastChild.append(messageTools(m))
   return row
 }
 async function refresh() {
@@ -478,9 +555,10 @@ $('form').onsubmit = async e => {
   const field = $('form input'), content = field.value
   if (!content.trim()) return
   try {
-    const res = await fetch(root+"messages",{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,user_id:actor,channel_id:url.split("/")[4]})})
+    const res = await fetch(root+"messages",{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,message_reference:reply?{message_id:reply.id,channel_id:reply.channel_id}:undefined,user_id:actor,channel_id:url.split("/")[4]})})
     if (!res.ok) throw Error()
     if (field.value === content) field.value = ''
+    selectReply()
     $('#warning').textContent = ''
     await refresh()
   } catch { $('#warning').textContent = 'Message failed. Check the local server.' }

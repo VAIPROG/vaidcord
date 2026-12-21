@@ -465,3 +465,63 @@ The pending counter is shared by local authenticated guild searches.
 Unrelated requests leave it alone. Clear faults resets it. A one-shot
 channel HTTP error remains independent. The mock only implements message
 search, so test thread search with a separate HTTP fixture.
+
+## Manage a test server
+
+Click the server name above the channel list to edit its name and description.
+The guild ID stays `999`. Connected clients receive `GUILD_UPDATE`. Use **+**
+beside Text channels to create a room and the gear in its header to rename
+or delete it. Channels 123 and 124 are reserved. Deleting a room also
+invalidates its invite links.
+
+Choose a guest, click **Reply** under a message and type a response. Cancel
+the reply or switch channels to clear its target. Replies include a one-level
+snapshot of the original. Click a reaction twice to add and remove your vote.
+Switch profiles to test a second voter. The inspector shows both events.
+
+Try `*italic*`, `__underline__`, `**bold**`, `~~deleted~~` and inline code.
+For embeds and interactive components, send a [bot message](#try-a-button-in-the-browser)
+and click its buttons as a guest. The text composer sends guest messages.
+The renderer handles simple spans, embed fields and button rows. It doesn't
+implement nested Markdown, select menus or modals.
+
+## Move a test from the Python mock
+
+Start a fresh MockCord process for isolated tests. Choose what to carry over.
+
+- For repeatable interactions, export scenario JSON from MockCord and use
+  **Import JSON** in another workspace. Recreate legacy Python mock steps
+  using the scenario editor or your SDK. Old Python state files have no
+  automatic importer.
+- For channel layouts, keep a seed script or save the template JSON below.
+  To rebuild after restart, create the non-reserved channels by name and
+  record their new IDs before recreating invites. Templates capture names,
+  descriptions and channel metadata. They exclude messages, profiles,
+  reactions, active invites and FSM state.
+- For assertions on past messages, save the channel history separately.
+  Replaying messages creates fresh IDs. Rewrite reply references in order.
+  Keep tokens and private user data out of fixtures.
+
+### Invite and template walkthrough
+
+Run these requests against a disposable process. The example uses jq.
+
+```sh
+api=http://127.0.0.1:18081/api/v10
+guild=$api/guilds/999
+invite=$(curl -fsS --json '{"max_uses":1}' "$api/channels/123/invites" | jq -r .code)
+curl -fsS "$guild/invites"
+curl -fsS "$api/invites/$invite"
+curl -fsS -X DELETE "$api/invites/$invite"
+
+code=$(curl -fsS --json '{"name":"Starter"}' "$guild/templates" | jq -r .code)
+curl -fsS --json '{"name":"support","type":0}' "$guild/channels"
+curl -fsS "$api/guilds/templates/$code" | jq .is_dirty
+curl -fsS -X PUT "$guild/templates/$code" > starter.json
+curl -fsS -X DELETE "$guild/templates/$code"
+```
+
+PATCH the guild template to edit its label or description. PUT refreshes
+the snapshot. Local codes only work in the current process. Invite age and
+use limits are metadata. There is no redemption, expiry timer, permission
+simulation or second guild created from a template.

@@ -1,4 +1,5 @@
 mod control;
+mod fixtures;
 mod workspace;
 use workspace::channel;
 mod identity;
@@ -27,6 +28,7 @@ use tokio::sync::broadcast;
 
 #[derive(Clone)]
 struct Room {
+    fixtures: Arc<Mutex<fixtures::Fixtures>>,
     controls: Arc<Mutex<control::Controls>>,
     bus: broadcast::Sender<Option<Value>>,
     messages: Arc<Mutex<workspace::Channels>>,
@@ -101,6 +103,21 @@ fn publish(
         "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":body.get("embeds").cloned().unwrap_or(json!([])),"components":body.get("components").cloned().unwrap_or(json!([])),"mentions":[],
         "author":author
     });
+    if let Some(reference) = body.get("message_reference") {
+        let mid = reference["message_id"].as_str().ok_or_else(invalid)?;
+        if reference.get("channel_id").is_some_and(|v| v != id) {
+            return Err(invalid());
+        }
+        let mut target = messages
+            .iter()
+            .find(|m| m["id"] == mid)
+            .cloned()
+            .ok_or_else(|| error(StatusCode::NOT_FOUND, 10008, "Unknown Message"))?;
+        target.as_object_mut().unwrap().remove("referenced_message");
+        message["type"] = json!(19);
+        message["message_reference"] = json!({"message_id":mid,"channel_id":id,"guild_id":"999"});
+        message["referenced_message"] = target;
+    }
     if let Some(id) = hook {
         message["webhook_id"] = json!(id);
     }
@@ -266,12 +283,20 @@ async fn main() {
         .await
         .expect("MockCord requires local port 18081");
     let room = Room {
+        fixtures: Default::default(),
         messages: Arc::new(Mutex::new(workspace::initial())),
         audio: broadcast::channel(32).0,
         controls: Default::default(),
         bus: broadcast::channel(128).0,
     };
     let app = Router::new()
+        .route("/api/v10/guilds/{id}",get(fixtures::guild).patch(fixtures::guild))
+        .route("/api/v10/guilds/{id}/invites",get(fixtures::invites))
+        .route("/api/v10/channels/{id}/invites",get(fixtures::invites).post(fixtures::invites))
+        .route("/api/v10/invites/{code}",get(fixtures::invite).delete(fixtures::invite))
+        .route("/api/v10/guilds/{id}/templates",get(fixtures::templates).post(fixtures::templates))
+        .route("/api/v10/guilds/templates/{code}",get(fixtures::templates))
+        .route("/api/v10/guilds/{id}/templates/{code}",axum::routing::put(fixtures::templates).patch(fixtures::templates).delete(fixtures::templates))
         .route("/api/v10/oauth2/@me",get(identity::oauth))
         .route("/api/v10/oauth2/keys",get(identity::oauth))
         .route("/api/v10/oauth2/userinfo",get(identity::oauth))
@@ -285,6 +310,7 @@ async fn main() {
         .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}/@me",axum::routing::put(workspace::reactions))
         .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}",get(workspace::reactions).delete(workspace::reactions))
         .route("/api/v10/mock/bots",post(workspace::bot))
+        .route("/api/v10/mock/reaction",post(workspace::toggle))
         .route("/api/v10/mock/users",get(control::profiles))
         .route("/api/v10/guilds/{id}/messages/search",get(search::search))
         .route("/api/v10/mock/events",get(control::events))

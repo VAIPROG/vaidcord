@@ -217,6 +217,7 @@ jobs:
           (cd ../vaidcord-rust && for demo in mod_desk bot_club preview_rest_request host_a_party edit_and_delete_message inspect_stage page_reaction_voters; do cargo run --locked --example "$demo"; done)
           (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply|Room)' .)
           (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
+          python3 ../mockcord/tests/fixtures.py
 
   npm-package:
     name: Install npm archive on Bun 1.4.4

@@ -113,7 +113,18 @@ export class Client {
   readonly #base: string;
   readonly #token: string;
 
-  constructor(mode: Mode = "MOCK", token = "", localBotId = "1") {
+  readonly #proxy?: string;
+
+  constructor(mode: Mode = "MOCK", token = "", localBotId = "1", options: {proxyUrl?: string} = {}) {
+    if (options.proxyUrl !== undefined) {
+      if (mode !== "PROD" || typeof Bun === "undefined") throw Error("REST proxy requires Bun in PROD");
+      try {
+        const endpoint = new URL(options.proxyUrl);
+        if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.port === "0" ||
+            endpoint.pathname !== "/" || endpoint.search || endpoint.hash) throw Error();
+        this.#proxy = endpoint.href;
+      } catch { throw Error("Invalid or unsupported REST proxy"); }
+    }
     this.#mode = mode;
     if (mode === "MOCK") {
       this.#base = "http://127.0.0.1:18081/api/v10";
@@ -163,6 +174,7 @@ export class Client {
     if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
     if (event !== undefined) headers.set("X-GitHub-Event", event);
     const res = await withRateLimitRetry(() => fetch(this.#base + path, {
+      ...(this.#proxy ? {proxy: this.#proxy} : {}),
       method,
       headers,
       body: body instanceof FormData ? body : JSON.stringify(body),

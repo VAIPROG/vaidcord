@@ -129,6 +129,7 @@ pub async fn manage(
                 return Err(error(StatusCode::FORBIDDEN, 50013, "Reserved channel"));
             }
             let info = channels.remove(&id).unwrap().info;
+            fixtures::remove_channel(&room, &id);
             room.emit("CHANNEL_DELETE", info.clone());
             Ok(Json(info))
         }
@@ -247,5 +248,55 @@ pub async fn reactions(
             votes.retain(|(m, e, _), _| m != &mid || e != &emoji);
         }
     }
+    counts(channel, &mid);
     Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+// Keep the message returned by history in sync with the per-user vote index.
+fn counts(channel: &mut TextChannel, mid: &str) {
+    let mut totals = BTreeMap::new();
+    for ((id, emoji, burst), users) in &channel.votes {
+        if id != mid || users.is_empty() {
+            continue;
+        }
+        let counts = totals.entry(emoji).or_insert([0usize; 2]);
+        counts[usize::from(*burst)] += users.len();
+    }
+    if let Some(m) = channel.history.iter_mut().find(|m| m["id"] == mid) {
+        m["reactions"]=json!(totals.into_iter().map(|(emoji,[normal,burst])|{
+ let (name,id)=emoji.rsplit_once(':').map_or((emoji.as_str(),None),|(n,i)|(n,Some(i)));
+ json!({"emoji":{"name":name,"id":id},"count":normal+burst,"count_details":{"normal":normal,"burst":burst}})
+ }).collect::<Vec<_>>());
+    }
+}
+
+pub async fn toggle(
+    State(room): State<Room>,
+    Json(data): Json<Value>,
+) -> Result<Json<Value>, Failure> {
+    let actor = data["user_id"].as_str().ok_or_else(invalid)?;
+    let uid = actor.parse::<u64>().map_err(|_| invalid())?;
+    if uid < 2 || uid.to_string() != actor || room.profile(actor)["bot"] == true {
+        return Err(invalid());
+    }
+    let ch = name(&data, "channel_id", 20)?;
+    let mid = name(&data, "message_id", 20)?;
+    let emoji = name(&data, "emoji", 32)?;
+    let mut all = room.messages.lock().unwrap();
+    let channel = all.get_mut(&ch).ok_or_else(missing)?;
+    if !channel.history.iter().any(|m| m["id"] == mid) {
+        return Err(error(StatusCode::NOT_FOUND, 10008, "Unknown Message"));
+    }
+    let key = (mid.clone(), emoji.clone(), false);
+    let users = channel.votes.entry(key.clone()).or_default();
+    let added = users.insert(uid);
+    if !added {
+        users.remove(&uid);
+        if users.is_empty() {
+            channel.votes.remove(&key);
+        }
+    }
+    counts(channel, &mid);
+    room.emit(if added{"MESSAGE_REACTION_ADD"}else{"MESSAGE_REACTION_REMOVE"},json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":{"name":emoji,"id":null},"burst":false,"type":0}));
+    Ok(Json(json!({"added":added})))
 }
