@@ -67,7 +67,7 @@ pub async fn serve(listener: TcpListener) {
         assert_eq!(request["guild_id"], guild);
         assert_eq!(request["channel_id"], channel.to_string());
         assert_eq!(request["self_deaf"], i == 1);
-        assert_eq!(request["self_mute"], false);
+        assert_eq!(request["self_mute"], i == 0);
         // Server update arrives first. Ignore another user's session.
         for (seq, name, data) in [
             (
@@ -90,6 +90,13 @@ pub async fn serve(listener: TcpListener) {
         }
         let ws = accept(&listener).await;
         legs.push(tokio::spawn(media(ws, channel)));
+        if i == 0 {
+            let unmute = read(&mut gateway, 4).await;
+            assert_eq!(unmute["guild_id"], guild);
+            assert_eq!(unmute["channel_id"], channel.to_string());
+            assert_eq!(unmute["self_deaf"], false);
+            assert_eq!(unmute["self_mute"], false);
+        }
     }
     for guild in ["10", "11"] {
         let leave = read(&mut gateway, 4).await;

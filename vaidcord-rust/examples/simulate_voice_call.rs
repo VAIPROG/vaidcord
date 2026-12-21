@@ -30,10 +30,11 @@ async fn check_call() {
             break;
         }
     }
-    let mut call = gateway.join_voice(10, 20, 30, true).await.unwrap();
+    let mut call = gateway.join_listener(10, 20, 30).await.unwrap();
     assert!(
         matches!(gateway.next_event().await,Some(GatewayEvent::Dispatch(d)) if d.t.as_deref()==Some("READY"))
     );
+    call.set_muted(false).await.unwrap();
     let mut input = call.take_input().unwrap();
     assert!(call.take_input().is_none());
     let mut second = gateway.join_voice(11, 21, 30, false).await.unwrap();

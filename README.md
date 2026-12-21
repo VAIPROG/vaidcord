@@ -32,8 +32,8 @@ The bot receives `!echo hello`, checks its own reply and prints `hello`.
 |---|---|---|
 | [Python](vaidcord-py/README.md) | [Commands, FSM and audio](vaidcord-py/examples) | Gateway, playback, recording and DAVE |
 | [Rust](vaidcord-rust/README.md) | [Routers, events and calls](vaidcord-rust/examples) | Gateway and full-duplex DAVE with the voice feature |
-| [Go](vaidcord-go/README.md) | [Modules and transport](vaidcord-go/examples) | Gateway and RTP helpers. No bundled DAVE backend. |
-| [TypeScript](vaidcord-ts/README.md) | [Bun 1.4.4+ examples](vaidcord-ts/examples) | REST, JSON Gateway v10 and MockCord. No Discord voice client yet. |
+| [Go](vaidcord-go/README.md) | [Modules and transport](vaidcord-go/examples) | Gateway, optional RTP helpers and DAVE playback and listening via the Rust worker. |
+| [TypeScript](vaidcord-ts/README.md) | [Bun 1.4.4+ examples](vaidcord-ts/examples) | REST, JSON Gateway v10, MockCord and DAVE playback and listening via the Rust worker. |
 
 ## Documentation
 
