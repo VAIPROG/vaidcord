@@ -178,3 +178,50 @@ impl MockCord {
             .await
     }
 }
+
+/// Owns one local MockCord process. Dropping the guard stops and reaps it.
+pub struct MockCordProcess {
+    child: std::process::Child,
+    client: MockCord,
+}
+
+impl MockCord {
+    /// Wait up to ten seconds for this child to bind its loopback port.
+    pub fn launch(binary: impl AsRef<std::ffi::OsStr>) -> std::io::Result<MockCordProcess> {
+        use std::io::{self, BufRead, BufReader};
+        use std::process::{Command, Stdio};
+        let client = Self::new();
+        let child = Command::new(binary).stdout(Stdio::piped()).spawn()?;
+        let mut guard = MockCordProcess { child, client };
+        let output = guard.child.stdout.take().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new().spawn(move || {
+            let mut reader = BufReader::new(output);
+            let mut line = String::new();
+            let ready = reader.read_line(&mut line).is_ok()
+                && line.trim_end() == "MockCord http://127.0.0.1:18081";
+            let _ = tx.send(ready);
+            let _ = io::copy(&mut reader, &mut io::sink());
+        })?;
+        match rx.recv_timeout(std::time::Duration::from_secs(10)) {
+            Ok(true) => Ok(guard),
+            _ => Err(io::Error::other(
+                "MockCord failed to start. Check port 18081",
+            )),
+        }
+    }
+}
+
+impl std::ops::Deref for MockCordProcess {
+    type Target = MockCord;
+    fn deref(&self) -> &Self::Target {
+        &self.client
+    }
+}
+
+impl Drop for MockCordProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}

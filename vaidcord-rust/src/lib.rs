@@ -49,7 +49,7 @@ pub use client::{Client, RequestParts};
 pub use config::Config;
 pub use dispatcher::Dispatcher;
 pub use error::{DiscordApiErrorBody, Error};
-pub use mockcord::MockCord;
+pub use mockcord::{MockCord, MockCordProcess};
 mod updates;
 pub use models::BulkDeletedMessages;
 pub use updates::{

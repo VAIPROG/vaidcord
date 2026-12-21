@@ -189,6 +189,7 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo build --locked
+      - run: bash .github/scripts/test-managed.sh
       - working-directory: vaidcord-py
         run: |
           uv sync --extra dev --extra examples

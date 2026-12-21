@@ -525,3 +525,73 @@ PATCH the guild template to edit its label or description. PUT refreshes
 the snapshot. Local codes only work in the current process. Invite age and
 use limits are metadata. There is no redemption, expiry timer, permission
 simulation or second guild created from a template.
+
+## Run one server per test
+
+Use a managed server for tests that need empty history and fresh profiles.
+Stop any standalone MockCord instance first. Run scenarios sequentially.
+Each helper waits up to ten seconds for its own child to report that it
+bound port 18081. A second launch fails without stopping the first server.
+
+Install from the repository root with `cargo install --locked --path mockcord`.
+The examples assume `mockcord` is on PATH. Pass a trusted absolute path
+instead to select a particular build.
+
+### Python
+
+```python
+from vaidcord.mock import MockCord
+
+async with MockCord("mockcord") as api:
+    await api.inject_message(123, 42, "hello")
+```
+
+### Rust
+
+```rust
+let server = vaidcord::MockCord::launch("mockcord")?;
+let message = server.inject_message(123, 42, "hello").await?;
+drop(server);
+```
+
+The guard owns the child and stops it when dropped. Launch waits synchronously
+for startup. Use `tokio::task::spawn_blocking` if the runtime is already busy.
+
+### Go
+
+```go
+server, err := vaidcord.StartMockCord(ctx, "mockcord")
+if err != nil { return err }
+defer server.Close()
+message, err := server.InjectMessage(ctx, "123", "42", "hello")
+```
+
+Cancelling the context stops the process. Always defer Close to reap it.
+
+### Bun
+
+```ts
+import { withMockCord } from "vaidcord";
+
+const message = await withMockCord(mock =>
+  mock.injectMessage("123", "42", "hello")
+);
+```
+
+The callback can throw. The helper still stops the server before returning.
+Pass a binary path as the second argument to `withMockCord`.
+
+## Verify a native build
+
+The MockCord binaries workflow builds native ZIP files on Ubuntu x86_64,
+macOS arm64 and Windows x86_64. Each runner launches the packaged program
+and checks its health endpoint before archiving. Pull requests and manual
+workflow runs produce preview artifacts. Only a `mockcord-vX.Y.Z` tag push
+publishes a GitHub release. A version with a suffix becomes a prerelease.
+
+Download the ZIP and its matching `.sha256` file from the same trusted
+release. Run `sha256sum -c mockcord-*.zip.sha256` on Linux or
+`shasum -a 256 -c mockcord-*.zip.sha256` on macOS. On Windows compare
+`Get-FileHash .\mockcord-*.zip -Algorithm SHA256` with the checksum file.
+Extract the verified archive. On Unix run `chmod +x mockcord` if your
+extractor dropped the executable bit.

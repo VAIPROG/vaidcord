@@ -281,7 +281,10 @@ async fn voice(mut ws: WebSocket, room: Room) {
 async fn main() {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 18081))
         .await
-        .expect("MockCord requires local port 18081");
+        .unwrap_or_else(|error| {
+            eprintln!("MockCord cannot listen on 127.0.0.1:18081. {error}");
+            std::process::exit(1);
+        });
     let room = Room {
         fixtures: Default::default(),
         messages: Arc::new(Mutex::new(workspace::initial())),
