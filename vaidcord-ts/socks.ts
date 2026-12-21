@@ -16,7 +16,7 @@ export function socksTransport(proxy: URL) {
         const {socket} = await SocksClient.createConnection({
           proxy: {
             host: proxy.hostname.replace(/^\[|\]$/g, ""), port: Number(proxy.port),
-            type: v4 ? 4 : 5,
+            type: proxy.protocol.startsWith("socks4") ? 4 : 5,
             userId: decodeURIComponent(proxy.username), password: decodeURIComponent(proxy.password),
           },
           command: "connect", timeout: 10000,

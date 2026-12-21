@@ -38,7 +38,7 @@ func validProxy(endpoint *url.URL) bool {
 	switch endpoint.Scheme {
 	case "http", "https":
 		return true
-	case "socks4":
+	case "socks4", "socks4a":
 		return endpoint.Port() != "" && endpoint.User == nil
 	case "socks5", "socks5h":
 		return endpoint.Port() != ""
@@ -57,9 +57,9 @@ func NewClient(config Config, httpClient *http.Client) *Client {
 				return &Client{config: config, proxyError: errors.New("invalid or unsupported REST proxy")}
 			}
 			transport := &http.Transport{Proxy: http.ProxyURL(proxyURL)}
-			if proxyURL.Scheme == "socks4" {
+			if strings.HasPrefix(proxyURL.Scheme, "socks4") {
 				transport.Proxy = nil
-				transport.DialContext = socks4Dialer(proxyURL.Host)
+				transport.DialContext = socks4Dialer(proxyURL.Host, proxyURL.Scheme == "socks4a")
 			}
 			httpClient = &http.Client{Transport: transport}
 		}

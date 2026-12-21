@@ -990,9 +990,11 @@ fn build_http_client(config: &Config) -> Result<reqwest::Client, &'static str> {
         if url.scheme() == "socks5" {
             url.set_scheme("socks5h").map_err(|_| invalid)?;
         }
-        if !matches!(url.scheme(), "http" | "https" | "socks4" | "socks5h")
-            || (url.scheme() == "socks4"
-                && (!url.username().is_empty() || url.password().is_some()))
+        if !matches!(
+            url.scheme(),
+            "http" | "https" | "socks4" | "socks4a" | "socks5h"
+        ) || (matches!(url.scheme(), "socks4" | "socks4a")
+            && (!url.username().is_empty() || url.password().is_some()))
             || (url.scheme().starts_with("socks") && url.port().is_none())
             || !url.has_host()
             || url.port() == Some(0)

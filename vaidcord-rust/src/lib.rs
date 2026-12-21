@@ -19,6 +19,7 @@ pub mod bot;
 pub mod client;
 mod extended;
 pub mod config;
+pub mod network;
 pub mod dispatcher;
 pub mod error;
 pub mod events;

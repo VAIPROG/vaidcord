@@ -1,3 +1,4 @@
+export { socks5Proxy, withNetwork, type NetworkOptions } from "./network";
 export { Form, messageGuard, type MessageMiddleware } from "./conversation";
 import { WebhookClient, invitePath, readTargets, snowflake, targetsForm } from "./webhooks";
 import { segment, withRateLimitRetry } from "./rest";
@@ -121,10 +122,10 @@ export class Client {
       if (mode !== "PROD" || typeof Bun === "undefined") throw Error("REST proxy requires Bun in PROD");
       try {
         const endpoint = new URL(options.proxyUrl);
-        const socks = ["socks4:", "socks5:", "socks5h:"].includes(endpoint.protocol);
+        const socks = ["socks4:", "socks4a:", "socks5:", "socks5h:"].includes(endpoint.protocol);
         if ((!socks && !["http:", "https:"].includes(endpoint.protocol)) ||
             !endpoint.hostname || (socks && !endpoint.port) || endpoint.port === "0" ||
-            (endpoint.protocol === "socks4:" && (endpoint.username || endpoint.password)) ||
+            (endpoint.protocol.startsWith("socks4") && (endpoint.username || endpoint.password)) ||
             !["", "/"].includes(endpoint.pathname) || endpoint.search || endpoint.hash) throw Error();
         this.#proxy = endpoint.href;
       } catch { throw Error("Invalid or unsupported REST proxy"); }

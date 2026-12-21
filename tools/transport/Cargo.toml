@@ -1,0 +1,18 @@
+[package]
+name = "vaidcord-transport"
+version = "1.0.0-rc.1"
+edition = "2024"
+license = "MIT"
+description = "VaidCord local REST transport for Shadowsocks and scoped DNS"
+
+[dependencies]
+tokio = { version = "1", features = ["rt","net","io-util","macros","time","io-std"] }
+shadowsocks = {version="=1.24.0",default-features=false,features=["aead-cipher"]}
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.3"
+once_cell = { version="1", features=["std"] }
+hickory-resolver = {version="0.25",default-features=false,features=["tokio"]}
+
+[profile.dev]
+debug = 0

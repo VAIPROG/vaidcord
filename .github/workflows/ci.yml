@@ -180,6 +180,10 @@ jobs:
           python-version: "3.12"
       - working-directory: vaidcord-ts
         run: bun install --frozen-lockfile
+      - working-directory: tools/transport
+        run: |
+          cargo fmt --check
+          cargo build --locked --bins --examples
       - working-directory: mockcord
         run: |
           cargo fmt --check
@@ -201,6 +205,7 @@ jobs:
           uv run --no-sync python ../mockcord/tests/webhooks.py
           uv run --no-sync python ../mockcord/tests/extended.py
           uv run --no-sync python ../mockcord/tests/socks.py
+          uv run --no-sync python ../mockcord/tests/network.py
           bun test ../mockcord/tests/runner.test.js
       - working-directory: vaidcord-ts
         run: |

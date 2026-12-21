@@ -6,11 +6,12 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 )
 
 // SOCKS4 CONNECT uses a locally resolved IPv4 address and an empty USERID.
-func socks4Dialer(proxy string) func(context.Context, string, string) (net.Conn, error) {
+func socks4Dialer(proxy string, remote bool) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, _ string, target string) (net.Conn, error) {
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
@@ -22,9 +23,18 @@ func socks4Dialer(proxy string) func(context.Context, string, string) (net.Conn,
 		if err != nil {
 			return nil, err
 		}
-		ips, err := net.DefaultResolver.LookupIP(ctx, "ip4", host)
-		if err != nil || len(ips) == 0 {
-			return nil, errors.New("SOCKS4 requires IPv4")
+		req := []byte{4, 1, byte(port >> 8), byte(port), 0, 0, 0, 1, 0}
+		if remote && net.ParseIP(host) == nil {
+			if len(host) > 255 || strings.ContainsRune(host, 0) {
+				return nil, errors.New("invalid SOCKS4a hostname")
+			}
+			req = append(append(req, host...), 0)
+		} else {
+			ips, err := net.DefaultResolver.LookupIP(ctx, "ip4", host)
+			if err != nil || len(ips) == 0 {
+				return nil, errors.New("SOCKS4 requires IPv4")
+			}
+			copy(req[4:8], ips[0].To4())
 		}
 		conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", proxy)
 		if err != nil {
@@ -34,8 +44,7 @@ func socks4Dialer(proxy string) func(context.Context, string, string) (net.Conn,
 		defer stop()
 		deadline, _ := ctx.Deadline()
 		conn.SetDeadline(deadline)
-		req := []byte{4, 1, byte(port >> 8), byte(port), 0, 0, 0, 0, 0}
-		copy(req[4:8], ips[0].To4())
+
 		var reply [8]byte
 		if _, err = conn.Write(req); err == nil {
 			_, err = io.ReadFull(conn, reply[:])

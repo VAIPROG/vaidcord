@@ -23,6 +23,7 @@
     "resources.gen.ts",
     "rest.ts",
     "socks.ts",
+    "network.ts",
     "webhooks.ts"
   ],
   "publishConfig": {

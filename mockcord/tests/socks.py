@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from vaidcord.api_client import APIClient
+from vaidcord.network import socks5_proxy
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,13 +35,17 @@ async def main():
                     writer.write(bytes([0, 91]) + bytes(6))
                     await writer.drain()
                     return
-                assert data == bytes([1, 31, 144, 127, 0, 0, 1, 0])
+                if data[3:6] == bytes(3):
+                    assert data[6] and await read(16) == b"fixture.invalid\0"
+                    version = "4a"
+                else:
+                    assert data == bytes([1, 31, 144, 127, 0, 0, 1, 0])
                 writer.write(bytes([0, 90]) + bytes(6))
             else:
                 assert version == 5
                 assert 2 in await read((await read(1))[0])
                 writer.write(bytes([5, 2]))
-                assert await read(11) == b"\x01\x04test\x04pass"
+                assert await read(11) == b"\x01\x04test\x04p@:/"
                 writer.write(bytes([1, 0]))
                 assert await read(5) == bytes([5, 1, 0, 3, 15])
                 assert await read(17) == b"fixture.invalid\x1f\x90"
@@ -83,11 +88,14 @@ async def main():
             else:
                 for scheme, host in [
                     ("socks4://", "127.0.0.1"),
-                    ("socks5://test:pass@", "fixture.invalid"),
+                    ("socks4a://", "fixture.invalid"),
+                    ("socks5", "fixture.invalid"),
                 ]:
                     client = APIClient(
                         "local",
-                        proxy=scheme + "127.0.0.1:" + port,
+                        proxy=socks5_proxy("127.0.0.1", int(port), "test", "p@:/")
+                        if scheme == "socks5"
+                        else scheme + "127.0.0.1:" + port,
                         base_url=f"http://{host}:8080/api",
                         max_attempts=1,
                     )
@@ -109,9 +117,9 @@ async def main():
                     raise AssertionError("Rejected CONNECT succeeded")
                 finally:
                     await client.close()
-            assert seen[:2] == [4, 5] and set(seen[2:]) == {"denied"}, seen
+            assert seen[:3] == [4, "4a", 5] and set(seen[3:]) == {"denied"}, seen
             assert not errors and not direct, (errors, direct)
-            print(name, "SOCKS4 and authenticated SOCKS5 OK", flush=True)
+            print(name, "SOCKS4, SOCKS4a and authenticated SOCKS5 OK", flush=True)
 
 
 asyncio.run(main())

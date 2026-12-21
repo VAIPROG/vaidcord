@@ -35,7 +35,7 @@ class TransportSession:
         session_closer: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._config = config
-        self.socks = urlsplit(config.proxy or "").scheme in {"socks4", "socks5", "socks5h"}
+        self.socks = urlsplit(config.proxy or "").scheme in {"socks4", "socks4a", "socks5", "socks5h"}
         if self.socks and (session_provider or session_closer or config.proxy_auth):
             raise ValueError("SOCKS requires an SDK-owned session and URL credentials")
         self._session: ClientSession | None = None
@@ -60,12 +60,12 @@ class TransportSession:
         if not self.socks:
             return TCPConnector(limit=self._config.connector_limit)
         url = urlsplit(self._config.proxy or "")
-        v4 = url.scheme == "socks4"
+        v4 = url.scheme in {"socks4", "socks4a"}
         if not url.hostname or not url.port or (v4 and url.username is not None):
             raise ValueError("Invalid SOCKS proxy")
         return ProxyConnector(
             proxy_type=ProxyType.SOCKS4 if v4 else ProxyType.SOCKS5,
-            host=url.hostname, port=url.port, rdns=not v4,
+            host=url.hostname, port=url.port, rdns=url.scheme != "socks4",
             username=unquote(url.username) if url.username else None,
             password=unquote(url.password) if url.password else None,
             limit=self._config.connector_limit,
