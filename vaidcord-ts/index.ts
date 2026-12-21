@@ -1,3 +1,6 @@
+import { IdentifyQueue, ShardGroup, type SessionStartLimit } from "./shards";
+import { Router } from "./router";
+export { IdentifyQueue, ShardGroup, Router, type SessionStartLimit };
 export { socks5Proxy, withNetwork, type NetworkOptions } from "./network";
 export { Form, messageGuard, type MessageMiddleware } from "./conversation";
 import { WebhookClient, invitePath, readTargets, snowflake, targetsForm } from "./webhooks";
@@ -146,6 +149,21 @@ export class Client {
     return new Gateway({ ...options, mode: this.#mode, token: this.#token, localBotId: this.#mode === "MOCK" ? this.#token.split("-")[1] : undefined });
   }
 
+  /** Discover the recommended shard count and share one IDENTIFY budget. */
+  async shards({ count, routers = [], ...options }: Pick<GatewayOptions, "intents" | "onError"> & {
+    count?: number; routers?: readonly Router[];
+  }) {
+    const info = await this.rest.getBotGateway();
+    const total = count ?? info?.shards;
+    if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 1 || !info?.session_start_limit)
+      throw new Error("Invalid Gateway shard metadata");
+    const queue = new IdentifyQueue(info.session_start_limit as SessionStartLimit);
+    if (total > queue.remaining) throw new Error("Insufficient Discord session starts for this shard group");
+    const shards = Array.from({length: total}, (_, id) =>
+      this.gateway({...options, shard: [id, total], queue}).include(...routers));
+    return new ShardGroup(shards, queue);
+  }
+
   async #messages<T>(channel: string, method: "GET" | "PATCH" | "POST" | "DELETE", content?: string | MessagePayload, id?: string): Promise<T> {
     if (!/^[0-9]+$/.test(channel)) throw new Error("Invalid channel ID");
     if (id !== undefined && !/^[0-9]+$/.test(id)) throw new Error("Invalid message ID");
@@ -189,7 +207,7 @@ export class Client {
       body: body instanceof FormData ? body : JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
-    }));
+    }), method);
     if (!res.ok) throw new Error("Message request failed with status " + res.status);
     if (csv) return await res.text() as T;
     if (png) {

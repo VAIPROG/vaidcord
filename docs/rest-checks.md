@@ -91,3 +91,9 @@ combined wait budget of ten seconds. It reads Discord's `retry_after` in seconds
 and falls back to the numeric Retry-After header. It reports an error if the
 delay is invalid or exceeds the budget. Treat an interrupted non-idempotent
 request as uncertain and check its outcome before reissuing it.
+
+Bun also retries GET on transport failures and HTTP 500, 502, 503 or 504.
+It waits 250 ms then 500 ms unless the server supplies a numeric Retry-After.
+These retries share the three-attempt maximum and ten-second wait budget
+with 429 handling. A cancelled request stops immediately. A failed POST
+does not get replayed after a lost connection or 5xx response.

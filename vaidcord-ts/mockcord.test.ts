@@ -56,12 +56,12 @@ test("guest fixtures and message lifecycle stay in their channel", async () => {
   expect(await api.listMessages("123")).toEqual(before);
 });
 
-test("a single HTTP failure leaves control requests usable", async () => {
+test("a transient GET retries while control requests remain usable", async () => {
   const mock = new MockCord();
   await mock.httpError(503);
   try {
     await mock.events();
-    await expect(mock.api.listMessages("123")).rejects.toThrow("503");
+    await expect(mock.api.listMessages("123")).resolves.toBeArray();
     await mock.api.listMessages("123");
     expect((await mock.events()).some(e => e.type === "REST" && e.data.injected)).toBe(true);
   } finally {

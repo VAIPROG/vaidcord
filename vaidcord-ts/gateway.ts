@@ -1,3 +1,5 @@
+import type { IdentifyQueue } from "./shards";
+import type { Router } from "./router";
 import { runMessage, type MessageMiddleware } from "./conversation";
 import { Intents, type IntentName } from "./intents";
 import type { DispatchMap, DispatchName } from "./dispatch";
@@ -7,6 +9,7 @@ export interface GatewayOptions {
   token?: string;
   localBotId?: string;
   intents: number | readonly IntentName[];
+  queue?: IdentifyQueue;
   shard?: [number, number];
   onError?: (error: unknown) => void;
 }
@@ -19,6 +22,11 @@ const discord = "wss://gateway.discord.gg/";
 /** Discord Gateway v10, uncompressed JSON. Each instance owns one session. */
 export class Gateway {
   #middleware: MessageMiddleware[] = [];
+
+  include(...routers: Router[]) {
+    for (const router of routers) router.mount(this);
+    return this;
+  }
 
   use(...layers: MessageMiddleware[]) {
     this.#middleware = [...this.#middleware, ...layers];
@@ -42,10 +50,10 @@ export class Gateway {
     const { mode = "MOCK", token, shard } = options;
     const intents = typeof options.intents === "number" ? options.intents : Intents.select(...options.intents);
     if (!Number.isSafeInteger(intents) || intents < 0) throw new RangeError("Invalid intents");
-    if (shard && (!shard.every(Number.isSafeInteger) || shard[0] < 0 || shard[0] >= shard[1]))
+    if (shard && (shard.length !== 2 || !shard.every(Number.isSafeInteger) || shard[0] < 0 || shard[0] >= shard[1]))
       throw new RangeError("Invalid shard");
     if (mode !== "MOCK" && (mode !== "PROD" || !token?.trim())) throw new Error("Expected MOCK or PROD with a token");
-    this.#options = { intents, shard, onError: options.onError };
+    this.#options = { intents, shard, queue: options.queue, onError: options.onError };
     this.#base = mode === "MOCK" ? local : discord;
     const id = options.localBotId;
     if (id !== undefined && !/^[1-9][0-9]{0,19}$/.test(id)) throw new TypeError("Invalid local bot ID");
@@ -111,21 +119,24 @@ export class Gateway {
   #connect(): Promise<number> {
     const url = new URL(this.#resumeUrl ?? this.#base);
     url.search = "v=10&encoding=json";
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
+      const pending = new AbortController();
       const ws = this.#socket = new WebSocket(url.href);
       let heartbeat: ReturnType<typeof setTimeout> | undefined;
       let waiting = false, finished = false;
-      const deadline = setTimeout(() => finish(4000), 30000);
-      const finish = (code: number) => {
+      let deadline = setTimeout(() => finish(4000), 30000);
+      const finish = (code: number, failure?: unknown) => {
         if (finished) return;
         finished = true;
+        pending.abort();
         clearTimeout(deadline);
         clearTimeout(heartbeat);
         this.#ready = false;
         this.#socket = undefined;
         ws.onmessage = ws.onclose = ws.onerror = null;
         if (ws.readyState < 2) ws.close(4000);
-        resolve(code);
+        if (failure) reject(failure);
+        else resolve(code);
       };
       const send = (op: number, d: unknown) => {
         if (ws.readyState !== WebSocket.OPEN) return finish(4000);
@@ -152,9 +163,19 @@ export class Gateway {
             if (this.#session && this.#sequence !== null) {
               send(6, { token: this.#token, session_id: this.#session, seq: this.#sequence });
             } else {
-              this.#identified = Date.now();
-              send(2, { token: this.#token, intents: this.#options.intents, shard: this.#options.shard,
-                properties: { os: process.platform, browser: "vaidcord", device: "vaidcord" } });
+              const identify = () => {
+                if (finished || ws.readyState !== WebSocket.OPEN) return false;
+                this.#identified = Date.now();
+                send(2, { token: this.#token, intents: this.#options.intents, shard: this.#options.shard,
+                  properties: { os: process.platform, browser: "vaidcord", device: "vaidcord" } });
+                clearTimeout(deadline);
+                deadline = setTimeout(() => finish(4000), 30000);
+              };
+              if (this.#options.queue) {
+                clearTimeout(deadline);
+                void this.#options.queue.identify(this.#options.shard?.[0] ?? 0, pending.signal, identify)
+                  .catch(error => finish(4000, error));
+              } else identify();
             }
             break;
           }

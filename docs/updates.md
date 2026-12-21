@@ -45,8 +45,8 @@ members also requires the Guild Members intent. Handle errors with the
 
 Each Bun Gateway runs one JSON WebSocket. It handles Hello, Identify,
 heartbeats, ACKs, reconnect requests, invalid sessions and resume.
-Use `shard: [index, total]` for one shard. The caller coordinates multiple
-shards and Discord's session-start limits. Compression, ETF and Discord voice
+Use `shard: [index, total]` for one shard or `await client.shards(...)` for a group.
+Compression, ETF and Discord voice
 are outside this implementation. Async callbacks can overlap.
 
 [Dispatch inventory](../tools/COVERAGE.md#gateway) counts named events.
@@ -96,3 +96,39 @@ An empty string is a supplied value. A missing content key leaves the old
 text untouched. Register both update handlers if your cache needs complete
 and partial edits. Malformed events that fail both decoders retain their
 raw payload in `Event::Unknown`. Avoid logging raw events containing secrets.
+
+## Run a modular bot on Bun
+
+Start MockCord, run `bun vaidcord-ts/examples/shard_cafe/main.ts` and type
+`!order cocoa` in #general. [The menu module](../vaidcord-ts/examples/shard_cafe/menu.ts)
+handles commands. [The launcher](../vaidcord-ts/examples/shard_cafe/main.ts)
+connects it to every shard.
+
+```ts
+import { Client, Router, messageGuard } from "vaidcord";
+
+const api = new Client("MOCK");
+const help = new Router()
+  .use(messageGuard({ channels: ["123"] }))
+  .command("!help", message => api.sendMessage(message.channel_id!, "Try !menu"));
+const group = await api.shards({
+  intents: ["guilds", "guildMessages", "messageContent"],
+  routers: [help],
+});
+process.once("SIGINT", () => group.stop());
+await group.start();
+```
+
+Commands match the first word exactly and skip bots. The second argument
+contains the remaining text. Router middleware wraps the module once per
+message. For a single Gateway, call `gateway.include(help)` or keep the
+cleanup function returned by `help.mount(gateway)`.
+
+Use one group per token in one process. The client reads `/gateway/bot`
+and uses the recommended shard count unless you pass `count`. It refuses
+to start if the available session budget is too small. Each IDENTIFY uses
+one start and waits five seconds after the previous start in the same
+`shard_id % max_concurrency` bucket. RESUME uses no starts. The queue
+applies the advertised reset once. Recreate the group for fresh limits
+after exhaustion. A fatal close stops the whole group. Separate processes
+need an external coordinator. MockCord advertises a single shard.

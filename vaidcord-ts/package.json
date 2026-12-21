@@ -22,6 +22,8 @@
     "intents.ts",
     "resources.gen.ts",
     "rest.ts",
+    "router.ts",
+    "shards.ts",
     "socks.ts",
     "network.ts",
     "webhooks.ts"
