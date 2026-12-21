@@ -20,7 +20,7 @@ Live examples read DISCORD_BOT_TOKEN. Use a test guild.
 | [owner-only-command](owner-only-command/) | Inject the owner ID into an admin router | Offline | `go run ./examples/owner-only-command` |
 | [route-chat-commands](route-chat-commands/) | Filter messages by prefix | Offline | `go run ./examples/route-chat-commands` |
 | [trace-middleware](trace-middleware/) | Inspect middleware execution order | Offline | `go run ./examples/trace-middleware` |
-| [inspect-voice-transport](inspect-voice-transport/) | Inspect transport and packet encryption | Offline | `go run ./examples/inspect-voice-transport` |
+| [inspect-voice-transport](inspect-voice-transport/) | Inspect transport and packet encryption | Offline | `go run -tags voice ./examples/inspect-voice-transport` |
 | [verify-webhooks](verify-webhooks/) | Verify webhook and invite requests | Recorder | `(cd ../vaidcord-py && uv run --extra dev python ../mockcord/tests/webhooks.py)` |
 | [mod-desk](mod-desk/) | Open reports and enforce staff checks | Shared | `go run ./examples/mod-desk` |
 | [bot-club](bot-club/) | Track per-user scores, loans, votes and tasks | Shared | `go run ./examples/bot-club` |

@@ -44,7 +44,7 @@ async fn check_call() {
         let playback = vaidcord::voice::broadcast(&mut calls, &mut track);
         tokio::pin!(playback);
         let reply = tokio::select! {
-            r = input.recv_pcm() => r.unwrap().unwrap(),
+            r = input.recv_from(40) => r.unwrap().unwrap(),
             _ = &mut playback => panic!("expected a reply during playback"),
         };
         assert_eq!(reply.user_id, Some(40));

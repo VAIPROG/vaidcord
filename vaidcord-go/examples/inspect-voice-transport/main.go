@@ -8,6 +8,8 @@
 //
 // for every _rtpsize encryption mode, plus IP discovery packets and RTP
 // parsing, entirely offline.
+//go:build voice
+
 package main
 
 import (

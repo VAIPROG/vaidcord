@@ -1,4 +1,4 @@
-export { playRadio, type RadioOptions } from "./radio";
+export { listenRadio, playRadio, type RadioOptions } from "./radio";
 import { IdentifyQueue, ShardGroup, type SessionStartLimit } from "./shards";
 import { Router } from "./router";
 export { IdentifyQueue, ShardGroup, Router, type SessionStartLimit };
@@ -198,7 +198,10 @@ export class Client {
     if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
     if (event !== undefined) headers.set("X-GitHub-Event", event);
     if (this.#proxy?.startsWith("socks") && !this.#socks) {
-      this.#socks = (await import("./socks")).socksTransport(new URL(this.#proxy));
+      const transport = await import("./socks").catch(() => {
+        throw Error("SOCKS requires bun add socks@^2.8.7 undici@^7");
+      });
+      this.#socks = transport.socksTransport(new URL(this.#proxy));
     }
     const send = this.#socks ?? fetch;
     const res = await withRateLimitRetry(() => send(this.#base + path, {

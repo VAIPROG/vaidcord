@@ -1,4 +1,4 @@
-//! Playback-only DAVE worker. No Discord connection unless --live is explicit.
+//! Duplex-capable DAVE worker. No Discord connection unless --live is explicit.
 #[path = "chime.inc"]
 mod chime;
 use std::{collections::HashSet, env, time::Duration};
@@ -25,12 +25,29 @@ fn targets(value: &str) -> Result<Vec<(u64, u64)>, Error> {
         .collect()
 }
 
-async fn run(mut source: impl AudioSource, live: bool) -> Result<(), Box<dyn std::error::Error>> {
+async fn write_pcm(samples: &[i16]) -> Result<(), Error> {
+    use tokio::io::AsyncWriteExt;
+    let bytes: Vec<_> = samples.iter().flat_map(|x| x.to_le_bytes()).collect();
+    let mut out = tokio::io::stdout();
+    out.write_all(&bytes)
+        .await
+        .map_err(|e| Error::Voice(e.to_string()))?;
+    out.flush().await.map_err(|e| Error::Voice(e.to_string()))
+}
+async fn run(
+    mut source: impl AudioSource,
+    live: bool,
+    listen: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     if !live {
         let mut decoder = Decoder::new()?;
         let mut frames = 0;
         while let Some(opus) = source.next_frame().await? {
-            if decoder.decode(Some(&opus), false)?.len() != 1920 {
+            let samples = decoder.decode(Some(&opus), false)?;
+            if listen {
+                write_pcm(&samples).await?;
+            }
+            if samples.len() != 1920 {
                 return Err("invalid Opus frame".into());
             }
             frames += 1;
@@ -38,10 +55,24 @@ async fn run(mut source: impl AudioSource, live: bool) -> Result<(), Box<dyn std
         if frames == 0 {
             return Err("empty source".into());
         }
-        println!("Offline: {frames} Opus frames verified.");
+        if !listen {
+            println!("Offline: {frames} Opus frames verified.");
+        }
         return Ok(());
     }
     let rooms = targets(&env::var("VAIDCORD_VOICE_TARGETS")?)?;
+    let speaker = if listen {
+        if rooms.len() != 1 {
+            return Err("listen needs exactly one guild".into());
+        }
+        let id = env::var("VAIDCORD_LISTEN_USER_ID")?.parse::<u64>()?;
+        if id == 0 {
+            return Err("invalid speaker".into());
+        }
+        Some(id)
+    } else {
+        None
+    };
     let config = Config::for_mode("PROD", &env::var("DISCORD_BOT_TOKEN")?)?;
     let mut gateway = GatewayClient::new(Client::new(config))
         .connect(Intents::GUILDS | Intents::GUILD_VOICE_STATES)
@@ -67,6 +98,11 @@ async fn run(mut source: impl AudioSource, live: bool) -> Result<(), Box<dyn std
         .flatten()
         .ok_or_else(|| Error::Voice("Gateway READY failed".into()))?;
         for (guild, channel) in rooms {
+            if listen {
+                calls.push(gateway.join_listener(guild, channel, user).await?);
+                eprintln!("Listening self-muted for five seconds. Speak now.");
+                continue;
+            }
             let call = gateway.join_voice(guild, channel, user, false).await?;
             println!(
                 "Joined {guild}:{channel} self-deafened, {}, DAVE v1",
@@ -83,8 +119,30 @@ async fn run(mut source: impl AudioSource, live: bool) -> Result<(), Box<dyn std
                     break;
                 }
             }
-            Err(Error::Voice("Gateway disconnected during playback".into()))
+            Err(Error::Voice(
+                "Gateway disconnected during voice session".into(),
+            ))
         };
+        if let Some(id) = speaker {
+            let mut input = calls[0]
+                .take_input()
+                .ok_or_else(|| Error::Voice("missing input".into()))?;
+            let deadline = tokio::time::sleep(Duration::from_secs(5));
+            tokio::pin!(deadline, watch);
+            let mut count = 0;
+            loop {
+                tokio::select! {
+                    biased;
+                    _=&mut deadline=>return Ok(count),
+                    closed=&mut watch=>return closed,
+                    frame=input.recv_from(id)=>{
+                        let frame=frame?.ok_or_else(||Error::Voice("voice input closed".into()))?;
+                        write_pcm(&frame.samples).await?;
+                        count+=1;
+                    }
+                }
+            }
+        }
         tokio::select! {
             sent=voice::broadcast(&mut calls,&mut source)=>sent,
             closed=watch=>closed,
@@ -101,6 +159,10 @@ async fn run(mut source: impl AudioSource, live: bool) -> Result<(), Box<dyn std
     handle.shutdown().await;
     let sent = result?;
     cleanup?;
+    if listen {
+        eprintln!("Received {sent} frames.");
+        return Ok(());
+    }
     if sent == 0 {
         return Err("empty source".into());
     }
@@ -110,18 +172,24 @@ async fn run(mut source: impl AudioSource, live: bool) -> Result<(), Box<dyn std
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut live = false;
+    let mut listen = false;
     let mut pcm = false;
     for arg in env::args().skip(1) {
         match arg.as_str() {
+            "--listen" => listen = true,
             "--live" => live = true,
             "--pcm" => pcm = true,
-            _ => return Err("usage: vaidcord-radio [--live] [--pcm]".into()),
+            _ => return Err("usage: vaidcord-radio [--live] [--pcm | --listen]".into()),
         }
     }
+    use std::io::IsTerminal;
+    if listen && (pcm || std::io::stdout().is_terminal()) {
+        return Err("pipe --listen to a PCM consumer, without --pcm".into());
+    }
     if pcm {
-        run(PcmSource::new(tokio::io::stdin())?, live).await
+        run(PcmSource::new(tokio::io::stdin())?, live, listen).await
     } else {
-        run(chime::chime()?, live).await
+        run(chime::chime()?, live, listen).await
     }
 }
 #[test]

@@ -107,6 +107,8 @@ unknown fields.
 
 ### Voice calls and transport
 
+Use `voice-transport` for packet crypto, `voice` for DAVE calls and `proxy` for SOCKS and the native network helper.
+
 The `voice` module mirrors `vaidcord-py/src/vaidcord/voice/` and is verified
 wire-compatible (byte-for-byte known-answer tests generated from the Python
 implementation):

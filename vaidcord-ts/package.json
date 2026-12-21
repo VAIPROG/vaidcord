@@ -32,7 +32,15 @@
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
+  "peerDependencies": {
+    "socks": "^2.8.7",
+    "undici": "^7"
+  },
+  "peerDependenciesMeta": {
+    "socks": {"optional": true},
+    "undici": {"optional": true}
+  },
+  "devDependencies": {
     "socks": "^2.8.7",
     "undici": "^7"
   }

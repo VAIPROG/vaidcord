@@ -73,6 +73,10 @@ export class Gateway {
   }
 
   /** Set the voice icon or leave with channelId=null. Media needs a voice worker. */
+  setVoiceMuted(guildId: string, channelId: string, mute: boolean, deaf: boolean) {
+    this.updateVoiceState(guildId, channelId, {mute, deaf});
+  }
+
   updateVoiceState(guildId: string, channelId: string | null, {mute = false, deaf = true} = {}) {
     if (!this.#ready || this.#socket?.readyState !== WebSocket.OPEN) throw Error("Gateway is not ready");
     if (!/^[1-9]\d*$/.test(guildId) || (channelId !== null && !/^[1-9]\d*$/.test(channelId)))

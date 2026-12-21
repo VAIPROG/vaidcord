@@ -67,7 +67,7 @@ jobs:
       - run: bash ../.github/scripts/pack-bun.sh
       - name: Publish the tested archive using OIDC or a bootstrap token
         env:
-          STAGE_ONLY: ${{ inputs.stage_only }}
+          STAGE_ONLY: ${{ github.event_name == 'push' || inputs.stage_only }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [[ -n "$NODE_AUTH_TOKEN" ]]; then
@@ -81,7 +81,7 @@ jobs:
             npm publish "$ARCHIVE" --ignore-scripts --access public --provenance --tag "$DIST_TAG"
           fi
       - name: Attach npm archive to GitHub release
-        if: inputs.stage_only != true
+        if: github.event_name == 'workflow_dispatch' && inputs.stage_only != true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

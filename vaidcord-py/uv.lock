@@ -1310,12 +1310,12 @@ version = "1.0.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
-    { name = "aiohttp-socks" },
     { name = "typing-extensions" },
 ]
 
 [package.optional-dependencies]
 all = [
+    { name = "aiohttp-socks" },
     { name = "asyncpg" },
     { name = "cryptography" },
     { name = "davey" },
@@ -1325,6 +1325,7 @@ all = [
     { name = "redis" },
 ]
 dev = [
+    { name = "aiohttp-socks" },
     { name = "cryptography" },
     { name = "flake8" },
     { name = "mypy" },
@@ -1352,6 +1353,9 @@ mongo = [
 postgres = [
     { name = "asyncpg" },
 ]
+proxy = [
+    { name = "aiohttp-socks" },
+]
 redis = [
     { name = "redis" },
 ]
@@ -1376,7 +1380,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.9.0" },
-    { name = "aiohttp-socks", specifier = ">=0.10.1,<1" },
+    { name = "aiohttp-socks", marker = "extra == 'all'", specifier = ">=0.10.1,<1" },
+    { name = "aiohttp-socks", marker = "extra == 'dev'", specifier = ">=0.10.1,<1" },
+    { name = "aiohttp-socks", marker = "extra == 'proxy'", specifier = ">=0.10.1,<1" },
     { name = "asyncpg", marker = "extra == 'all'", specifier = ">=0.30.0" },
     { name = "asyncpg", marker = "extra == 'fsm-backends'", specifier = ">=0.30.0" },
     { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.30.0" },
@@ -1409,7 +1415,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.10.0" },
     { name = "wemake-python-styleguide", marker = "extra == 'dev'", specifier = ">=0.19.2" },
 ]
-provides-extras = ["examples", "dev", "mongo", "redis", "postgres", "fsm-backends", "voice", "all"]
+provides-extras = ["examples", "proxy", "dev", "mongo", "redis", "postgres", "fsm-backends", "voice", "all"]
 
 [package.metadata.requires-dev]
 dev = [

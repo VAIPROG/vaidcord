@@ -58,8 +58,32 @@ impl GatewayConnection {
         user: u64,
         listen: bool,
     ) -> Result<VoiceCall, Error> {
+        self.join_with_state(guild, channel, user, listen, false)
+            .await
+    }
+
+    /// Join self-muted with input enabled from the first Gateway update.
+    pub async fn join_listener(
+        &mut self,
+        guild: u64,
+        channel: u64,
+        user: u64,
+    ) -> Result<VoiceCall, Error> {
+        self.join_with_state(guild, channel, user, true, true).await
+    }
+
+    async fn join_with_state(
+        &mut self,
+        guild: u64,
+        channel: u64,
+        user: u64,
+        listen: bool,
+        mute: bool,
+    ) -> Result<VoiceCall, Error> {
         let handle = self.handle();
-        handle.send(state(guild, Some(channel), !listen)).await?;
+        handle
+            .update_voice_state(guild, Some(channel), mute, !listen)
+            .await?;
         let membership = Membership {
             handle: Some(handle),
             guild,
@@ -143,6 +167,8 @@ impl Drop for Speaking {
 
 /// A connected voice channel. Explicitly disconnect before shutting down the gateway.
 pub struct VoiceCall {
+    channel: u64,
+    deaf: bool,
     membership: Membership,
     commands: mpsc::Sender<Command>,
     incoming: Option<VoiceInput>,
@@ -244,6 +270,8 @@ impl VoiceCall {
             }
         });
         Ok(Self {
+            channel,
+            deaf: !listen,
             membership,
             commands,
             incoming: listen.then(|| VoiceInput::new(incoming, counters.clone())),
@@ -251,6 +279,15 @@ impl VoiceCall {
             task: Some(task),
             mode: mode.into(),
         })
+    }
+    /// Send Gateway self-mute without changing the input setting. Pause playback separately.
+    pub async fn set_muted(&self, muted: bool) -> Result<(), Error> {
+        self.membership
+            .handle
+            .as_ref()
+            .ok_or_else(|| error("disconnected"))?
+            .update_voice_state(self.membership.guild, Some(self.channel), muted, self.deaf)
+            .await
     }
     pub fn mode(&self) -> &str {
         &self.mode

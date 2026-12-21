@@ -50,7 +50,7 @@ bash ../.github/scripts/pack-bun.sh
 npm stage publish ./vaidcord-1.0.0-rc.1.tgz --tag next --access public --ignore-scripts
 ```
 
-Use either local or workflow staging. A tag push or manual run with
+Tag pushes also stage for approval. Only a manual run with
 `stage_only` disabled performs direct publication and requires direct
 publish permission. Keep the stable dist-tag unchanged during RC testing.
 
@@ -72,3 +72,12 @@ bun add vaidcord@1.0.0-rc.1
 
 MockCord remains a separate local Rust executable. The npm tarball includes
 the TypeScript client for Bun 1.4.4+ and no server binary.
+
+## Optional native tools
+
+The Rust SDK release includes the feature-gated radio binary. Install it
+after publication with `cargo install --locked vaidcord --version 1.0.0-rc.1 --features voice --bin vaidcord-radio`.
+The separate `transport-v1.0.0-rc.1` tag publishes `tools/transport` to
+crates.io from a commit on main using the cargo environment. Check that
+the registry token can create that crate. After publication use
+`cargo install --locked vaidcord-transport --version 1.0.0-rc.1`.

@@ -77,11 +77,23 @@ impl VoiceInput {
     pub async fn recv(&mut self) -> Option<ReceivedFrame> {
         self.rx.recv().await
     }
+    /// Consume the stream, discarding other speakers before decoding.
+    pub async fn recv_from(&mut self, user: u64) -> Result<Option<PcmFrame>, Error> {
+        while let Some(frame) = self.recv().await {
+            if frame.user_id == Some(user) {
+                return self.decode(frame);
+            }
+        }
+        Ok(None)
+    }
     /// Decode in arrival order. Keep one decoder per stream, resetting on reassignment.
     pub async fn recv_pcm(&mut self) -> Result<Option<PcmFrame>, Error> {
         let Some(frame) = self.recv().await else {
             return Ok(None);
         };
+        self.decode(frame)
+    }
+    fn decode(&mut self, frame: ReceivedFrame) -> Result<Option<PcmFrame>, Error> {
         self.tick = self.tick.wrapping_add(1);
         if self.decoders.len() >= 128
             && !self.decoders.contains_key(&frame.ssrc)

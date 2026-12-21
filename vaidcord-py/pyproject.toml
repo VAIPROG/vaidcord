@@ -23,7 +23,6 @@ classifiers = [
 ]
 dependencies = [
     "aiohttp>=3.9.0",
-    "aiohttp-socks>=0.10.1,<1",
     "typing-extensions>=4.10.0",
 ]
 
@@ -35,7 +34,9 @@ Documentation = "https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/docs"
 
 [project.optional-dependencies]
 examples = ["emoji>=2.14,<3", "humanize>=4.12,<5", "python-slugify>=8,<9", "rapidfuzz>=3.12,<4"]
+proxy = ["aiohttp-socks>=0.10.1,<1"]
 dev = [
+    "aiohttp-socks>=0.10.1,<1",
     "ruff>=0.5.0",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
@@ -68,6 +69,7 @@ voice = [
     "opuslib>=3.0.1",
 ]
 all = [
+    "aiohttp-socks>=0.10.1,<1",
     "davey>=0.2.1,<0.3",
     "pymongo>=4.9.0",
     "redis>=7.0.0",

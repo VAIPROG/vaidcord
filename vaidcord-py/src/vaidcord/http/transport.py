@@ -17,7 +17,6 @@ from urllib.parse import unquote, urlsplit
 
 import aiohttp
 from aiohttp import ClientSession, TCPConnector
-from aiohttp_socks import ProxyConnector, ProxyType
 
 from vaidcord.metadata import __version__, build_user_agent
 
@@ -63,6 +62,10 @@ class TransportSession:
         v4 = url.scheme in {"socks4", "socks4a"}
         if not url.hostname or not url.port or (v4 and url.username is not None):
             raise ValueError("Invalid SOCKS proxy")
+        try:
+            from aiohttp_socks import ProxyConnector, ProxyType
+        except ImportError as exc:
+            raise RuntimeError("Install vaidcord[proxy] for SOCKS") from exc
         return ProxyConnector(
             proxy_type=ProxyType.SOCKS4 if v4 else ProxyType.SOCKS5,
             host=url.hostname, port=url.port, rdns=url.scheme != "socks4",

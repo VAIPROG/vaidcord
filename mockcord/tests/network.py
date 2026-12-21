@@ -94,7 +94,7 @@ async def main():
             ("go", ["go", "test", "-count=1", "-run", "^TestNativeTransport$"]),
             (
                 "rust",
-                ["cargo", "test", "--locked", "--test", "socks", "native_transport"],
+                ["cargo", "test", "--locked", "--features", "proxy", "--test", "socks", "native_transport"],
             ),
         ]:
             child = await asyncio.create_subprocess_exec(

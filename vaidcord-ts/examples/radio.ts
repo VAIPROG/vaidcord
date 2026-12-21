@@ -1,4 +1,4 @@
-import { playRadio } from "../index";
+import { listenRadio, playRadio } from "../index";
 
 const live = Bun.argv.includes("--live");
 const targets: Record<string, string> = {};
@@ -9,7 +9,14 @@ if (live) {
     targets[guild] = channel;
   }
 }
-console.log(await playRadio({
+if (Bun.argv.includes("--listen")) {
+  if (process.stdout.isTTY || Bun.argv.includes("--pcm")) throw Error("Pipe --listen to a PCM consumer without --pcm");
+  await listenRadio({
+    targets, token: live ? process.env.DISCORD_BOT_TOKEN : undefined,
+    userId: live ? process.env.VAIDCORD_LISTEN_USER_ID ?? "" : "1",
+    onAudio: async chunk => { await Bun.write(Bun.stdout, chunk); },
+  });
+} else console.log(await playRadio({
   targets, token: live ? process.env.DISCORD_BOT_TOKEN : undefined,
   pcm: Bun.argv.includes("--pcm") ? Bun.stdin.stream() : undefined,
 }));

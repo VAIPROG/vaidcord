@@ -987,6 +987,9 @@ fn build_http_client(config: &Config) -> Result<reqwest::Client, &'static str> {
     if let Some(raw) = &config.proxy_url {
         let invalid = "Invalid or unsupported REST proxy";
         let mut url = reqwest::Url::parse(raw).map_err(|_| invalid)?;
+        if !cfg!(feature = "proxy") && url.scheme().starts_with("socks") {
+            return Err("SOCKS requires the proxy feature");
+        }
         if url.scheme() == "socks5" {
             url.set_scheme("socks5h").map_err(|_| invalid)?;
         }

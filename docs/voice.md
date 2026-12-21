@@ -13,7 +13,61 @@
 | DAVE | Native adapter with the voice extra | v1 with the voice feature | No bundled MLS backend |
 
 **TypeScript** can test the [local PCM relay](../vaidcord-ts/mockcord.test.ts) with two WebSockets.
-Bun and Go use the shared native radio worker for DAVE playback.
+Bun and Go use the shared native radio worker for DAVE playback and reception.
+## Hear one speaker
+
+Install only the parts your bot uses. Python needs `vaidcord[voice]`.
+Rust uses `--features voice` for calls or `--features voice-transport`
+for packet encryption alone. Go's low-level voice connection and packet
+crypto require `-tags voice`. The Go Radio and Bun helpers only need the
+[radio worker](#play-radio-in-multiple-guilds) on PATH for DAVE.
+
+Use a private test channel with everyone's consent. The worker joins
+self-muted and receives channel traffic. Only the selected user's decoded
+samples reach stdout. Each invocation listens for five seconds after
+joining one guild. Silence can yield zero bytes. Gaps between packets
+are not filled. The worker writes no files.
+
+Set `DISCORD_BOT_TOKEN` privately. Choose one command after building the
+worker. Omit `--live` to hear two offline notes without any credentials.
+
+```bash
+export VAIDCORD_VOICE_TARGETS='GUILD_ID:CHANNEL_ID'
+export VAIDCORD_LISTEN_USER_ID='YOUR_USER_ID'
+vaidcord-radio --live --listen | ffplay -nodisp -autoexit -f s16le -ar 48000 -ch_layout stereo -
+(cd vaidcord-go && go run ./examples/radio --live --listen) | wc -c
+(cd vaidcord-ts && bun examples/radio.ts --live --listen) | wc -c
+```
+
+For Python, keep the handler synchronous and fast. Move expensive work
+to a bounded queue. Leaving the context stops the receiver.
+
+```python
+async with bot.voice_channel(guild, channel, self_mute=True, self_deaf=False) as call:
+    @call.on_audio(user_id=speaker)
+    def audio(frame):
+        print(frame.sequence, len(frame.pcm or b""))
+
+    await asyncio.sleep(5)
+```
+
+In Rust, use `gateway.join_listener(guild, channel, bot_id).await?` and
+take the input once. Each `input.recv_from(speaker).await?` consumes the
+stream until a matching frame or EOF. Wrap it in a timeout for silence.
+Call `call.disconnect().await?` when finished.
+
+Go accepts an `io.Writer` via `radio.Listen(ctx, speakerID, writer)`.
+Bun supports `await listenRadio({token, targets, userId, onAudio})`.
+Both deliver little-endian signed 16-bit stereo at 48 kHz. Buffer partial
+samples across writes. Keep consuming data to avoid blocking the pipe.
+
+For Gateway self-mute use `await call.set_muted(True)` in Python or
+`call.set_muted(true).await?` in Rust. Go and Bun Gateway clients expose
+`SetVoiceMuted(guild, channel, muted, deaf)` and
+`setVoiceMuted(guild, channel, muted, deaf)`. Pass the current deaf
+setting and use the Gateway that owns the call. Pause local playback
+separately. The radio worker owns its own Gateway.
+
 
 ## Play radio in multiple guilds
 
@@ -119,7 +173,7 @@ files (`libopus-dev` on Debian or Ubuntu). Python's check also needs FFmpeg.
 uv run --locked --extra voice python examples/check_voice_roundtrip.py
 
 # vaidcord-go
-go run ./examples/inspect-voice-transport
+go run -tags voice ./examples/inspect-voice-transport
 
 # vaidcord-rust
 cargo run --locked --features voice --example check_voice_roundtrip

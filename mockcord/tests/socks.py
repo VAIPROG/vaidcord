@@ -75,7 +75,7 @@ async def main():
             ("py", []),
             ("go", ["go", "test", "-count=1", "-run", "^TestSocksREST$"]),
             ("ts", ["bun", "../mockcord/tests/socks.ts"]),
-            ("rust", ["cargo", "test", "--locked", "--test", "socks"]),
+            ("rust", ["cargo", "test", "--locked", "--features", "proxy", "--test", "socks"]),
         ]:
             if sys.argv[1:] and name not in sys.argv[1:]:
                 continue

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import enum
+import inspect
 import logging
 import math
 import struct
@@ -30,7 +31,7 @@ from .models import (
     VoiceState,
 )
 from .player import AudioPlayer
-from .receive import AudioSink, VoiceReceiver, WaveSink
+from .receive import AudioSink, CallbackSink, VoiceFrame, VoiceReceiver, WaveSink
 from .sources import AudioSource
 from .udp import VoiceUDPClient
 
@@ -505,6 +506,33 @@ class VoiceConnection:
     # ------------------------------------------------------------------ #
     # Inbound audio                                                      #
     # ------------------------------------------------------------------ #
+
+    async def set_muted(self, muted: bool = True) -> None:
+        """Change Gateway self-mute while preserving self-deaf. Pause playback separately."""
+        if not self.is_connected or self.state.channel_id is None:
+            raise RuntimeError("Voice is disconnected")
+        await self.bot.runtime.send_payload({"op": 4, "d": {
+            "guild_id": str(self.guild_id), "channel_id": str(self.state.channel_id),
+            "self_mute": muted, "self_deaf": self.state.raw_data.get("self_deaf", False),
+        }})
+
+    def on_audio(self, user_id: int):
+        """Start a synchronous PCM handler for one consenting speaker."""
+        if user_id <= 0:
+            raise ValueError("Expected a speaker ID")
+
+        def register(callback: Callable[[VoiceFrame], None]):
+            if inspect.iscoroutinefunction(callback):
+                raise TypeError("Use a synchronous audio handler")
+
+            def deliver(frame: VoiceFrame) -> None:
+                if frame.user_id == user_id:
+                    callback(frame)
+
+            self.listen(CallbackSink(deliver))
+            return callback
+
+        return register
 
     def listen(self, sink: AudioSink) -> VoiceReceiver:
         """Start receiving audio from the channel into ``sink``."""

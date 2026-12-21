@@ -19,6 +19,7 @@ pub mod bot;
 pub mod client;
 mod extended;
 pub mod config;
+#[cfg(feature = "proxy")]
 pub mod network;
 pub mod dispatcher;
 pub mod error;

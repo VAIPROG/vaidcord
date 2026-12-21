@@ -25,7 +25,7 @@ no server. The [webhook recorder](../../docs/webhooks.md) launches its own clien
 | [route_emoji_votes](route_emoji_votes.rs) | Distinguish normal and super reactions | Offline | `cargo run --locked --example route_emoji_votes` |
 | [route_start_command](route_start_command.rs) | Register a filtered handler | Offline | `cargo run --locked --example route_start_command` |
 | [check_voice_roundtrip](check_voice_roundtrip.rs) | Check two tones offline before optional live playback | Offline | `cargo run --locked --example check_voice_roundtrip --features voice` |
-| [inspect_voice_transport](inspect_voice_transport.rs) | Seal and open a voice packet | Offline | `cargo run --locked --example inspect_voice_transport` |
+| [inspect_voice_transport](inspect_voice_transport.rs) | Seal and open a voice packet | Offline | `cargo run --locked --features voice-transport --example inspect_voice_transport` |
 | [verify_webhooks](verify_webhooks.rs) | Verify webhook and invite requests | Recorder | `(cd ../vaidcord-py && uv run --extra dev python ../mockcord/tests/webhooks.py)` |
 | [mod_desk](mod_desk/) | Resolve reports as a moderator | Shared | `cargo run --locked --example mod_desk` |
 | [bot_club](bot_club/) | Test six commands across two guests | Shared | `cargo run --locked --example bot_club` |

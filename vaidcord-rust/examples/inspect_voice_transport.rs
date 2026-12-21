@@ -5,7 +5,7 @@
 //! Discord's voice UDP socket, for every supported encryption mode, and
 //! shows the IP-discovery packet format plus the SSRC demux receive path.
 //!
-//! Run with `cargo run --example inspect_voice_transport`.
+//! Run with `cargo run --features voice-transport --example inspect_voice_transport`.
 
 use vaidcord::voice::{
     RtpSession, VoiceReceiver, build_ip_discovery_packet, create_voice_box,

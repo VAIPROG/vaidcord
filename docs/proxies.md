@@ -12,6 +12,11 @@ only the proxy origin, without a path, query or fragment.
 | Go | `NewClient(Config{Token: token, ProxyURL: endpoint}, nil)` |
 | TypeScript on Bun | `new Client("PROD", token, "1", {proxyUrl: endpoint})` |
 
+For SOCKS, install `vaidcord[proxy]` in Python, enable the Rust `proxy` feature,
+or run `bun add socks@^2.8.7 undici@^7` in the consuming Bun project. Go uses
+its built-in adapter. HTTP proxies need no extra install. Shadowsocks and
+scoped DNS also require the separate `vaidcord-transport` executable.
+
 ## Choose a protocol
 
 The client resolves the proxy host locally. The DNS column below refers to
