@@ -54,9 +54,14 @@ jobs:
           echo "MOCKCORD_BIN=$GITHUB_WORKSPACE/mockcord/target/debug/mockcord" >> "$GITHUB_ENV"
 
       - name: Install media libraries (ffmpeg, libopus)
+        timeout-minutes: 5
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends ffmpeg libopus0
+          if command -v ffmpeg && dpkg -s libopus0 | grep -q 'Status: install ok installed'; then
+            exit 0
+          fi
+          opts=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+          sudo apt-get "${opts[@]}" update -q
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends ffmpeg libopus0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
@@ -78,7 +83,12 @@ jobs:
         run: uv run --no-sync ruff check src tests examples
 
       - name: Tests (pytest)
-        run: uv run --no-sync python -m pytest -q --cov=vaidcord --cov-precision=2 --cov-fail-under=92.5
+        run: uv run --no-sync python -m pytest -q --cov=vaidcord --cov-precision=2 --cov-fail-under=92.5 --cov-report=term --cov-report=xml:coverage.xml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-python-${{ matrix.python }}
+          path: vaidcord-py/coverage.xml
+          if-no-files-found: error
 
   rust:
     name: Rust (cargo test + clippy)
@@ -163,6 +173,11 @@ jobs:
           go test -race ./...
           go test -race -tags voice -coverprofile=go.cover ./...
           go tool cover -func=go.cover | tail -1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-go
+          path: vaidcord-go/go.cover
+          if-no-files-found: error
 
   mockcord:
     name: MockCord and Bun 1.4.4
@@ -237,6 +252,11 @@ jobs:
           (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply|Room)' .)
           (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
           python3 ../mockcord/tests/fixtures.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-bun
+          path: vaidcord-ts/coverage/lcov.info
+          if-no-files-found: error
 
   npm-package:
     name: Install npm archive on Bun 1.4.4
