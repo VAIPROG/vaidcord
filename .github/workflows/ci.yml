@@ -161,7 +161,8 @@ jobs:
       - name: Tests (race detector)
         run: |
           go test -race ./...
-          go test -race -tags voice ./...
+          go test -race -tags voice -coverprofile=go.cover ./...
+          go tool cover -func=go.cover | tail -1
 
   mockcord:
     name: MockCord and Bun 1.4.4
@@ -223,7 +224,7 @@ jobs:
           pid=$!
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
-          bun test
+          bun test --coverage --coverage-reporter=text --coverage-reporter=lcov
           bun examples/mod_desk/main.ts
           bun examples/bot_club/main.ts
           (cd ../vaidcord-py && uv run --no-sync python -m examples.mod_desk)

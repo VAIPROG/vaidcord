@@ -50,6 +50,8 @@ impl Client {
         }
     }
 
+    /// Custom clients own redirect handling. Use reqwest::redirect::Policy::none()
+    /// to prevent automatic replay of requests to a different destination.
     pub fn with_http_client(config: Config, http: reqwest::Client) -> Self {
         Self {
             config,
@@ -983,7 +985,7 @@ pub(crate) fn encode_path_segment(segment: &str) -> String {
 }
 
 fn build_http_client(config: &Config) -> Result<reqwest::Client, &'static str> {
-    let mut builder = reqwest::Client::builder();
+    let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
     if let Some(raw) = &config.proxy_url {
         let invalid = "Invalid or unsupported REST proxy";
         let mut url = reqwest::Url::parse(raw).map_err(|_| invalid)?;

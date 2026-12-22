@@ -11,6 +11,8 @@
 //! * Typed [`Intents`], op 3 presence updates and op 8 guild-member requests
 //!   through a cloneable [`GatewayHandle`].
 
+mod heartbeat;
+use heartbeat::HeartbeatAck;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
@@ -562,7 +564,7 @@ impl GatewayRunner {
         let (mut sink, mut stream) = stream.split();
 
         let (outbound_tx, mut outbound_rx) = mpsc::channel::<OutboundMessage>(64);
-        let ack_received = Arc::new(AtomicBool::new(true));
+        let ack_received = Arc::new(HeartbeatAck::ready());
         let last_seq = Arc::new(AtomicI64::new(self.session.seq.unwrap_or(i64::MIN)));
         let mut heartbeat_task: Option<tokio::task::JoinHandle<()>> = None;
         let mut close_code: Option<u16> = None;
@@ -605,7 +607,7 @@ impl GatewayRunner {
                                     if let Some(task) = heartbeat_task.take() {
                                         task.abort();
                                     }
-                                    ack_received.store(true, Ordering::SeqCst);
+                                    ack_received.acknowledge();
                                     heartbeat_task = Some(tokio::spawn(heartbeat_loop(
                                         interval_ms,
                                         outbound_tx.clone(),
@@ -685,7 +687,7 @@ impl GatewayRunner {
                                     break ConnectionEnd::Reconnect { resume: resumable };
                                 }
                                 11 => {
-                                    ack_received.store(true, Ordering::SeqCst);
+                                    ack_received.acknowledge();
                                 }
                                 _ => {}
                             }
@@ -761,7 +763,7 @@ where
 async fn heartbeat_loop(
     interval_ms: u64,
     outbound: mpsc::Sender<OutboundMessage>,
-    ack_received: Arc<AtomicBool>,
+    ack_received: Arc<HeartbeatAck>,
     last_seq: Arc<AtomicI64>,
 ) {
     let jitter_ms = (interval_ms as f64
@@ -773,7 +775,7 @@ async fn heartbeat_loop(
     let mut ticker = tokio::time::interval(Duration::from_millis(interval_ms.max(1)));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
-        if !ack_received.swap(false, Ordering::SeqCst) {
+        if !ack_received.take() {
             let _ = outbound.send(OutboundMessage::MissedAck).await;
             return;
         }

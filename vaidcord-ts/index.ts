@@ -570,3 +570,12 @@ export async function withMockCord<T>(run: (mock: MockCord) => Promise<T>, binar
     await child.exited;
   }
 }
+
+/** Unix milliseconds. Pass decimal text or bigint to preserve all 64 bits. */
+export function snowflakeTimeMs(id: string | bigint): number {
+  if (typeof id !== "bigint" && (typeof id !== "string" || !/^(0|[1-9]\d{0,19})$/.test(id)))
+    throw new TypeError("Expected an unsigned 64-bit snowflake");
+  const value = BigInt(id);
+  if (value < 0n || value > 0xffffffffffffffffn) throw new RangeError("Snowflake out of range");
+  return Number(value >> 22n) + 1420070400000;
+}

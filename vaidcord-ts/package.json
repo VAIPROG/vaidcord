@@ -37,10 +37,15 @@
     "undici": "^7"
   },
   "peerDependenciesMeta": {
-    "socks": {"optional": true},
-    "undici": {"optional": true}
+    "socks": {
+      "optional": true
+    },
+    "undici": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "fast-check": "^4",
     "socks": "^2.8.7",
     "undici": "^7"
   }

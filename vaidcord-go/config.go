@@ -39,3 +39,11 @@ func ConfigForMode(mode, token string) (Config, error) {
 	}
 	return Config{}, fmt.Errorf("expected MOCK or PROD with a token")
 }
+
+// String omits credentials and URLs, which can include passwords.
+func (c Config) String() string {
+	return fmt.Sprintf("Config{APIVersion:%q MaxRetries:%d Proxy:%t}", c.APIVersion, c.MaxRetries, c.ProxyURL != "")
+}
+func (c Config) GoString() string  { return c.String() }
+func (c *Client) String() string   { return "Client{" + c.config.String() + "}" }
+func (c *Client) GoString() string { return c.String() }

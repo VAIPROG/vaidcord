@@ -75,6 +75,8 @@ mod tests {
 
     #[test]
     fn formats_discord_markdown() {
+        assert_eq!(snowflake_time_ms(0), 1420070400000);
+        assert_eq!(snowflake_time_ms(u64::MAX), 5818116911103);
         assert_eq!(bold("ok"), "**ok**");
         assert_eq!(mention_channel("123"), "<#123>");
         assert_eq!(escape_markdown("*hi*"), "\\*hi\\*");

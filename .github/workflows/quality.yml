@@ -1,0 +1,164 @@
+name: SDK quality
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 2,5'
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: never
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Proptest and Loom
+        working-directory: tools/quality
+        run: cargo test --locked --features properties,model
+        env:
+          PROPTEST_CASES: ${{ github.event_name == 'pull_request' && '512' || '8192' }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - run: cargo deny --all-features check
+        working-directory: vaidcord-rust
+
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri,rust-src
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Miri on formatter and RTP
+        working-directory: tools/quality
+        run: cargo miri test --locked --lib
+      - name: Exercise the RTP partition and Markdown length properties
+        working-directory: tools/quality
+        run: cargo fuzz run format -- -max_len=4096 -max_total_time=${{ github.event_name == 'pull_request' && '15' || '180' }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-reproducers
+          path: tools/quality/fuzz/artifacts/
+          if-no-files-found: ignore
+
+  rust-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov,cargo-mutants
+      - working-directory: vaidcord-rust
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libopus-dev
+          cargo llvm-cov --locked --all-features --lcov --output-path lcov.info
+          cargo llvm-cov report --summary-only
+      - working-directory: vaidcord-rust
+        run: cargo mutants --file src/formatter.rs --re snowflake_time_ms --timeout 90 -- --lib
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rust-quality
+          path: |
+            vaidcord-rust/lcov.info
+            vaidcord-rust/mutants.out/
+
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vaidcord-go/go.mod
+          cache-dependency-path: vaidcord-go/go.sum
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - working-directory: vaidcord-ts
+        run: |
+          bun install --frozen-lockfile
+          bun test quality.test.ts
+        env:
+          FC_RUNS: ${{ github.event_name == 'pull_request' && '1000' || '25000' }}
+      - working-directory: vaidcord-py
+        env:
+          PYTHONASYNCIODEBUG: "1"
+          PYTHONMALLOC: debug
+        run: |
+          uv sync --locked --extra dev --extra voice
+          uv run --no-sync python -X dev -m pytest -q tests/test_quality.py tests/test_http.py
+      - working-directory: vaidcord-go
+        run: |
+          go test -run '^$' -fuzz '^FuzzRTP$' -fuzztime=${{ github.event_name == 'pull_request' && '10s' || '2m' }} .
+          go test -run '^$' -fuzz '^FuzzSnowflake$' -fuzztime=5s .
+      - name: Require timestamp tests to catch an off-by-one bit shift
+        run: |
+          for sdk in go py ts; do python3 tools/quality/mutations.py "$sdk"; done
+      - name: Check Go dependencies
+        working-directory: vaidcord-go
+        run: |
+          go mod verify
+          go run golang.org/x/vuln/cmd/govulncheck@latest -tags voice ./...
+      - name: Check Python dependencies
+        if: always()
+        working-directory: vaidcord-py
+        run: |
+          uv export --locked --no-dev --extra all --no-emit-project --no-hashes -o requirements-ci.txt
+          uvx pip-audit --no-deps --disable-pip -r requirements-ci.txt
+      - name: Check Bun dependencies
+        if: always()
+        working-directory: vaidcord-ts
+        run: bun audit --audit-level high
+
+  benchmarks:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vaidcord-go/go.mod
+          cache-dependency-path: vaidcord-go/go.sum
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - shell: bash
+        run: |
+          mkdir results
+          (cd tools/quality && cargo bench --locked --features bench --bench format) | tee results/rust.txt
+          (cd vaidcord-go && go test -run '^$' -bench Snowflake -benchmem -count 5 .) | tee results/go.txt
+          (cd vaidcord-py && uv run --locked python -m timeit -s 'from vaidcord.formatting import Formatter' 'Formatter.snowflake_time_ms(1499484508611936439)') | tee results/python.txt
+          (cd vaidcord-ts && bun install --frozen-lockfile && bun ../tools/quality/bench.ts) | tee results/bun.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-${{ github.sha }}
+          path: |
+            results/
+            tools/quality/target/criterion/

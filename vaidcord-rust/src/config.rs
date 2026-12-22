@@ -1,4 +1,4 @@
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Config {
     pub token: String,
     pub api_version: String,
@@ -42,4 +42,13 @@ fn mock_mode_discards_token() {
     assert_eq!(Config::for_mode("MOCK", "secret").unwrap().token, "local");
     assert!(Config::for_mode("PROD", "").is_err());
     assert!(Config::for_mode("typo", "secret").is_err());
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Config")
+            .field("api_version", &self.api_version)
+            .field("has_proxy", &self.proxy_url.is_some())
+            .finish_non_exhaustive()
+    }
 }

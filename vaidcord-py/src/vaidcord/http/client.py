@@ -105,6 +105,8 @@ class HTTPClient:
                 **kwargs,
             )
 
+        if 300 <= response.status < 400:
+            raise create_discord_error(response.status, {"message": "Unexpected REST redirect"})
         if response.status >= 400:
             try:
                 error_data = json.loads(response.body.decode("utf-8"))
@@ -295,13 +297,13 @@ class HTTPClient:
                     kwargs["data"] = form
                 if is_webhook:
                     session = await self._transport.webhook_session()
-                    kwargs["allow_redirects"] = False
                 else:
                     session = await self._transport.get_session()
                 url = f"{self.config.base_url}/v{self.config.api_version}{endpoint}"
                 proxy = None if self._transport.socks else self.config.proxy
                 proxy_auth = self.config.proxy_auth
 
+                kwargs["allow_redirects"] = False
                 async with session.request(
                     method,
                     url,

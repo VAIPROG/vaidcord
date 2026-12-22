@@ -64,7 +64,13 @@ func NewClient(config Config, httpClient *http.Client) *Client {
 			httpClient = &http.Client{Transport: transport}
 		}
 	}
-	return &Client{config: config, http: httpClient, limiter: newRateLimiter()}
+	// Preserve the caller's transport, cookie jar and timeout without mutating
+	// a shared client or replaying credentials and bodies on redirects.
+	restClient := &http.Client{
+		Transport: httpClient.Transport, Jar: httpClient.Jar, Timeout: httpClient.Timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	return &Client{config: config, http: restClient, limiter: newRateLimiter()}
 }
 
 func (c *Client) Endpoint(path string) string {
