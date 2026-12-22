@@ -87,7 +87,7 @@ do not apply to the worker.
 
 ### Test on Linux or WSL
 
-Use a current stable Rust toolchain, Go 1.26.2+ and Bun 1.4.4+. From the
+Use a current stable Rust toolchain, Go 1.26.12+ and Bun 1.4.4+. From the
 repository root on Debian or Ubuntu run the following in Bash.
 
 ```bash

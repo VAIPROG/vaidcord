@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-import aiohttp
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
@@ -24,7 +23,7 @@ def test_hide_http_credentials():
     config = HTTPConfig(
         token="bot-secret",
         proxy="http://name:proxy-secret@localhost:8080",
-        proxy_auth=aiohttp.BasicAuth("name", "password-secret"),
+        proxy_auth=("name", "password-secret"),
     )
     assert "secret" not in repr(config)
 

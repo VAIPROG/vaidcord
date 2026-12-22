@@ -43,6 +43,12 @@ jobs:
         with:
           workspaces: vaidcord-rust
 
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+      - name: Require a clean audit including all optional voice dependencies
+        run: cargo deny --all-features check
+
       - name: Tests (default + opus features)
         id: count
         run: |
