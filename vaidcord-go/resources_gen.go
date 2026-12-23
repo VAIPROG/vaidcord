@@ -2181,6 +2181,71 @@ func (c *Client) DeleteWebhookResource(ctx context.Context, webhookID string) er
 	return c.DoJSON(ctx, http.MethodDelete, "/webhooks/"+url.PathEscape(webhookID), nil, nil)
 }
 
+// GetApplicationIdentityProfile calls GET /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile.
+func (c *Client) GetApplicationIdentityProfile(ctx context.Context, applicationID string, userID string, providerIssuedUserID string) (map[string]any, error) {
+	if providerIssuedUserID == "" || providerIssuedUserID == "." || providerIssuedUserID == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid provider_issued_user_id")
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/applications/"+url.PathEscape(applicationID)+"/users/"+url.PathEscape(userID)+"/identities/"+url.PathEscape(providerIssuedUserID)+"/profile", nil, &data)
+	return data, err
+}
+
+// UpdateApplicationIdentityProfile calls PATCH /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile.
+func (c *Client) UpdateApplicationIdentityProfile(ctx context.Context, applicationID string, userID string, providerIssuedUserID string, payload map[string]any) error {
+	if providerIssuedUserID == "" || providerIssuedUserID == "." || providerIssuedUserID == ".." {
+		return errors.New("invalid provider_issued_user_id")
+	}
+	return c.DoJSON(ctx, http.MethodPatch, "/applications/"+url.PathEscape(applicationID)+"/users/"+url.PathEscape(userID)+"/identities/"+url.PathEscape(providerIssuedUserID)+"/profile", payload, nil)
+}
+
+// GetApplicationIdentitiesByUserID calls GET /users/{user_id}/application-identities/{application_id}.
+func (c *Client) GetApplicationIdentitiesByUserID(ctx context.Context, userID string, applicationID string) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, "/users/"+url.PathEscape(userID)+"/application-identities/"+url.PathEscape(applicationID), nil, &data)
+	return data, err
+}
+
+// GetApplicationIdentitiesByExternalIDQuery holds query parameters for GetApplicationIdentitiesByExternalID. Nil fields are omitted.
+type GetApplicationIdentitiesByExternalIDQuery struct {
+	ProviderID *string
+}
+
+// GetApplicationIdentitiesByExternalID calls GET /applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id}.
+func (c *Client) GetApplicationIdentitiesByExternalID(ctx context.Context, applicationID string, providerType string, providerIssuedUserID string, opts GetApplicationIdentitiesByExternalIDQuery) (map[string]any, error) {
+	if providerType == "" || providerType == "." || providerType == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid provider_type")
+	}
+	if providerIssuedUserID == "" || providerIssuedUserID == "." || providerIssuedUserID == ".." {
+		var zero map[string]any
+		return zero, errors.New("invalid provider_issued_user_id")
+	}
+	path := "/applications/" + url.PathEscape(applicationID) + "/application-identities/" + url.PathEscape(providerType) + "/" + url.PathEscape(providerIssuedUserID)
+	params := url.Values{}
+	if opts.ProviderID != nil {
+		params.Set("provider_id", fmt.Sprint(*opts.ProviderID))
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+	var data map[string]any
+	err := c.DoJSON(ctx, http.MethodGet, path, nil, &data)
+	return data, err
+}
+
+// DeleteApplicationIdentity calls POST /users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete.
+func (c *Client) DeleteApplicationIdentity(ctx context.Context, userID string, applicationID string, providerType string, providerIssuedUserID string, payload map[string]any) error {
+	if providerType == "" || providerType == "." || providerType == ".." {
+		return errors.New("invalid provider_type")
+	}
+	if providerIssuedUserID == "" || providerIssuedUserID == "." || providerIssuedUserID == ".." {
+		return errors.New("invalid provider_issued_user_id")
+	}
+	return c.DoJSON(ctx, http.MethodPost, "/users/"+url.PathEscape(userID)+"/application-identities/"+url.PathEscape(applicationID)+"/"+url.PathEscape(providerType)+"/"+url.PathEscape(providerIssuedUserID)+"/delete", payload, nil)
+}
+
 // RemoveGuildBan calls DELETE /guilds/{guild_id}/bans/{user_id}.
 func (c *Client) RemoveGuildBan(ctx context.Context, guildID string, userID string) error {
 	return c.DoJSON(ctx, http.MethodDelete, "/guilds/"+url.PathEscape(guildID)+"/bans/"+url.PathEscape(userID), nil, nil)

@@ -296,9 +296,10 @@ class APIClient(GeneratedRoutes):
     async def crosspost_message(self, channel_id: int, message_id: int) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/messages/{message_id}/crosspost")
 
-    async def add_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:
+    async def add_reaction(self, channel_id: int, message_id: int, emoji: str, *, burst: bool = False) -> dict[str, Any]:
+        suffix = "?burst=true" if burst else ""
         return await self.put(
-            f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(emoji, safe='')}/@me"
+            f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(emoji, safe='')}/@me{suffix}"
         )
 
     create_reaction = add_reaction

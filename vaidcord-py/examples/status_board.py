@@ -16,6 +16,8 @@ async def main() -> None:
         await chat.edit(post.id, "Ready")
         assert (await chat.get(post.id)).content == "Ready"
         await chat.react(post.id, "🎧")
+        await chat.super_react(post.id, "🎧")
+        assert await mock.list_reactions(123, post.id, "🎧", type=1)
         await mock.super_react(123, post.id, 42, "dance:123456789012345678")
         voters = await mock.list_reactions(123, post.id, "dance:123456789012345678", type=1)
         assert [user["id"] for user in voters] == ["42"]

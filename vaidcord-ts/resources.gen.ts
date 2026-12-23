@@ -355,6 +355,16 @@ export function resources(request: Request) {
       request<Record<string, unknown> | undefined>(`/webhooks/${segment(webhookId)}`, "PATCH", payload),
     deleteWebhookResource: (webhookId: string) =>
       request<void>(`/webhooks/${segment(webhookId)}`, "DELETE"),
+    getApplicationIdentityProfile: (applicationId: string, userId: string, providerIssuedUserId: string) =>
+      request<Record<string, unknown> | undefined>(`/applications/${segment(applicationId)}/users/${segment(userId)}/identities/${segment(providerIssuedUserId)}/profile`, "GET"),
+    updateApplicationIdentityProfile: (applicationId: string, userId: string, providerIssuedUserId: string, payload: Payload) =>
+      request<void>(`/applications/${segment(applicationId)}/users/${segment(userId)}/identities/${segment(providerIssuedUserId)}/profile`, "PATCH", payload),
+    getApplicationIdentitiesByUserId: (userId: string, applicationId: string) =>
+      request<Record<string, unknown> | undefined>(`/users/${segment(userId)}/application-identities/${segment(applicationId)}`, "GET"),
+    getApplicationIdentitiesByExternalId: (applicationId: string, providerType: string, providerIssuedUserId: string, query: { provider_id?: string } = {}) =>
+      request<Record<string, unknown> | undefined>(`/applications/${segment(applicationId)}/application-identities/${segment(providerType)}/${segment(providerIssuedUserId)}${queryString(query)}`, "GET"),
+    deleteApplicationIdentity: (userId: string, applicationId: string, providerType: string, providerIssuedUserId: string, payload: Payload) =>
+      request<void>(`/users/${segment(userId)}/application-identities/${segment(applicationId)}/${segment(providerType)}/${segment(providerIssuedUserId)}/delete`, "POST", payload),
     removeGuildBan: (guildId: string, userId: string) =>
       request<void>(`/guilds/${segment(guildId)}/bans/${segment(userId)}`, "DELETE"),
     createGuildBan: (guildId: string, userId: string, payload: Payload) =>
@@ -403,8 +413,8 @@ export function resources(request: Request) {
       request<Record<string, unknown>[]>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}${queryString(query)}`, "GET"),
     deleteOwnReaction: (channelId: string, messageId: string, emojiCode: string) =>
       request<void>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}/@me`, "DELETE"),
-    addReaction: (channelId: string, messageId: string, emojiCode: string) =>
-      request<void>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}/@me`, "PUT"),
+    addReaction: (channelId: string, messageId: string, emojiCode: string, query: { burst?: boolean } = {}) =>
+      request<void>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}/@me${queryString(query)}`, "PUT"),
     deleteUserReaction: (channelId: string, messageId: string, emojiCode: string, userId: string) =>
       request<void>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}/${segment(userId)}`, "DELETE"),
     startThreadFromMessage: (channelId: string, messageId: string, payload: Payload) =>

@@ -31,6 +31,7 @@ func main() {
 		log.Fatal("Edit failed")
 	}
 	check(chat.React(ctx, post.ID, "🎧"))
+	check(chat.SuperReact(ctx, post.ID, "🎧"))
 	check(mock.SuperReact(ctx, "123", post.ID, "42", "dance:123456789012345678", true))
 	voters, err := mock.API().ListReactions(ctx, "123", post.ID, "dance:123456789012345678", vc.ReactionQuery{SuperOnly: true})
 	check(err)

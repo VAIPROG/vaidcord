@@ -12,6 +12,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     chat.edit(id, "Ready").await?;
     assert_eq!(chat.get(id).await?.content, "Ready");
     chat.react(id, "🎧").await?;
+    chat.super_react(id, "🎧").await?;
     mock.super_react(123, id, 42, "dance:123456789012345678", true)
         .await?;
     let query = vaidcord::ReactionQuery {

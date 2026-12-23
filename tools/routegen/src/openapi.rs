@@ -25,17 +25,20 @@ pub fn export(routes: &[Route]) -> Value {
         let mut params: Vec<_> = r
             .ids
             .iter()
-            .map(|id| json!({"name":id,"in":"path","required":true,"schema":if id.ends_with("_code"){json!({"type":"string","minLength":1,"not":{"enum":[".",".."]}})}else{schema(Kind::Id)}}))
+            .map(|id| json!({"name":id,"in":"path","required":true,"schema":if crate::schema::text_segment(id){json!({"type":"string","minLength":1,"not":{"enum":[".",".."]}})}else{schema(Kind::Id)}}))
             .collect();
         params.extend(r.query.iter().map(
             |f| json!({"name":f.name,"in":"query","required":f.required,"schema":schema(f.kind)}),
         ));
         let mut op = json!({"operationId":r.name,"parameters":params,"responses":{}});
         if r.body {
-            op["requestBody"] = json!({"required":true,"content":{"application/json":{"schema":{"type":"object"}}}});
+            op["requestBody"] = json!({"required":r.name != "delete_application_identity","content":{"application/json":{"schema":{"type":"object"}}}});
         }
         if r.result == Shape::Empty {
             op["responses"]["204"] = json!({"description":"No content"});
+            if r.name == "update_application_identity_profile" {
+                op["responses"]["201"] = json!({"description":"Profile created"});
+            }
         } else {
             let shape = if r.result == Shape::List {
                 json!({"type":"array","items":{"type":"object"}})

@@ -57,6 +57,14 @@ func (c Chat) React(ctx context.Context, id, emoji string) error {
 	}
 	return c.client.CreateReaction(ctx, c.channel, id, emoji)
 }
+func (c Chat) SuperReact(ctx context.Context, id, emoji string) error {
+	if !c.valid(id) {
+		return errChatID
+	}
+	return c.client.CreateSuperReaction(ctx, c.channel, id, emoji)
+}
+
+// Unreact removes both kinds of the caller's vote on this emoji.
 func (c Chat) Unreact(ctx context.Context, id, emoji string) error {
 	if !c.valid(id) {
 		return errChatID

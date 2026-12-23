@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 def encode_code(code: str) -> str:
     if code in ("", ".", ".."):
-        raise ValueError("Expected a non-empty invite or template code")
+        raise ValueError("Expected a non-empty path segment")
     return quote(code, safe="")
 
 
@@ -523,3 +523,56 @@ class GeneratedRoutes:
     ) -> dict[str, Any]:
         instance_code = encode_code(instance_code)
         return await self.request("GET", f"/applications/{application_id}/activity-instances/{instance_code}")
+
+    async def get_application_identity_profile(
+        self,
+        application_id: int | str,
+        user_id: int | str,
+        provider_issued_user_id: str,
+    ) -> dict[str, Any]:
+        provider_issued_user_id = encode_code(provider_issued_user_id)
+        return await self.request("GET", f"/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile")
+
+    async def update_application_identity_profile(
+        self,
+        application_id: int | str,
+        user_id: int | str,
+        provider_issued_user_id: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        provider_issued_user_id = encode_code(provider_issued_user_id)
+        return await self.request("PATCH", f"/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile", json=payload)
+
+    async def get_application_identities_by_user_id(
+        self,
+        user_id: int | str,
+        application_id: int | str,
+    ) -> dict[str, Any]:
+        return await self.request("GET", f"/users/{user_id}/application-identities/{application_id}")
+
+    async def get_application_identities_by_external_id(
+        self,
+        application_id: int | str,
+        provider_type: str,
+        provider_issued_user_id: str,
+        *,
+        provider_id: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        if provider_id is not None:
+            params["provider_id"] = provider_id
+        provider_type = encode_code(provider_type)
+        provider_issued_user_id = encode_code(provider_issued_user_id)
+        return await self.request("GET", f"/applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id}", params=params or None)
+
+    async def delete_application_identity(
+        self,
+        user_id: int | str,
+        application_id: int | str,
+        provider_type: str,
+        provider_issued_user_id: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        provider_type = encode_code(provider_type)
+        provider_issued_user_id = encode_code(provider_issued_user_id)
+        return await self.request("POST", f"/users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete", json=payload)

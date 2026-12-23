@@ -57,6 +57,10 @@ impl Chat<'_> {
     pub async fn react(&self, id: u64, emoji: &str) -> Result<(), Error> {
         self.client.create_reaction(self.channel, id, emoji).await
     }
+    pub async fn super_react(&self, id: u64, emoji: &str) -> Result<(), Error> {
+        self.client.create_super_reaction(self.channel, id, emoji).await
+    }
+    /// Remove both types of the caller's vote on this emoji.
     pub async fn unreact(&self, id: u64, emoji: &str) -> Result<(), Error> {
         self.client
             .delete_own_reaction(self.channel, id, emoji)

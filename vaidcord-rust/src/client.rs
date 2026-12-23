@@ -473,6 +473,18 @@ impl Client {
         .await
     }
 
+    /// Use Discord's undocumented burst flag to create a super reaction.
+    pub async fn create_super_reaction(
+        &self,
+        channel_id: impl std::fmt::Display,
+        message_id: impl std::fmt::Display,
+        emoji: &str,
+    ) -> Result<(), Error> {
+        let emoji = encode_path_segment(emoji);
+        let path = format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me?burst=true");
+        self.request_empty::<Value>(reqwest::Method::PUT, &path, None).await
+    }
+
     /// `DELETE /channels/{c}/messages/{m}/reactions/{emoji}/@me`
     pub async fn delete_own_reaction(
         &self,

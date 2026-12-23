@@ -187,3 +187,23 @@ Run the suites from their respective SDK directories.
 - Python uses `uv run --extra dev --extra voice pytest --cov=vaidcord --cov-precision=2 --cov-fail-under=90`.
 - Go uses `go test -race -cover ./...`.
 - Rust uses `cargo test --locked` and `cargo clippy --all-targets -- -D warnings`.
+
+## Check the resource pages against the schema
+
+Save Discord's official Markdown pages in a directory. The [documentation
+index](https://docs.discord.com/llms.txt) lists the available resources.
+For example, from the repository root:
+
+```bash
+pages=$(mktemp -d)
+for page in reference resources/channel resources/message resources/application-identity-profile; do
+  curl -fsSL "https://docs.discord.com/developers/$page.md" -o "$pages/${page##*/}.md"
+done
+cargo run --locked --manifest-path tools/routegen/Cargo.toml --example doc_diff -- "$pages"
+```
+
+The comparison runs offline on the saved files. It ignores fenced examples
+and normalizes linked path parameters. A shared route already has bindings
+in all four SDKs. Review other entries for manual bindings, deprecation and
+authorization requirements. This checks verbs and paths only. Compare
+query parameters and request bodies separately.

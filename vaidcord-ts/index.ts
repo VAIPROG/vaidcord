@@ -405,6 +405,7 @@ export class Client {
       delete: (id: string) => this.deleteMessage(channel, snowflake(id)),
       typing: () => this.rest.triggerTyping(channel),
       react: (id: string, emoji: string) => this.rest.addReaction(channel, snowflake(id), emoji),
+      superReact: (id: string, emoji: string) => this.rest.addReaction(channel, snowflake(id), emoji, { burst: true }),
       unreact: (id: string, emoji: string) => this.rest.deleteOwnReaction(channel, snowflake(id), emoji),
       pin: (id: string) => this.rest.pinChannelMessage(channel, snowflake(id)),
       unpin: (id: string) => this.rest.unpinChannelMessage(channel, snowflake(id)),

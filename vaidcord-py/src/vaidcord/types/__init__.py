@@ -488,10 +488,12 @@ class Message:
             raise RuntimeError("Message is not bound to a bot instance")
         return await self.bot.unpin_message(self.channel_id, self.id)
 
-    async def add_reaction(self, emoji: str) -> dict[str, Any]:
+    async def add_reaction(self, emoji: str, *, burst: bool = False) -> dict[str, Any]:
         """React to this message."""
         if self.bot is None:
             raise RuntimeError("Message is not bound to a bot instance")
+        if burst:
+            return await self.bot.add_reaction(self.channel_id, self.id, emoji, burst=True)
         return await self.bot.add_reaction(self.channel_id, self.id, emoji)
 
 

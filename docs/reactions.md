@@ -85,12 +85,29 @@ inside the handler if your bot runs several polls in one channel.
 | Super votes are missing from REST | Use `super_only: true` and a separate cursor. |
 | A moderator cleared votes | Handle `EventKind::ReactionRemoveEmoji` and `ReactionRemoveAll` with `on_event`. These events have no voter ID. |
 
-## Test a super reaction
+## Send a super reaction
+
+| SDK | Add a burst vote as the bot | Remove the bot’s votes |
+|---|---|---|
+| Python | `await chat.super_react(mid, "🎧")` | `await chat.unreact(mid, "🎧")` |
+| Rust | `chat.super_react(mid, "🎧").await?` | `chat.unreact(mid, "🎧").await?` |
+| Go | `chat.SuperReact(ctx, mid, "🎧")` | `chat.Unreact(ctx, mid, "🎧")` |
+| TypeScript | `await chat.superReact(mid, "🎧")` | `await chat.unreact(mid, "🎧")` |
+
+Pass Unicode or a raw custom emoji such as `dance:123456789012345678`.
+The SDK handles percent encoding. Use `react` for the ordinary vote.
+Both votes can coexist. **Removing your reaction clears both kinds on
+the same emoji.** It leaves other users' votes alone.
+
+The super helper is experimental. Discord accepted `PUT .../@me?burst=true`
+in a live test. We verified the bot's ID with `GET .../reactions/{emoji}?type=1`.
+A 204 response alone does not confirm a burst. Check `me_burst` on the
+message or query the voter list if the distinction matters.
+
+## Simulate another user in MockCord
 
 Discord's [Create Reaction](https://docs.discord.com/developers/resources/message#create-reaction)
-does not document a burst option for bots. A bot can observe super reactions
-and request their voters separately. MockCord can simulate the user who
-cast the vote. Start with the [status board](examples.md#update-a-status-message)
+does not document a burst option for bots. MockCord can simulate a second user who cast a vote. Start with the [status board](examples.md#update-a-status-message)
 and use the ID of the message it posted.
 
 | SDK | Add a synthetic vote in MockCord | Select super voters when listing reactions |

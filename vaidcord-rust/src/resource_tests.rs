@@ -23,7 +23,7 @@ async fn resource_contracts() {
             let mut id = 101;
             while let Some(open) = path.find('{') {
                 let end = path.find('}').unwrap();
-                let sample=if path[open..end].ends_with("_code") { "a%2Fb%20%3F%23%25%E7%8C%AB".to_string() }else{id.to_string()};
+                let sample=if path[open..end].ends_with("_code") || matches!(&path[open+1..end], "provider_type" | "provider_issued_user_id") { "a%2Fb%20%3F%23%25%E7%8C%AB".to_string() }else{id.to_string()};
                 path.replace_range(open..=end, &sample);
                 id += 1;
             }

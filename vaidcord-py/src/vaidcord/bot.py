@@ -967,7 +967,9 @@ class Bot(Router):
         return await self._messages.delete_message(channel_id, message_id)
     async def crosspost_message(self, channel_id: int, message_id: int) -> dict[str, Any]:
         return await self._messages.crosspost_message(channel_id, message_id)
-    async def add_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:
+    async def add_reaction(self, channel_id: int, message_id: int, emoji: str, *, burst: bool = False) -> dict[str, Any]:
+        if burst:
+            return await self._messages.add_reaction(channel_id, message_id, emoji, burst=True)
         return await self._messages.add_reaction(channel_id, message_id, emoji)
     async def delete_own_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:
         return await self._messages.delete_own_reaction(channel_id, message_id, emoji)

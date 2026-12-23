@@ -206,8 +206,9 @@ pub async fn reactions(
     let actor = caller(&room, &headers)?;
     let uid = actor.parse().map_err(|_| invalid())?;
     let burst = match query.get("type").map(String::as_str) {
-        None | Some("0") => false,
-        Some("1") if method == Method::GET => true,
+        None => method == Method::PUT && query.get("burst").is_some_and(|v| v == "true"),
+        Some("0") => false,
+        Some("1") => true,
         _ => return Err(invalid()),
     };
     let mut all = room.messages.lock().unwrap();
@@ -250,17 +251,21 @@ pub async fn reactions(
             }
         }
         Method::DELETE if route.as_str().ends_with("/@me") => {
-            if let Some(users) = votes.get_mut(&key)
-                && users.remove(&uid)
-            {
-                if users.is_empty() {
-                    votes.remove(&key);
+            // Discord removes both kinds of vote for the calling user.
+            for burst in [false, true] {
+                let key = (mid.clone(), emoji.clone(), burst);
+                if let Some(users) = votes.get_mut(&key)
+                    && users.remove(&uid)
+                {
+                    if users.is_empty() {
+                        votes.remove(&key);
+                    }
+                    let em = match emoji.rsplit_once(':') {
+                        Some((name, id)) => json!({"name":name,"id":id}),
+                        None => json!({"name":emoji,"id":null}),
+                    };
+                    room.emit("MESSAGE_REACTION_REMOVE",json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
                 }
-                let em = match emoji.rsplit_once(':') {
-                    Some((name, id)) => json!({"name":name,"id":id}),
-                    None => json!({"name":emoji,"id":null}),
-                };
-                room.emit("MESSAGE_REACTION_REMOVE",json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
             }
         }
         _ => {

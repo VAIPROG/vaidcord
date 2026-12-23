@@ -308,6 +308,11 @@ func (c *Client) CreateReaction(ctx context.Context, channelID, messageID, emoji
 	return c.DoJSON(ctx, http.MethodPut, reactionPath(channelID, messageID, emoji)+"/@me", nil, nil)
 }
 
+// CreateSuperReaction uses Discord's undocumented burst flag.
+func (c *Client) CreateSuperReaction(ctx context.Context, channelID, messageID, emoji string) error {
+	return c.DoJSON(ctx, http.MethodPut, reactionPath(channelID, messageID, emoji)+"/@me?burst=true", nil, nil)
+}
+
 func (c *Client) DeleteOwnReaction(ctx context.Context, channelID, messageID, emoji string) error {
 	return c.DoJSON(ctx, http.MethodDelete, reactionPath(channelID, messageID, emoji)+"/@me", nil, nil)
 }

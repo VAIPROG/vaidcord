@@ -12,14 +12,14 @@ a permission check or a new response type. Discord can also change after the sna
 ## How CI checks the inventory
 
 The [shared route suite](../tools/routes.txt) exercises 175 operations in this
-snapshot and one outside it. [Python](../vaidcord-py/tests/test_resource_contracts.py)
+snapshot and six outside it. [Python](../vaidcord-py/tests/test_resource_contracts.py)
 and [Bun](../vaidcord-ts/rest.test.ts) intercept calls at the request boundary.
 [Go](../vaidcord-go/resources_test.go) uses a test HTTP transport and
 [Rust](../vaidcord-rust/src/resource_tests.rs) uses a loopback HTTP peer.
 
 The recorder suites below add 62 core and extended routes and 17 webhook
 and invite routes. Four overlap the shared suite. The combined sets cover
-250 distinct method/path pairs per SDK. The inventory check reports missing
+250 distinct method/path pairs from the snapshot per SDK, plus six from the resource pages. The inventory check reports missing
 pairs when the pinned schema changes. Passing all suites confirms at least
 one local request case per operation. It does not establish full payload,
 error, authorization or live Discord compatibility.
@@ -97,3 +97,25 @@ It waits 250 ms then 500 ms unless the server supplies a numeric Retry-After.
 These retries share the three-attempt maximum and ten-second wait budget
 with 429 handling. A cancelled request stops immediately. A failed POST
 does not get replayed after a lost connection or 5xx response.
+
+## Application identities
+
+The [Application Identity Profile reference](https://docs.discord.com/developers/resources/application-identity-profile)
+describes five routes outside the pinned schema. These require the application's
+bot token and the user's OAuth2 authorization. For profile access request
+`application_identities.write`. Keep external account identifiers as strings,
+including leading zeros. The SDK encodes them as path segments.
+
+| Operation | Python and Rust | Go | TypeScript REST |
+|---|---|---|---|
+| Look up a Discord user’s accounts | `get_application_identities_by_user_id` | `GetApplicationIdentitiesByUserID` | `getApplicationIdentitiesByUserId` |
+| Look up an external account | `get_application_identities_by_external_id` | `GetApplicationIdentitiesByExternalID` | `getApplicationIdentitiesByExternalId` |
+| Read the profile | `get_application_identity_profile` | `GetApplicationIdentityProfile` | `getApplicationIdentityProfile` |
+| Write profile data | `update_application_identity_profile` | `UpdateApplicationIdentityProfile` | `updateApplicationIdentityProfile` |
+| Remove an identity and its profile | `delete_application_identity` | `DeleteApplicationIdentity` | `deleteApplicationIdentity` |
+
+The lookups return an object containing `identities`. Read the matching profile
+before changing its `data` field. Discord replaces that entire field on PATCH.
+The first write may return 201 and subsequent writes 204. Fetch the profile
+again to read it. Deletion uses POST and takes a JSON object. Pass an empty
+object if you have no `provider_id` to disambiguate the account.

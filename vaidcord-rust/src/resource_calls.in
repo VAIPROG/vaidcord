@@ -175,4 +175,9 @@
     assert_eq!(client.fetch_webhook(101).await.unwrap()["id"], "42");
     assert_eq!(client.modify_webhook(101, &payload).await.unwrap()["id"], "42");
     client.delete_webhook_resource(101).await.unwrap();
+    assert_eq!(client.get_application_identity_profile(101, 102, "a/b ?#%猫").await.unwrap()["id"], "42");
+    client.update_application_identity_profile(101, 102, "a/b ?#%猫", &payload).await.unwrap();
+    assert_eq!(client.get_application_identities_by_user_id(101, 102).await.unwrap()["id"], "42");
+    assert_eq!(client.get_application_identities_by_external_id(101, "a/b ?#%猫", "a/b ?#%猫", &GetApplicationIdentitiesByExternalIDQuery { provider_id: Some("Я +&猫".into()), }).await.unwrap()["id"], "42");
+    client.delete_application_identity(101, 102, "a/b ?#%猫", "a/b ?#%猫", &payload).await.unwrap();
 }

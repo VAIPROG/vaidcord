@@ -47,7 +47,7 @@ func TestResourceContracts(t *testing.T) {
 		t.Run(fields[0], func(t *testing.T) {
 			args := []reflect.Value{reflect.ValueOf(context.Background())}
 			path := slot.ReplaceAllStringFunc(fields[2], func(slot string) string {
-				if strings.HasSuffix(slot, "_code}") {
+				if strings.HasSuffix(slot, "_code}") || slot == "{provider_type}" || slot == "{provider_issued_user_id}" {
 					args = append(args, reflect.ValueOf("a/b ?#%猫"))
 					return "a%2Fb%20%3F%23%25%E7%8C%AB"
 				}

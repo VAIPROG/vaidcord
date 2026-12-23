@@ -23,7 +23,7 @@ async def test_resource_contract(row):
     client = bot.api_client
     ids = {key: n for n, key in enumerate(re.findall(r"{(\w+)}", path), 101)}
     for key in ids:
-        if key.endswith("_code"):
+        if (key.endswith("_code") or key in {"provider_type", "provider_issued_user_id"}):
             ids[key] = "a/b ?#%猫"
     payload = {"name": "test"} if body == "body" else None
     kwargs = dict(ids)
@@ -69,7 +69,7 @@ async def test_resource_contract(row):
             params[key] = "true" if value is True else value
         expected["params"] = params
     assert await getattr(client, name)(**kwargs) == result
-    encoded = {k: "a%2Fb%20%3F%23%25%E7%8C%AB" if k.endswith("_code") else v for k, v in ids.items()}
+    encoded = {k: "a%2Fb%20%3F%23%25%E7%8C%AB" if (k.endswith("_code") or k in {"provider_type", "provider_issued_user_id"}) else v for k, v in ids.items()}
     request.assert_awaited_once_with(method, path.format(**encoded), **expected)
     facade = getattr(bot, name, None)
     if facade:

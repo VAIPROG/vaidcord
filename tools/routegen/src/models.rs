@@ -196,7 +196,11 @@ pub fn python(models: &Models, routes: &[Route]) -> String {
             .map(|id| {
                 format!(
                     ", {id}: {}",
-                    if id.ends_with("_code") { "str" } else { "int" }
+                    if crate::schema::text_segment(id) {
+                        "str"
+                    } else {
+                        "int"
+                    }
                 )
             })
             .collect::<String>();

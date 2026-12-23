@@ -319,7 +319,9 @@ class MessageService:
     # Reactions                                                          #
     # ------------------------------------------------------------------ #
 
-    async def add_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:
+    async def add_reaction(self, channel_id: int, message_id: int, emoji: str, *, burst: bool = False) -> dict[str, Any]:
+        if burst:
+            return await self._host.api_client.add_reaction(channel_id, message_id, emoji, burst=True)
         return await self._host.api_client.add_reaction(channel_id, message_id, emoji)
 
     async def delete_own_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:

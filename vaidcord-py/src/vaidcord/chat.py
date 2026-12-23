@@ -60,6 +60,10 @@ class Chat:
     async def react(self, message_id: int, emoji: str) -> None:
         await self.bot.add_reaction(self.channel_id, _id(message_id), emoji)
 
+    async def super_react(self, message_id: int, emoji: str) -> None:
+        """Send a burst reaction using Discord's undocumented burst flag."""
+        await self.bot.add_reaction(self.channel_id, _id(message_id), emoji, burst=True)
+
     async def unreact(self, message_id: int, emoji: str) -> None:
         await self.bot.delete_own_reaction(self.channel_id, _id(message_id), emoji)
 

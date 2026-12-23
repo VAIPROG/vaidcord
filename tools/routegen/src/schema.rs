@@ -1,5 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
+/// Provider account identifiers are opaque strings, even when named *_id.
+pub fn text_segment(id: &str) -> bool {
+    id.ends_with("_code") || matches!(id, "provider_type" | "provider_issued_user_id")
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Shape {
     Object,
@@ -90,7 +95,7 @@ fn parse_row(row: &str) -> Result<Route, String> {
     {
         if let Some(id) = part.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
             if !identifier(id)
-                || !(id.ends_with("_id") || id.ends_with("_code"))
+                || !(id.ends_with("_id") || text_segment(id))
                 || !names.insert(camel(id))
             {
                 return Err(format!("invalid or repeated path parameter {id}"));

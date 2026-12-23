@@ -174,3 +174,8 @@ get_current_user_guilds GET /users/@me/guilds - list before:id after:id limit:ui
 fetch_webhook GET /webhooks/{webhook_id} - object
 modify_webhook PATCH /webhooks/{webhook_id} body object
 delete_webhook_resource DELETE /webhooks/{webhook_id} - empty
+get_application_identity_profile GET /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile - object
+update_application_identity_profile PATCH /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile body empty
+get_application_identities_by_user_id GET /users/{user_id}/application-identities/{application_id} - object
+get_application_identities_by_external_id GET /applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id} - object provider_id:str
+delete_application_identity POST /users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete body empty

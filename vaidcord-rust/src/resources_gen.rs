@@ -238,6 +238,12 @@ pub struct GetCurrentUserGuildsQuery {
     pub with_counts: Option<bool>,
 }
 
+/// Query parameters for [`Client::get_application_identities_by_external_id`].
+#[derive(Debug, Clone, Default)]
+pub struct GetApplicationIdentitiesByExternalIDQuery {
+    pub provider_id: Option<String>,
+}
+
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct Emoji {
     pub animated: Option<bool>,
@@ -3245,5 +3251,100 @@ impl Client {
             None::<&Value>,
         )
         .await
+    }
+
+    /// `GET /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile`
+    pub async fn get_application_identity_profile(
+        &self,
+        application_id: u64,
+        user_id: u64,
+        provider_issued_user_id: &str,
+    ) -> Result<Value, Error> {
+        if matches!(provider_issued_user_id, "" | "." | "..") {
+            return Err(Error::Other("invalid provider_issued_user_id".into()));
+        }
+        let provider_issued_user_id = crate::client::encode_path_segment(provider_issued_user_id);
+        self.request_json(reqwest::Method::GET,&format!("/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile"),None::<&Value>).await
+    }
+
+    /// `PATCH /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile`
+    pub async fn update_application_identity_profile(
+        &self,
+        application_id: u64,
+        user_id: u64,
+        provider_issued_user_id: &str,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        if matches!(provider_issued_user_id, "" | "." | "..") {
+            return Err(Error::Other("invalid provider_issued_user_id".into()));
+        }
+        let provider_issued_user_id = crate::client::encode_path_segment(provider_issued_user_id);
+        self.request_empty(reqwest::Method::PATCH,&format!("/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile"),Some(payload)).await
+    }
+
+    /// `GET /users/{user_id}/application-identities/{application_id}`
+    pub async fn get_application_identities_by_user_id(
+        &self,
+        user_id: u64,
+        application_id: u64,
+    ) -> Result<Value, Error> {
+        self.request_json(
+            reqwest::Method::GET,
+            &format!("/users/{user_id}/application-identities/{application_id}"),
+            None::<&Value>,
+        )
+        .await
+    }
+
+    /// `GET /applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id}`
+    pub async fn get_application_identities_by_external_id(
+        &self,
+        application_id: u64,
+        provider_type: &str,
+        provider_issued_user_id: &str,
+        opts: &GetApplicationIdentitiesByExternalIDQuery,
+    ) -> Result<Value, Error> {
+        if matches!(provider_type, "" | "." | "..") {
+            return Err(Error::Other("invalid provider_type".into()));
+        }
+        let provider_type = crate::client::encode_path_segment(provider_type);
+        if matches!(provider_issued_user_id, "" | "." | "..") {
+            return Err(Error::Other("invalid provider_issued_user_id".into()));
+        }
+        let provider_issued_user_id = crate::client::encode_path_segment(provider_issued_user_id);
+        let mut path = format!(
+            "/applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id}"
+        );
+        let mut params = form_urlencoded::Serializer::new(String::new());
+        if let Some(value) = &opts.provider_id {
+            params.append_pair("provider_id", value);
+        }
+        let query = params.finish();
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(&query);
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// `POST /users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete`
+    pub async fn delete_application_identity(
+        &self,
+        user_id: u64,
+        application_id: u64,
+        provider_type: &str,
+        provider_issued_user_id: &str,
+        payload: &Value,
+    ) -> Result<(), Error> {
+        if matches!(provider_type, "" | "." | "..") {
+            return Err(Error::Other("invalid provider_type".into()));
+        }
+        let provider_type = crate::client::encode_path_segment(provider_type);
+        if matches!(provider_issued_user_id, "" | "." | "..") {
+            return Err(Error::Other("invalid provider_issued_user_id".into()));
+        }
+        let provider_issued_user_id = crate::client::encode_path_segment(provider_issued_user_id);
+        self.request_empty(reqwest::Method::POST,&format!("/users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete"),Some(payload)).await
     }
 }

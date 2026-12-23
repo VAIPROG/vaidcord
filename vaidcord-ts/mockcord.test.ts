@@ -244,3 +244,21 @@ test("burst retries are idempotent and preserve ordinary votes", async () => {
     await chat.delete(id);
   }
 });
+
+test("bot may react both ways and unreact clears its own two votes", async () => {
+  const mock = new MockCord();
+  const chat = mock.api.chat("123");
+  const { id } = await chat.say("Headphones");
+  try {
+    const votes = (type: number) => mock.api.rest.listReactions("123", id, "🎧", { type });
+    await chat.react(id, "🎧");
+    await chat.superReact(id, "🎧");
+    expect(await votes(0)).toHaveLength(1);
+    expect(await votes(1)).toHaveLength(1);
+    await chat.unreact(id, "🎧");
+    expect(await votes(0)).toHaveLength(0);
+    expect(await votes(1)).toHaveLength(0);
+  } finally {
+    await chat.delete(id);
+  }
+});

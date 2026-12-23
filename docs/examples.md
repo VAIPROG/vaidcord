@@ -20,7 +20,7 @@ In another terminal, run one example from the repository root.
 | [TypeScript](../vaidcord-ts/examples/status_board.ts) | `const chat = api.chat("123");` | `(cd vaidcord-ts && bun examples/status_board.ts)` |
 
 Each example calls `typing`, posts with `say`, then uses `pin`, `edit` and `get`
-to check the update. It adds a 🎧 with `react`, checks a [simulated super reaction](reactions.md#test-a-super-reaction), sends a `reply` and cleans up
+to check the update. It adds a 🎧 with `react`, checks a [simulated super reaction](reactions.md#send-a-super-reaction), sends a `reply` and cleans up
 with `unreact`, `unpin` and `delete`. Go uses capitalized names and takes
 a context first. The examples exit silently on success.
 
