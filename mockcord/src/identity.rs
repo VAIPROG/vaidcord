@@ -26,10 +26,11 @@ pub async fn oauth(headers: HeaderMap, uri: axum::http::Uri) -> Result<Json<Valu
 }
 
 pub async fn widget(
+    State(room): State<Room>,
     Path(id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<impl IntoResponse, Failure> {
-    if id != "999" {
+    if !fixtures::exists(&room, &id) {
         return Err(error(StatusCode::NOT_FOUND, 10004, "Unknown Guild"));
     }
     if !matches!(

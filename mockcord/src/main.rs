@@ -32,7 +32,7 @@ struct Room {
     controls: Arc<Mutex<control::Controls>>,
     bus: broadcast::Sender<Option<Value>>,
     messages: Arc<Mutex<workspace::Channels>>,
-    audio: broadcast::Sender<(u64, axum::body::Bytes)>,
+    audio: broadcast::Sender<(u64, u64, axum::body::Bytes)>,
 }
 
 type Failure = (StatusCode, Json<Value>);
@@ -99,7 +99,7 @@ fn publish(
     let content = body["content"].as_str().unwrap_or_default();
 
     let mut message = json!({
-        "id":NEXT.fetch_add(1, Ordering::Relaxed).to_string(), "channel_id":id,"guild_id":"999",
+        "id":NEXT.fetch_add(1, Ordering::Relaxed).to_string(), "channel_id":id,"guild_id":messages.guild(),
         "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":body.get("embeds").cloned().unwrap_or(json!([])),"components":body.get("components").cloned().unwrap_or(json!([])),"mentions":[],
         "author":author
     });
@@ -115,7 +115,8 @@ fn publish(
             .ok_or_else(|| error(StatusCode::NOT_FOUND, 10008, "Unknown Message"))?;
         target.as_object_mut().unwrap().remove("referenced_message");
         message["type"] = json!(19);
-        message["message_reference"] = json!({"message_id":mid,"channel_id":id,"guild_id":"999"});
+        message["message_reference"] =
+            json!({"message_id":mid,"channel_id":id,"guild_id":messages.guild()});
         message["referenced_message"] = target;
     }
     if let Some(id) = hook {
@@ -220,7 +221,7 @@ fn access(
             rows.forget_votes(mid);
             room.emit(
                 "MESSAGE_DELETE",
-                json!({"id":mid,"channel_id":id,"guild_id":"999"}),
+                json!({"id":mid,"channel_id":id,"guild_id":rows.guild()}),
             );
             return Ok(StatusCode::NO_CONTENT.into_response());
         }
@@ -259,14 +260,14 @@ async fn typing(
     headers: HeaderMap,
 ) -> Result<StatusCode, Failure> {
     let user = workspace::caller(&room, &headers)?;
-    drop(channel(&room, &id)?);
+    let guild = channel(&room, &id)?.guild();
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
     room.emit(
         "TYPING_START",
-        json!({"channel_id":id,"user_id":user,"guild_id":"999","timestamp":timestamp}),
+        json!({"channel_id":id,"user_id":user,"guild_id":guild,"timestamp":timestamp}),
     );
     Ok(StatusCode::NO_CONTENT)
 }
@@ -289,13 +290,13 @@ async fn pin(
         room.emit("MESSAGE_UPDATE", row.clone());
         room.emit(
             "CHANNEL_PINS_UPDATE",
-            json!({"channel_id":id,"guild_id":"999"}),
+            json!({"channel_id":id,"guild_id":row["guild_id"]}),
         );
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn voice(mut ws: WebSocket, room: Room) {
+async fn voice(mut ws: WebSocket, room: Room, channel: u64) {
     static PEER: AtomicU64 = AtomicU64::new(1);
     let peer = PEER.fetch_add(1, Ordering::Relaxed);
     let mut frames = room.audio.subscribe();
@@ -303,13 +304,13 @@ async fn voice(mut ws: WebSocket, room: Room) {
         tokio::select! {
             incoming = ws.recv() => match incoming {
                 Some(Ok(Message::Binary(bytes))) if bytes.len() == 1920 => {
-                    let _ = room.audio.send((peer,bytes));
+                    let _ = room.audio.send((channel,peer,bytes));
                 }
                 Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
                 _ => break,
             },
             frame = frames.recv() => match frame {
-                Ok((sender, bytes)) if sender != peer => {
+                Ok((id,sender, bytes)) if id==channel && sender != peer => {
                     if ws.send(Message::Binary(bytes)).await.is_err() { break; }
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
@@ -335,6 +336,14 @@ async fn main() {
         bus: broadcast::channel(128).0,
     };
     let app = Router::new()
+        .route("/api/v10/mock/guilds",post(fixtures::create).get(fixtures::list))
+        .route("/api/v10/users/@me/guilds",get(fixtures::list))
+        .route("/api/v10/mock/guilds/{id}/boosts",axum::routing::put(fixtures::boost))
+        .route("/voice/{id}",get(|State(room):State<Room>,Path(id):Path<u64>,ws:WebSocketUpgrade|async move{
+            let valid=room.messages.lock().unwrap().get(&id.to_string()).is_some_and(|c|c.info["type"]==2);
+            if !valid{return Err(invalid())}
+            Ok(ws.max_message_size(1920).max_frame_size(1920).on_upgrade(move|socket|voice(socket,room,id)))
+        }))
         .route("/api/v10/guilds/{id}",get(fixtures::guild).patch(fixtures::guild))
         .route("/api/v10/guilds/{id}/invites",get(fixtures::invites))
         .route("/api/v10/channels/{id}/invites",get(fixtures::invites).post(fixtures::invites))
@@ -402,7 +411,7 @@ async fn main() {
                 |State(room): State<Room>, ws: WebSocketUpgrade| async move {
                     ws.max_message_size(1920)
                         .max_frame_size(1920)
-                        .on_upgrade(move |socket| voice(socket, room))
+                        .on_upgrade(move |socket| voice(socket, room,0))
                 },
             ),
         )

@@ -40,6 +40,11 @@ impl Next<'_> {
     }
 }
 
+/// Stateful layer. Keep per-dispatch data in the bag and shared state in self.
+pub trait BaseMiddleware: Send + Sync + 'static {
+    fn handle(&self, next: Next<'_>, event: &Event, data: &ExtractBag) -> HandlerResult;
+}
+
 /// A shareable middleware: `(event, bag, next) -> result`.
 pub type Middleware =
     Arc<dyn for<'a> Fn(&Event, &ExtractBag, Next<'a>) -> HandlerResult + Send + Sync>;

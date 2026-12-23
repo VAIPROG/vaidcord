@@ -35,6 +35,10 @@ impl Dispatcher {
 
     /// Attach a dispatcher-level middleware. It wraps *outside* every router
     /// middleware, for all routes (including routers included later).
+    pub fn use_layer(&mut self, layer: impl crate::BaseMiddleware) {
+        self.use_middleware(move |event, data, next| layer.handle(next, event, data));
+    }
+
     pub fn use_middleware<F>(&mut self, middleware: F)
     where
         F: for<'a> Fn(&Event, &ExtractBag, crate::middleware::Next<'a>) -> HandlerResult
@@ -175,6 +179,32 @@ mod tests {
             log.lock().unwrap().push(format!("{label}:out"));
             result
         }
+    }
+
+    #[test]
+    fn class_layer_supplies_data_and_can_stop_a_message() {
+        struct Access;
+        impl crate::BaseMiddleware for Access {
+            fn handle(&self, next: crate::Next<'_>, event: &Event, data: &ExtractBag) -> HandlerResult {
+                if event.message().unwrap().content == "blocked" {
+                    return Ok(());
+                }
+                let mut fields = data.clone();
+                fields.insert_named("access", true);
+                next.run(event, &fields)
+            }
+        }
+        let mut router = Router::new();
+        router.use_layer(Access);
+        router.use_middleware(|event, fields, next| {
+            assert!(*fields.get_named::<bool>("access").unwrap());
+            next.run(event, fields)
+        });
+        router.on_message(|m| { assert_eq!(m.content, "allowed"); Ok(()) });
+        let mut dispatcher = Dispatcher::new();
+        dispatcher.include(&router);
+        dispatcher.dispatch_message(&message("allowed")).unwrap();
+        dispatcher.dispatch_message(&message("blocked")).unwrap();
     }
 
     #[test]

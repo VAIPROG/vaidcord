@@ -237,7 +237,9 @@ pub async fn inspect(
     next: axum::middleware::Next,
 ) -> axum::response::Response {
     let path = req.uri().path().to_owned();
-    let search = path == "/api/v10/guilds/999/messages/search" && req.method() == "GET";
+    let search = path.starts_with("/api/v10/guilds/")
+        && path.ends_with("/messages/search")
+        && req.method() == "GET";
     if !(search || path.starts_with("/api/v10/channels/"))
         || !req.headers().contains_key("authorization")
     {
@@ -303,13 +305,13 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
                         };
                         own_id=id.to_owned();
                         room.record("READY",json!({"bot_id":id}));
-                        json!({"op":0,"t":"READY","d":{"v":10,"session_id":"mockcord","resume_gateway_url":URL,"user":room.profile(id),"guilds":[],"application":{"id":id,"flags":0}}})
+                        json!({"op":0,"t":"READY","d":{"v":10,"session_id":"mockcord","resume_gateway_url":URL,"user":room.profile(id),"guilds":fixtures::all(&room),"application":{"id":id,"flags":0}}})
                     }
-                    Some(8) if ready && frame["d"]["guild_id"]=="999"=>{
+                    Some(8) if ready && frame["d"]["guild_id"].as_str().is_some_and(|id|fixtures::exists(&room,id))=>{
                         let nonce=&frame["d"]["nonce"];
                         let elapsed=last_members.map(|t|t.elapsed().as_secs_f64()).unwrap_or(1.0);
                         if elapsed<1.0{
-                            json!({"op":0,"t":"RATE_LIMITED","d":{"opcode":8,"retry_after":1.0-elapsed,"meta":{"guild_id":"999","nonce":nonce}}})
+                            json!({"op":0,"t":"RATE_LIMITED","d":{"opcode":8,"retry_after":1.0-elapsed,"meta":{"guild_id":frame["d"]["guild_id"],"nonce":nonce}}})
                         }else{
                             last_members=Some(std::time::Instant::now());
                             let users=profiles(State(room.clone())).await.0;
@@ -317,7 +319,7 @@ pub async fn gateway(mut ws: WebSocket, room: Room) {
                             let limit=frame["d"]["limit"].as_u64().filter(|v| *v>0).unwrap_or(1000);
                             let members:Vec<_>=users.iter().filter(|u|u["username"].as_str().unwrap_or_default().to_lowercase().starts_with(&query))
                                 .take(limit as usize).map(|u|json!({"user":room.profile(u["id"].as_str().unwrap()),"roles":[]})).collect();
-                            json!({"op":0,"t":"GUILD_MEMBERS_CHUNK","d":{"guild_id":"999","chunk_index":0,"chunk_count":1,"members":members,"nonce":nonce}})
+                            json!({"op":0,"t":"GUILD_MEMBERS_CHUNK","d":{"guild_id":frame["d"]["guild_id"],"chunk_index":0,"chunk_count":1,"members":members,"nonce":nonce}})
                         }
                     }
                     Some(6) if !ready=>{

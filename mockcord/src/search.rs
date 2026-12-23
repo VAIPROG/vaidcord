@@ -6,7 +6,7 @@ pub async fn search(
     Path(guild): Path<String>,
     RawQuery(raw): RawQuery,
 ) -> Result<Json<Value>, Failure> {
-    if guild != "999" {
+    if !fixtures::exists(&room, &guild) {
         return Err(error(StatusCode::NOT_FOUND, 10004, "Unknown Guild"));
     }
     let mut authors = Vec::new();
@@ -33,7 +33,13 @@ pub async fn search(
         return Err(invalid());
     }
     let mut hits = Vec::new();
-    for bucket in room.messages.lock().unwrap().values() {
+    for bucket in room
+        .messages
+        .lock()
+        .unwrap()
+        .values()
+        .filter(|c| c.info["guild_id"] == guild)
+    {
         for row in bucket.history.iter() {
             let id = row["id"].as_str().unwrap().parse::<u64>().unwrap();
             if id <= min

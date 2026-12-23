@@ -1,6 +1,7 @@
 """Exercise each SDK against a local SOCKS peer. No forwarding or external DNS."""
 
 import asyncio
+from instrument import instrument
 import os
 import sys
 from pathlib import Path
@@ -77,6 +78,9 @@ async def main():
             ("ts", ["bun", "../mockcord/tests/socks.ts"]),
             ("rust", ["cargo", "test", "--locked", "--features", "proxy", "--test", "socks"]),
         ]:
+            cmd = instrument(name, cmd, "socks")
+            if cmd is None:
+                continue
             if sys.argv[1:] and name not in sys.argv[1:]:
                 continue
             seen.clear()

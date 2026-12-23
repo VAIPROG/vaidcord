@@ -36,6 +36,38 @@ impl MockCord {
         Ok(())
     }
 
+    pub async fn create_guild(&self, name: &str) -> Result<u64, Error> {
+        let row: serde_json::Value = self
+            .0
+            .request_json(Method::POST, "/mock/guilds", Some(&json!({"name":name})))
+            .await?;
+        row["id"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| Error::Other("invalid guild ID".into()))
+    }
+
+    pub async fn set_boosts(&self, guild: u64, count: u32) -> Result<serde_json::Value, Error> {
+        self.0
+            .request_json(
+                Method::PUT,
+                &format!("/mock/guilds/{guild}/boosts"),
+                Some(&json!({"count":count})),
+            )
+            .await
+    }
+
+    pub async fn create_voice_channel(&self, guild: u64, name: &str) -> Result<u64, Error> {
+        let row = self
+            .0
+            .create_guild_channel(guild, &json!({"name":name,"type":2}))
+            .await?;
+        row["id"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| Error::Other("invalid voice channel ID".into()))
+    }
+
     pub async fn create_channel(&self, name: &str) -> Result<u64, Error> {
         let value = self
             .0

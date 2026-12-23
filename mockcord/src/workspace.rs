@@ -29,6 +29,9 @@ pub struct History<'a> {
     id: String,
 }
 impl History<'_> {
+    pub fn guild(&self) -> Value {
+        self.all[&self.id].info["guild_id"].clone()
+    }
     pub fn forget_votes(&mut self, mid: &str) {
         self.all
             .get_mut(&self.id)
@@ -74,7 +77,7 @@ pub async fn list(
     State(room): State<Room>,
     Path(id): Path<String>,
 ) -> Result<Json<Vec<Value>>, Failure> {
-    if id != "999" {
+    if !fixtures::exists(&room, &id) {
         return Err(error(StatusCode::NOT_FOUND, 10004, "Unknown Guild"));
     }
     Ok(Json(
@@ -82,6 +85,7 @@ pub async fn list(
             .lock()
             .unwrap()
             .values()
+            .filter(|c| c.info["guild_id"] == id)
             .map(|c| c.info.clone())
             .collect(),
     ))
@@ -91,15 +95,20 @@ pub async fn create(
     Path(id): Path<String>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, Failure> {
-    if id != "999" {
+    if !fixtures::exists(&room, &id) {
         return Err(error(StatusCode::NOT_FOUND, 10004, "Unknown Guild"));
     }
-    if body.get("type").is_some_and(|v| v != 0) {
+    if body.get("type").is_some_and(|v| v != 0 && v != 2) {
         return Err(invalid());
     }
     let label = name(&body, "name", 100)?;
     let mut channels = room.messages.lock().unwrap();
-    if channels.len() >= 100 {
+    if channels
+        .values()
+        .filter(|c| c.info["guild_id"] == id)
+        .count()
+        >= 100
+    {
         return Err(error(
             StatusCode::BAD_REQUEST,
             30013,
@@ -107,8 +116,15 @@ pub async fn create(
         ));
     }
     static NEXT: AtomicU64 = AtomicU64::new(125);
+    let guild_id = id;
     let id = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
-    let c = text(&id, &label);
+    let mut c = text(&id, &label);
+    c.info["guild_id"] = json!(guild_id);
+    if body["type"] == 2 {
+        c.info["type"] = json!(2);
+        c.info["bitrate"] = json!(64000);
+        c.info["user_limit"] = json!(0);
+    }
     let info = c.info.clone();
     channels.insert(id, c);
     room.emit("CHANNEL_CREATE", info.clone());
@@ -247,7 +263,7 @@ pub async fn reactions(
                     Some((name, id)) => json!({"name":name,"id":id}),
                     None => json!({"name":emoji,"id":null}),
                 };
-                room.emit("MESSAGE_REACTION_ADD",json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
+                room.emit("MESSAGE_REACTION_ADD",json!({"user_id":actor,"guild_id":channel.info["guild_id"],"channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
             }
         }
         Method::DELETE if route.as_str().ends_with("/@me") => {
@@ -264,7 +280,7 @@ pub async fn reactions(
                         Some((name, id)) => json!({"name":name,"id":id}),
                         None => json!({"name":emoji,"id":null}),
                     };
-                    room.emit("MESSAGE_REACTION_REMOVE",json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
+                    room.emit("MESSAGE_REACTION_REMOVE",json!({"user_id":actor,"guild_id":channel.info["guild_id"],"channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
                 }
             }
         }
@@ -345,7 +361,7 @@ pub async fn toggle(
         } else {
             "MESSAGE_REACTION_REMOVE"
         },
-        json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,
+        json!({"user_id":actor,"guild_id":channel.info["guild_id"],"channel_id":ch,"message_id":mid,
             "emoji":em,"burst":burst,"type":u8::from(burst)}),
     );
     Ok(Json(json!({"added":added})))

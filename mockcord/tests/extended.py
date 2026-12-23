@@ -1,6 +1,7 @@
 """Check 62 REST operations across the four clients. No real credentials."""
 
 import asyncio
+from instrument import instrument
 import json
 import os
 import re
@@ -100,6 +101,9 @@ async def main():
             ("go", ["go", "test", "-count=1", "-run", "^TestExtendedREST$", "."]),
             ("rust", ["cargo", "test", "--locked", "--test", "extended"]),
         ]:
+            cmd = instrument(sdk, cmd, "extended")
+            if cmd is None:
+                continue
             seen.clear()
             proc = await asyncio.create_subprocess_exec(
                 *cmd,

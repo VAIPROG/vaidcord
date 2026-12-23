@@ -69,12 +69,17 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov,cargo-mutants
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
       - working-directory: vaidcord-rust
         run: |
           sudo apt-get update -q
           sudo apt-get install -y libopus-dev
-          cargo llvm-cov --locked --all-features --lcov --output-path lcov.info
-          cargo llvm-cov report --summary-only
+          (cd ../vaidcord-py && uv sync --locked)
+          cargo build --locked --manifest-path ../mockcord/Cargo.toml
+          cargo build --locked --manifest-path ../tools/transport/Cargo.toml --bins --examples
+          bash ../.github/scripts/cover-rust.sh
       - working-directory: vaidcord-rust
         run: cargo mutants --in-place --file src/formatter.rs --re snowflake_time_ms --timeout 90 -- --lib
       - uses: actions/upload-artifact@v7

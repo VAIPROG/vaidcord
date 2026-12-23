@@ -1,6 +1,7 @@
 """Run after building tools/transport and its fixture example."""
 
 import asyncio
+from instrument import instrument
 import os
 from pathlib import Path
 
@@ -97,6 +98,9 @@ async def main():
                 ["cargo", "test", "--locked", "--features", "proxy", "--test", "socks", "native_transport"],
             ),
         ]:
+            cmd = instrument(lang, cmd, "network")
+            if cmd is None:
+                continue
             child = await asyncio.create_subprocess_exec(
                 *cmd, cwd=ROOT / ("vaidcord-" + lang)
             )

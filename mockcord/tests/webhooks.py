@@ -1,5 +1,6 @@
 """Exercise the four SDK examples against an isolated HTTP recorder."""
 import asyncio
+from instrument import instrument
 import sys
 from pathlib import Path
 
@@ -67,6 +68,9 @@ async def main():
             ("rust", ["cargo", "run", "--locked", "--example", "verify_webhooks"]),
             ("ts", ["bun", "examples/verify_webhooks.ts"]),
         ]:
+            cmd = instrument(sdk, cmd, "webhooks")
+            if cmd is None:
+                continue
             seen.clear()
             proc = await asyncio.create_subprocess_exec(*cmd, cwd=ROOT / f"vaidcord-{sdk}")
             assert await proc.wait() == 0 and seen == EXPECTED, (sdk, EXPECTED - seen)

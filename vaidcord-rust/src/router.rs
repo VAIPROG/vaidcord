@@ -117,6 +117,10 @@ impl Router {
     /// any router later nested via [`Router::include`]. Middleware added on a
     /// parent runs outside middleware added on a child; the innermost
     /// middleware wraps the handler itself.
+    pub fn use_layer(&mut self, layer: impl crate::BaseMiddleware) {
+        self.use_middleware(move |event, data, next| layer.handle(next, event, data));
+    }
+
     pub fn use_middleware<F>(&mut self, middleware: F)
     where
         F: for<'a> Fn(&Event, &ExtractBag, crate::middleware::Next<'a>) -> HandlerResult

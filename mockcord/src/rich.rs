@@ -111,7 +111,7 @@ pub async fn click(
         .as_str()
         .ok_or_else(invalid)?
         .to_owned();
-    let event = json!({"id":id,"token":format!("mock-{id}"),"type":3,"version":1,"application_id":app,"guild_id":"999","channel_id":ch,
+    let event = json!({"id":id,"token":format!("mock-{id}"),"type":3,"version":1,"application_id":app,"guild_id":message["guild_id"],"channel_id":ch,
         "member":{"user":room.profile(user),"roles":[]},"message":message,"data":{"component_type":2,"custom_id":body["custom_id"]}});
     {
         let mut c = room.controls.lock().unwrap();
