@@ -202,3 +202,28 @@ test("two local bots have independent REST identities and Gateway READY", async 
   }
   await expect(server.api.listMessages(id)).rejects.toThrow("404");
 });
+
+test("chat pins persist and unreact keeps the second bot's vote", async () => {
+  const mock = new MockCord();
+  const room = await mock.createChannel("status-board");
+  try {
+    const other = await mock.createBot("Sound tech");
+    const chat = mock.api.chat(room);
+    const { id } = await chat.say("Ready");
+    await chat.pin(id);
+    expect((await chat.get(id)).pinned).toBe(true);
+    await chat.unpin(id);
+    expect((await chat.get(id)).pinned).toBe(false);
+    const voters = () => mock.api.rest.listReactions(room, id, "🎧");
+    await other.api.chat(room).react(id, "🎧");
+    const first = await voters();
+    expect(first).toHaveLength(1);
+    await chat.react(id, "🎧");
+    expect(await voters()).toHaveLength(2);
+    await chat.unreact(id, "🎧");
+    await chat.unreact(id, "🎧");
+    expect(await voters()).toEqual(first);
+  } finally {
+    await mock.api.rest.deleteChannel(room);
+  }
+});

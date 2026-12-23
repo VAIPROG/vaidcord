@@ -20,6 +20,7 @@ import aiohttp
 from vaidcord._internal import EventParser, MessageService
 from vaidcord.api_client import APIClient
 from vaidcord.application import Application, ApplicationRoleConnectionMetadata
+from vaidcord.chat import Chat
 from vaidcord.commands import (
     ApplicationCommandType,
     CommandContext,
@@ -829,6 +830,10 @@ class Bot(Router):
         await self._close_session()
         self._state = BotState.STOPPED
         logger.info({"event": "bot.stopped"}, extra=self._log_extra())
+
+    def chat(self, channel_id: int) -> Chat:
+        """Bind the text channel once. Messages suppress mention notifications."""
+        return Chat(self, channel_id)
 
     async def send_message(
         self,

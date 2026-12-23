@@ -54,6 +54,7 @@ export interface ButtonInteraction {
 }
 
 export interface Message extends MessagePayload {
+  pinned?: boolean;
   id: string;
   channel_id: string;
   content: string;
@@ -387,6 +388,27 @@ export class Client {
       throw new Error("Invalid interaction");
     const data = this.#payload(reply);
     return this.#request<void>(`/interactions/${interaction.id}/${interaction.token}/callback`, "POST", { type: 4, data });
+  }
+
+  /** Bind one channel. Text and replies never ping users or roles. */
+  chat(channelId: string) {
+    const channel = snowflake(channelId);
+    return {
+      say: (text: string) => this.sendMessage(channel, text),
+      reply: (id: string, text: string) => this.#request<Message>(
+        `/channels/${channel}/messages`, "POST", {
+          content: text, message_reference: {message_id: snowflake(id)},
+          allowed_mentions: {parse: [], replied_user: false},
+        }),
+      get: (id: string) => this.getMessage(channel, snowflake(id)),
+      edit: (id: string, text: string) => this.editMessage(channel, snowflake(id), text),
+      delete: (id: string) => this.deleteMessage(channel, snowflake(id)),
+      typing: () => this.rest.triggerTyping(channel),
+      react: (id: string, emoji: string) => this.rest.addReaction(channel, snowflake(id), emoji),
+      unreact: (id: string, emoji: string) => this.rest.deleteOwnReaction(channel, snowflake(id), emoji),
+      pin: (id: string) => this.rest.pinChannelMessage(channel, snowflake(id)),
+      unpin: (id: string) => this.rest.unpinChannelMessage(channel, snowflake(id)),
+    };
   }
 
   sendMessage(channel: string, content: string | MessagePayload) {

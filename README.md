@@ -9,7 +9,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Build Discord bots with Python, Rust, Go or TypeScript on Bun. This checkout targets
-**1.0.0rc1**. Try a command locally before setting up a Discord application.
+**1.0.0**. Try a command locally before setting up a Discord application.
+
+[Update a status message in all four SDKs](docs/examples.md#update-a-status-message) · [Release checklist](docs/release-1.0.md)
 
 ## Your first echo
 

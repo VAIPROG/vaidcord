@@ -1,4 +1,4 @@
-# Release 1.0.0 candidate 1
+# Release 1.0.0
 
 PR 41 targets dev. Promote the tested commit to main before dispatching any
 release workflow. The [manifest](../.release-cut) names the four releases.
@@ -6,10 +6,23 @@ A merge alone does not publish packages.
 
 | Registry | Workflow | Tag | Credential |
 |---|---|---|---|
-| PyPI | publish-pypi.yml | py-v1.0.0rc1 | Trusted publisher, environment `pypi` |
-| crates.io | release-rust.yml | rust-v1.0.0-rc.1 | `cargo` environment secret `CARGO_REGISTRY_TOKEN` |
-| Go proxy | release-go.yml | vaidcord-go/v1.0.0-rc.1 | GitHub Actions token |
-| npm | publish-npm.yml | ts-v1.0.0-rc.1 | `npm` environment, first publish token then OIDC |
+| PyPI | publish-pypi.yml | py-v1.0.0 | Trusted publisher, environment `pypi` |
+| crates.io | release-rust.yml | rust-v1.0.0 | `cargo` environment secret `CARGO_REGISTRY_TOKEN` |
+| Go proxy | release-go.yml | vaidcord-go/v1.0.0 | GitHub Actions token |
+| npm | publish-npm.yml | ts-v1.0.0 | `npm` environment, first publish token then OIDC |
+
+## Check the release commit
+
+Run `python3 .github/scripts/check-release.py` from the root and
+`cargo deny --all-features check` from `vaidcord-rust`. Resolve all
+advisories, including optional DAVE dependencies, before publishing.
+Create the `release/cut/1.0.0` branch at the tested main commit only when
+ready to publish. The workflow repeats both checks before dispatch.
+Individual registry jobs run independently. If one fails, check which
+versions already exist before retrying that registry.
+
+MockCord has its own release cycle. Push `mockcord-v0.1.1` separately
+to publish binaries with typing, pinning and per-bot reaction removal.
 
 ## Before merging
 
@@ -35,9 +48,9 @@ A merge alone does not publish packages.
 
 ## Publish and verify
 
-Run the npm workflow manually from main with `ts-v1.0.0-rc.1` and
+Run the npm workflow manually from main with `ts-v1.0.0` and
 `stage_only` checked. The default manual mode stages the tested archive
-with dist-tag `next`. Open **Staged Packages** on npm, review the version,
+with dist-tag `latest`. Open **Staged Packages** on npm, review the version,
 contents and tag, then approve with 2FA. A new name can receive a public
 `0.0.0-stage` placeholder. The actual staged package awaits approval.
 This path skips GitHub release creation. Do not run a second publish for
@@ -47,7 +60,7 @@ the same version. For local staging, use Node 24 and npm 11.15+ in
 ```sh
 npm login
 bash ../.github/scripts/pack-bun.sh
-npm stage publish ./vaidcord-1.0.0-rc.1.tgz --tag next --access public --ignore-scripts
+npm stage publish ./vaidcord-1.0.0.tgz --tag latest --access public --ignore-scripts
 ```
 
 Tag pushes also stage for approval. Only a manual run with
@@ -63,11 +76,11 @@ requires a first successful OIDC publish within two days of setup.
 Verify the registry versions before announcing the release.
 
 ```sh
-python -m pip install vaidcord==1.0.0rc1
-cargo info vaidcord@1.0.0-rc.1
-go list -m github.com/VAIPROG/vaidcord/vaidcord-go@v1.0.0-rc.1
-npm view vaidcord@next version
-bun add vaidcord@1.0.0-rc.1
+python -m pip install vaidcord==1.0.0
+cargo info vaidcord@1.0.0
+go list -m github.com/VAIPROG/vaidcord/vaidcord-go@v1.0.0
+npm view vaidcord@latest version
+bun add vaidcord@1.0.0
 ```
 
 MockCord remains a separate local Rust executable. The npm tarball includes
@@ -76,8 +89,8 @@ the TypeScript client for Bun 1.4.4+ and no server binary.
 ## Optional native tools
 
 The Rust SDK release includes the feature-gated radio binary. Install it
-after publication with `cargo install --locked vaidcord --version 1.0.0-rc.1 --features voice --bin vaidcord-radio`.
-The separate `transport-v1.0.0-rc.1` tag publishes `tools/transport` to
+after publication with `cargo install --locked vaidcord --version 1.0.0 --features voice --bin vaidcord-radio`.
+The separate `transport-v1.0.0` tag publishes `tools/transport` to
 crates.io from a commit on main using the cargo environment. Check that
 the registry token can create that crate. After publication use
-`cargo install --locked vaidcord-transport --version 1.0.0-rc.1`.
+`cargo install --locked vaidcord-transport --version 1.0.0`.

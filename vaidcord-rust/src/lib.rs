@@ -16,6 +16,7 @@
 //!    encryption, frame pacing, audio sources and the receive path.
 
 pub mod bot;
+pub mod chat;
 pub mod client;
 mod extended;
 pub mod config;
@@ -46,6 +47,7 @@ pub mod voice;
 pub mod webhooks;
 
 pub use bot::{Bot, BotBuilder};
+pub use chat::Chat;
 pub use client::{Client, RequestParts};
 pub use config::Config;
 pub use dispatcher::Dispatcher;

@@ -253,6 +253,48 @@ fn access(
     Ok(Json(&rows[index]).into_response())
 }
 
+async fn typing(
+    State(room): State<Room>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Result<StatusCode, Failure> {
+    let user = workspace::caller(&room, &headers)?;
+    drop(channel(&room, &id)?);
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    room.emit(
+        "TYPING_START",
+        json!({"channel_id":id,"user_id":user,"guild_id":"999","timestamp":timestamp}),
+    );
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn pin(
+    State(room): State<Room>,
+    Path((id, mid)): Path<(String, String)>,
+    method: axum::http::Method,
+    headers: HeaderMap,
+) -> Result<StatusCode, Failure> {
+    workspace::caller(&room, &headers)?;
+    let mut rows = channel(&room, &id)?;
+    let row = rows
+        .iter_mut()
+        .find(|m| m["id"] == mid)
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, 10008, "Unknown Message"))?;
+    let pinned = method == axum::http::Method::PUT;
+    if row["pinned"].as_bool().unwrap_or(false) != pinned {
+        row["pinned"] = json!(pinned);
+        room.emit("MESSAGE_UPDATE", row.clone());
+        room.emit(
+            "CHANNEL_PINS_UPDATE",
+            json!({"channel_id":id,"guild_id":"999"}),
+        );
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn voice(mut ws: WebSocket, room: Room) {
     static PEER: AtomicU64 = AtomicU64::new(1);
     let peer = PEER.fetch_add(1, Ordering::Relaxed);
@@ -310,7 +352,10 @@ async fn main() {
         .route("/api/v10/guilds/{id}/channels",get(workspace::list).post(workspace::create))
         .route("/api/v10/channels/{id}",get(workspace::manage).patch(workspace::manage).delete(workspace::manage))
         .route("/api/v10/stage-instances/{id}",get(workspace::stage))
-        .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}/@me",axum::routing::put(workspace::reactions))
+        .route("/api/v10/channels/{id}/typing",post(typing))
+        .route("/api/v10/channels/{id}/messages/pins/{mid}",axum::routing::put(pin).delete(pin))
+        .route("/api/v10/channels/{id}/pins/{mid}",axum::routing::put(pin).delete(pin))
+        .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}/@me",axum::routing::put(workspace::reactions).delete(workspace::reactions))
         .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}",get(workspace::reactions).delete(workspace::reactions))
         .route("/api/v10/mock/bots",post(workspace::bot))
         .route("/api/v10/mock/reaction",post(workspace::toggle))

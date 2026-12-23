@@ -4,8 +4,29 @@
 
 # Pick a bot to build
 
-Use the checkout for 1.0.0rc1. Start in the repository root with a current Rust toolchain.
+Use the checkout for 1.0.0. Start in the repository root with a current Rust toolchain.
 For Python install uv and Python 3.12+. The other clients use Cargo, Go 1.26.12+ or Bun 1.4.4+.
+
+## Update a status message
+
+Start MockCord with `cargo run --locked --manifest-path mockcord/Cargo.toml`.
+In another terminal, run one example from the repository root.
+
+| SDK | Bind the channel | Run the example |
+|---|---|---|
+| [Python](../vaidcord-py/examples/status_board.py) | `chat = bot.chat(123)` | `(cd vaidcord-py && uv run --locked python examples/status_board.py)` |
+| [Rust](../vaidcord-rust/examples/status_board.rs) | `let chat = api.chat(123);` | `(cd vaidcord-rust && cargo run --locked --example status_board)` |
+| [Go](../vaidcord-go/examples/status-board/main.go) | `chat := client.Chat("123")` | `(cd vaidcord-go && go run ./examples/status-board)` |
+| [TypeScript](../vaidcord-ts/examples/status_board.ts) | `const chat = api.chat("123");` | `(cd vaidcord-ts && bun examples/status_board.ts)` |
+
+Each example calls `typing`, posts with `say`, then uses `pin`, `edit` and `get`
+to check the update. It adds a 🎧 with `react`, sends a `reply` and cleans up
+with `unreact`, `unpin` and `delete`. Go uses capitalized names and takes
+a context first. The examples exit silently on success.
+
+These text helpers suppress mentions, including the reply ping. Use the
+underlying message API for embeds and components. On a real server, check
+the bot's Pin Messages permission before pinning.
 
 ## Start with a shared server
 

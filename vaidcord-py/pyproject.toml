@@ -1,6 +1,6 @@
 [project]
 name = "vaidcord"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "High-performance Discord framework inspired by Aiogram 3.x architecture"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -4,7 +4,7 @@
 
 # VaidCord Rust
 
-Rust SDK for VaidCord. Status: **1.0.0rc1 candidate** — the core layers described in
+Rust SDK for VaidCord. Status: **preparing 1.0.0** — the core layers described in
 `UNITED.md` are implemented: gateway, bot facade, router + middleware +
 dispatcher, rate-limited REST client, typed models, and voice transport
 foundations that are wire-compatible with the Python SDK.

@@ -195,6 +195,7 @@ pub async fn stage(Path(id): Path<String>) -> Json<Value> {
 type Vote = (String, String, bool);
 pub type Votes = BTreeMap<Vote, std::collections::BTreeSet<u64>>;
 pub async fn reactions(
+    route: axum::extract::MatchedPath,
     State(room): State<Room>,
     Path((ch, mid, emoji)): Path<(String, String, String)>,
     query: axum::extract::Query<BTreeMap<String, String>>,
@@ -242,6 +243,20 @@ pub async fn reactions(
                     None => json!({"name":emoji,"id":null}),
                 };
                 room.emit("MESSAGE_REACTION_ADD",json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
+            }
+        }
+        Method::DELETE if route.as_str().ends_with("/@me") => {
+            if let Some(users) = votes.get_mut(&key)
+                && users.remove(&uid)
+            {
+                if users.is_empty() {
+                    votes.remove(&key);
+                }
+                let em = match emoji.rsplit_once(':') {
+                    Some((name, id)) => json!({"name":name,"id":id}),
+                    None => json!({"name":emoji,"id":null}),
+                };
+                room.emit("MESSAGE_REACTION_REMOVE",json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":em,"burst":burst,"type":if burst{1}else{0}}));
             }
         }
         _ => {
