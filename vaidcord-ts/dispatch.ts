@@ -1,3 +1,5 @@
+import { snowflake } from "./webhooks";
+
 /** Gateway fields are partial because Discord may omit data based on intents. */
 export interface DispatchMap {
   READY: { v?: number; user?: Record<string, unknown>; session_id?: string; resume_gateway_url?: string; guilds?: unknown[]; application?: Record<string, unknown>; };
@@ -74,10 +76,31 @@ export interface DispatchMap {
   VOICE_CHANNEL_EFFECT_SEND: { guild_id?: string; user_id?: string; channel_id?: string; emoji?: Record<string, unknown>; sound_id?: unknown; };
   VOICE_CHANNEL_START_TIME_UPDATE: { id?: string; guild_id?: string; voice_start_time?: number; };
   VOICE_CHANNEL_STATUS_UPDATE: { id?: string; guild_id?: string; status?: string; };
-  VOICE_STATE_UPDATE: { guild_id?: string; user_id?: string; channel_id?: string; session_id?: string; mute?: boolean; deaf?: boolean; };
-  VOICE_SERVER_UPDATE: { guild_id?: string; token?: string; endpoint?: string; };
+  VOICE_STATE_UPDATE: { guild_id?: string; user_id?: string; channel_id?: string | null; session_id?: string; mute?: boolean; deaf?: boolean;
+    self_mute?: boolean; self_deaf?: boolean; self_stream?: boolean; self_video?: boolean;
+    suppress?: boolean; request_to_speak_timestamp?: string | null; };
+  VOICE_SERVER_UPDATE: { guild_id?: string; token?: string; endpoint?: string | null; };
   WEBHOOKS_UPDATE: { guild_id?: string; channel_id?: string; };
   MESSAGE_POLL_VOTE_ADD: { guild_id?: string; channel_id?: string; user_id?: string; message_id?: string; answer_id?: number; };
   MESSAGE_POLL_VOTE_REMOVE: { guild_id?: string; channel_id?: string; user_id?: string; message_id?: string; answer_id?: number; };
 }
 export type DispatchName = keyof DispatchMap;
+
+/** Interpret voice flags without treating a partial dispatch as a disconnect. */
+export function voiceState(data: DispatchMap["VOICE_STATE_UPDATE"]) {
+  const channelId = data.channel_id;
+  if (channelId !== null) {
+    if (channelId === undefined) throw new TypeError("Missing channel_id");
+    snowflake(channelId);
+  }
+  for (const key of ["mute", "deaf", "self_mute", "self_deaf", "self_stream", "self_video", "suppress"] as const) {
+    if (data[key] !== undefined && typeof data[key] !== "boolean")
+      throw new TypeError("Invalid voice flag " + key);
+  }
+  return {
+    channelId,
+    left: channelId === null,
+    isMuted: Boolean(data.mute || data.self_mute),
+    isDeafened: Boolean(data.deaf || data.self_deaf),
+  };
+}

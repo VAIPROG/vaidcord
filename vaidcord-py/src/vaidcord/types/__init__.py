@@ -44,6 +44,7 @@ from vaidcord.types.resources import (
 
 if TYPE_CHECKING:
     from vaidcord.bot import Bot
+    from vaidcord.voice.models import VoiceState
 
 __all__ = [
     "SKU",
@@ -642,6 +643,8 @@ class Event:
     poll_vote: PollVote | None = None
     raw_data: dict[str, Any] = field(default_factory=dict)
     bot: Bot | None = field(default=None, repr=False, compare=False)
+
+    voice_state: VoiceState | None = None
 
     @property
     def is_message_event(self) -> bool:

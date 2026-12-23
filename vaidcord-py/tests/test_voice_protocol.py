@@ -795,8 +795,12 @@ async def test_voice_rejoin_uses_new_endpoint_and_session():
     state = VoiceState(guild_id=10, channel_id=20, user_id=30, session_id="new")
     connection.bot.voice = AsyncMock()
     connection.bot.voice.request_join.return_value = (state, server)
+    connection.state.raw_data.update(self_mute=True, self_deaf=True)
     old = connection.udp = AsyncMock()
     await connection._attempt_reconnect(VoiceCloseAction.REJOIN)
+    connection.bot.voice.request_join.assert_awaited_once_with(
+        10, 20, self_mute=True, self_deaf=True, wait_timeout=30.0,
+    )
     old.close.assert_awaited_once()
     assert connection.server == server and connection.state == state
     assert connection.udp is None

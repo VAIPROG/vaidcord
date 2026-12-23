@@ -208,6 +208,14 @@ class EventParser:
                 raw_data=self.raw(data),
             )
 
+        if event_type == EventType.VOICE_STATE_UPDATE and data.get("guild_id"):
+            from vaidcord.voice.models import VoiceState
+
+            try:
+                event.voice_state = VoiceState.from_gateway(data, raw_data=event.raw_data)
+            except (TypeError, ValueError):
+                return event
+
         if "user" in data:
             event.user = self.parse_user(data["user"])
         if "guild_id" in data:

@@ -7,7 +7,7 @@ pub struct VoiceStateUpdate {
     pub guild_id: Option<String>,
     pub user_id: String,
     // Discord sends an explicit null on leave. Reject a missing channel key.
-    #[serde(deserialize_with = "Option::deserialize")]
+    #[serde(deserialize_with = "voice_channel")]
     pub channel_id: Option<String>,
     pub session_id: String,
     pub deaf: bool,
@@ -21,6 +21,16 @@ pub struct VoiceStateUpdate {
     pub suppress: bool,
     pub request_to_speak_timestamp: Option<String>,
 }
+fn voice_channel<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error> {
+    let channel = Option::<String>::deserialize(input)?;
+    if let Some(id) = &channel
+        && (id.starts_with('0') || id.starts_with('+') || id.parse::<u64>().is_err())
+    {
+        return Err(serde::de::Error::custom("invalid voice channel ID"));
+    }
+    Ok(channel)
+}
+
 impl VoiceStateUpdate {
     pub fn left(&self) -> bool {
         self.channel_id.is_none()

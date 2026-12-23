@@ -545,6 +545,7 @@ export function confirm(text: string, key: string): MessagePayload {
 }
 
 export { Gateway, type GatewayOptions };
+export { voiceState } from "./dispatch";
 export type { DispatchMap, DispatchName } from "./dispatch";
 
 /** Run an isolated scenario, stopping only our child even when the callback throws. */

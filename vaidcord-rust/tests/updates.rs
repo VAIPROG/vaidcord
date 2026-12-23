@@ -115,3 +115,27 @@ fn poll_votes_are_scoped_to_a_message_and_can_be_removed() {
         EventKind::PollVoteRemove
     );
 }
+
+#[test]
+fn shared_voice_states() {
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("fixtures/voice-states.json")).unwrap();
+    for row in rows {
+        let result = Event::parse(row["t"].as_str().unwrap(), row["d"].clone());
+        let expected = &row["expected"];
+        if expected.is_null() {
+            assert!(matches!(result, Event::Unknown { .. }), "{}", row["name"]);
+            continue;
+        }
+        let Event::VoiceStateUpdate(state) = result else {
+            panic!("{}", row["name"]);
+        };
+        assert_eq!(json!(state.channel_id), row["d"]["channel_id"]);
+        assert_eq!(
+            json!({"left":state.left(),"muted":state.is_muted(),"deafened":state.is_deafened()}),
+            *expected,
+            "{}",
+            row["name"]
+        );
+    }
+}

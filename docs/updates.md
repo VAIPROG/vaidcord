@@ -24,6 +24,46 @@ the terminal reports a resumed session. Both messages should get a reply.
 before trying that opcode again. For opcode 8, match `meta.guild_id` and the
 optional `meta.nonce` to your request. REST 429 responses use the HTTP client.
 
+## Did someone leave the voice channel?
+
+Enable the `GUILD_VOICE_STATES` intent. Discord sends `channel_id: null`
+when someone leaves. A missing channel field is an incomplete update.
+A channel ID on its own cannot distinguish a move from a join. Compare
+it with the last valid channel for that guild and user.
+
+| SDK | Read the guild state | Left | Muted | Deafened |
+| --- | --- | --- | --- | --- |
+| Python | `s = event.voice_state` | `s.left` | `s.is_muted` | `s.is_deafened` |
+| Rust | `Event::VoiceStateUpdate(s)` | `s.left()` | `s.is_muted()` | `s.is_deafened()` |
+| Go | `s := event.VoiceState` | `s.Left()` | `s.IsMuted()` | `s.IsDeafened()` |
+| Bun | `const s = voiceState(data)` | `s.left` | `s.isMuted` | `s.isDeafened` |
+
+The mute and deaf helpers combine server and personal settings. Stage
+suppression is separate. On an invalid channel, Python and Go leave
+the typed state empty, Rust yields `Event::Unknown` and the Bun helper
+throws. Raw Gateway handlers can still inspect the original dispatch.
+
+```python
+@router.on_voice_state_update()
+async def track_voice(event):
+    state = event.voice_state
+    if state is not None and state.left:
+        print(f"{state.user_id} left voice")
+```
+
+```ts
+import { voiceState } from "vaidcord";
+
+gateway.on("VOICE_STATE_UPDATE", data => {
+  if (data.channel_id === undefined) return;
+  const state = voiceState(data);
+  if (state.left) console.log(data.user_id, "left voice");
+});
+```
+
+The [same fixtures](../vaidcord-rust/tests/fixtures/voice-states.json)
+run in the four SDK test suites without a bot token.
+
 ## Connect from TypeScript
 
 ```ts

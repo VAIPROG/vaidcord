@@ -1,6 +1,9 @@
 package vaidcord
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+)
 
 const (
 	EventReactionAdd         EventType = "MESSAGE_REACTION_ADD"
@@ -65,6 +68,30 @@ type VoiceStateUpdate struct {
 	SelfVideo               bool    `json:"self_video"`
 	Suppress                bool    `json:"suppress"`
 	RequestToSpeakTimestamp *string `json:"request_to_speak_timestamp"`
+}
+
+// UnmarshalJSON distinguishes an explicit disconnect from an incomplete update.
+func (v *VoiceStateUpdate) UnmarshalJSON(data []byte) error {
+	type state VoiceStateUpdate
+	var decoded state
+	fields := struct {
+		*state
+		Channel json.RawMessage `json:"channel_id"`
+	}{state: &decoded}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if len(fields.Channel) == 0 {
+		return errors.New("voice state missing channel_id")
+	}
+	if err := json.Unmarshal(fields.Channel, &decoded.ChannelID); err != nil {
+		return err
+	}
+	if decoded.ChannelID != nil && !validID(*decoded.ChannelID) {
+		return errors.New("invalid voice channel ID")
+	}
+	*v = VoiceStateUpdate(decoded)
+	return nil
 }
 
 func (v VoiceStateUpdate) Left() bool       { return v.ChannelID == nil }

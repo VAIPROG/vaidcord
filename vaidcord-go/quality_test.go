@@ -81,3 +81,45 @@ func FuzzRTP(f *testing.F) {
 		}
 	})
 }
+
+func TestSharedVoiceStates(t *testing.T) {
+	raw, err := os.ReadFile("../vaidcord-rust/tests/fixtures/voice-states.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Name     string
+		T        string
+		D        json.RawMessage
+		Expected *struct{ Left, Muted, Deafened bool }
+	}
+	if err = json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		t.Run(row.Name, func(t *testing.T) {
+			event, ok := ParseDispatch(GatewayDispatch{Type: row.T, Data: row.D})
+			if !ok || !bytes.Equal(event.Raw, row.D) {
+				t.Fatal("lost raw dispatch")
+			}
+			state := event.VoiceState
+			want := row.Expected
+			if want == nil {
+				if state != nil {
+					t.Fatal("invalid state accepted")
+				}
+				return
+			}
+			if state == nil || state.Left() != want.Left || state.IsMuted() != want.Muted || state.IsDeafened() != want.Deafened {
+				t.Fatal("unexpected flags")
+			}
+			var data map[string]any
+			if err := json.Unmarshal(row.D, &data); err != nil {
+				t.Fatal(err)
+			}
+			if state.ChannelID != nil && *state.ChannelID != data["channel_id"] {
+				t.Fatal("channel ID changed")
+			}
+		})
+	}
+}
