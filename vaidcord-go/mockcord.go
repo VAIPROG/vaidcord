@@ -128,6 +128,13 @@ func (m *MockCord) Ask(ctx context.Context, channel, user, content string) (Mess
 	return m.WaitForReply(ctx, prompt)
 }
 
+// SuperReact sets or removes a synthetic user's burst reaction. Safe to retry.
+func (m *MockCord) SuperReact(ctx context.Context, channel, message, user, emoji string, present bool) error {
+	return m.api.DoJSON(ctx, "POST", "/mock/reaction", map[string]any{
+		"channel_id": channel, "message_id": message, "user_id": user, "emoji": emoji, "burst": true, "present": present,
+	}, nil)
+}
+
 // CreateBot registers an independent identity on this loopback server.
 func (m *MockCord) CreateBot(ctx context.Context, name string) (*MockCord, error) {
 	var user User

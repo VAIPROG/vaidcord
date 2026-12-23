@@ -1,6 +1,6 @@
 import type { IdentifyQueue } from "./shards";
 import type { Router } from "./router";
-import { runMessage, type MessageMiddleware } from "./conversation";
+import { runMessage, type MessageData, type MessageMiddleware } from "./conversation";
 import { Intents, type IntentName } from "./intents";
 import type { DispatchMap, DispatchName } from "./dispatch";
 
@@ -14,7 +14,7 @@ export interface GatewayOptions {
   onError?: (error: unknown) => void;
 }
 
-type Handler = (data: Record<string, unknown>, sequence: number) => unknown;
+type Handler = (data: Record<string, unknown>, sequence: number, dataContext: MessageData) => unknown;
 const fatal = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 const local = "ws://127.0.0.1:18081/gateway";
 const discord = "wss://gateway.discord.gg/";
@@ -60,7 +60,7 @@ export class Gateway {
     this.#token = mode === "MOCK" ? (id ? "local-" + id : "local") : token!;
   }
 
-  on<K extends DispatchName>(name: K, handler: (data: DispatchMap[K], sequence: number) => unknown) {
+  on<K extends DispatchName>(name: K, handler: (data: DispatchMap[K], sequence: number, dataContext: MessageData) => unknown) {
     const set = this.#handlers.get(name) ?? new Set<Handler>();
     set.add(handler as Handler);
     this.#handlers.set(name, set);
@@ -219,13 +219,14 @@ export class Gateway {
             this.#sequence = s;
             if (t === "MESSAGE_CREATE" && this.#middleware.length) {
               const handlers = [...(this.#handlers.get(t) ?? [])];
-              void runMessage(this.#middleware, d, async () => {
-                await Promise.all(handlers.map(async fn => fn(d, s)));
+              void runMessage(this.#middleware, d, async data => {
+                await Promise.all(handlers.map(async fn => fn(d, s, data)));
               }).catch(this.#options.onError ?? console.error);
               break;
             }
+            const context = Object.create(null);
             for (const fn of this.#handlers.get(t) ?? []) {
-              Promise.resolve().then(() => fn(d, s)).catch(this.#options.onError ?? console.error);
+              Promise.resolve().then(() => fn(d, s, context)).catch(this.#options.onError ?? console.error);
             }
             break;
           }

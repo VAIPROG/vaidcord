@@ -12,7 +12,7 @@ fetch_message GET /channels/{channel_id}/messages/{message_id} - object
 edit_message PATCH /channels/{channel_id}/messages/{message_id} body object
 clear_reactions DELETE /channels/{channel_id}/messages/{message_id}/reactions - empty
 clear_reaction DELETE /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code} - empty
-list_reactions GET /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code} - list after:id limit:uint
+list_reactions GET /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code} - list after:id limit:uint type:uint
 delete_own_reaction DELETE /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code}/@me - empty
 add_reaction PUT /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code}/@me - empty
 delete_user_reaction DELETE /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code}/{user_id} - empty

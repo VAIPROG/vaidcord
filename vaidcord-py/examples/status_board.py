@@ -6,7 +6,8 @@ from vaidcord import MockCordClient
 
 
 async def main() -> None:
-    bot = MockCordClient().bot()
+    mock = MockCordClient()
+    bot = mock.bot()
     chat = bot.chat(123)
     try:
         await chat.typing()
@@ -15,13 +16,17 @@ async def main() -> None:
         await chat.edit(post.id, "Ready")
         assert (await chat.get(post.id)).content == "Ready"
         await chat.react(post.id, "🎧")
+        await mock.super_react(123, post.id, 42, "dance:123456789012345678")
+        voters = await mock.list_reactions(123, post.id, "dance:123456789012345678", type=1)
+        assert [user["id"] for user in voters] == ["42"]
+        await mock.super_react(123, post.id, 42, "dance:123456789012345678", present=False)
         answer = await chat.reply(post.id, "Room open")
         await chat.unreact(post.id, "🎧")
         await chat.unpin(post.id)
         await chat.delete(answer.id)
         await chat.delete(post.id)
     finally:
-        await bot.api_client.close()
+        await asyncio.gather(mock.close(), bot.api_client.close())
 
 
 if __name__ == "__main__":

@@ -205,7 +205,11 @@ pub async fn reactions(
     use axum::http::Method;
     let actor = caller(&room, &headers)?;
     let uid = actor.parse().map_err(|_| invalid())?;
-    let burst = query.get("type").is_some_and(|s| s == "1");
+    let burst = match query.get("type").map(String::as_str) {
+        None | Some("0") => false,
+        Some("1") if method == Method::GET => true,
+        _ => return Err(invalid()),
+    };
     let mut all = room.messages.lock().unwrap();
     let channel = all.get_mut(&ch).ok_or_else(missing)?;
     if !channel.history.iter().any(|m| m["id"] == mid) {
@@ -296,13 +300,27 @@ pub async fn toggle(
     }
     let ch = name(&data, "channel_id", 20)?;
     let mid = name(&data, "message_id", 20)?;
-    let emoji = name(&data, "emoji", 32)?;
+    let emoji = name(&data, "emoji", 64)?;
     let mut all = room.messages.lock().unwrap();
     let channel = all.get_mut(&ch).ok_or_else(missing)?;
     if !channel.history.iter().any(|m| m["id"] == mid) {
         return Err(error(StatusCode::NOT_FOUND, 10008, "Unknown Message"));
     }
-    let key = (mid.clone(), emoji.clone(), false);
+    let flag = |key: &str| {
+        data.get(key)
+            .map(|v| v.as_bool().ok_or_else(invalid))
+            .transpose()
+    };
+    let burst = flag("burst")?.unwrap_or(false);
+    let present = flag("present")?;
+    let key = (mid.clone(), emoji.clone(), burst);
+    let exists = channel
+        .votes
+        .get(&key)
+        .is_some_and(|users| users.contains(&uid));
+    if present == Some(exists) {
+        return Ok(Json(json!({"added":exists})));
+    }
     let users = channel.votes.entry(key.clone()).or_default();
     let added = users.insert(uid);
     if !added {
@@ -312,6 +330,18 @@ pub async fn toggle(
         }
     }
     counts(channel, &mid);
-    room.emit(if added{"MESSAGE_REACTION_ADD"}else{"MESSAGE_REACTION_REMOVE"},json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,"emoji":{"name":emoji,"id":null},"burst":false,"type":0}));
+    let em = match emoji.rsplit_once(':') {
+        Some((name, id)) => json!({"name":name,"id":id}),
+        None => json!({"name":emoji,"id":null}),
+    };
+    room.emit(
+        if added {
+            "MESSAGE_REACTION_ADD"
+        } else {
+            "MESSAGE_REACTION_REMOVE"
+        },
+        json!({"user_id":actor,"guild_id":"999","channel_id":ch,"message_id":mid,
+            "emoji":em,"burst":burst,"type":u8::from(burst)}),
+    );
     Ok(Json(json!({"added":added})))
 }

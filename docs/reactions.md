@@ -84,3 +84,22 @@ inside the handler if your bot runs several polls in one channel.
 | More than 25 people voted | Set `ReactionQuery.limit` to 1–100 and pass the last user ID as `after` on the next page. |
 | Super votes are missing from REST | Use `super_only: true` and a separate cursor. |
 | A moderator cleared votes | Handle `EventKind::ReactionRemoveEmoji` and `ReactionRemoveAll` with `on_event`. These events have no voter ID. |
+
+## Test a super reaction
+
+Discord's [Create Reaction](https://docs.discord.com/developers/resources/message#create-reaction)
+does not document a burst option for bots. A bot can observe super reactions
+and request their voters separately. MockCord can simulate the user who
+cast the vote. Start with the [status board](examples.md#update-a-status-message)
+and use the ID of the message it posted.
+
+| SDK | Add a synthetic vote in MockCord | Select super voters when listing reactions |
+|---|---|---|
+| Python | `await mock.super_react(123, mid, 42, "🎧")` | `type=1` |
+| Rust | `mock.super_react(123, mid, 42, "🎧", true).await?` | `ReactionQuery { super_only: true, ..Default::default() }` |
+| Go | `mock.SuperReact(ctx, "123", mid, "42", "🎧", true)` | `ReactionQuery{SuperOnly: true}` |
+| TypeScript | `await mock.superReact("123", mid, "42", "🎧")` | `{ type: 1 }` |
+
+To remove the vote, pass `present=False` in Python or a final `false` in
+the other SDKs. Retrying the same operation is safe. The ordinary reaction
+for that emoji stays in place. Use a simulated human ID such as 42.

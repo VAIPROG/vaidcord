@@ -972,7 +972,7 @@ pub(crate) fn encode_path_segment(segment: &str) -> String {
     let mut out = String::with_capacity(segment.len() * 3);
     for byte in segment.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b':' => {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
                 out.push(byte as char);
             }
             _ => {
@@ -1088,7 +1088,7 @@ mod tests {
         assert_eq!(encode_path_segment("👍"), "%F0%9F%91%8D");
         assert_eq!(
             encode_path_segment("custom_emoji:123456789012345678"),
-            "custom_emoji:123456789012345678"
+            "custom_emoji%3A123456789012345678"
         );
     }
 }

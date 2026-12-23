@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Gateway, MockCord, messageGuard } from "./index";
+import { Gateway, MockCord, Router, messageGuard, provide } from "./index";
 
 test("Gateway resumes a dropped connection and routes member chunks and opcode 8 limits", async () => {
   const mock = new MockCord();
@@ -100,7 +100,10 @@ test("client gateway exchanges messages with a second MockCord client", async ()
   const mock = new MockCord();
   const gateway = mock.api.gateway({ intents: 1 | 512 | 32768 });
   const replies: string[] = [];
-  gateway.use(messageGuard({ channels: ["123"], allowBots: true }));
+  gateway.use(messageGuard({ channels: ["123"], allowBots: true }), provide("room", m => m.channel_id));
+  const labels: unknown[] = [];
+  new Router().use(provide("label", (_, data) => "room-" + data.room))
+    .command("!ping", (_, __, data) => labels.push(data.label)).mount(gateway);
   let answer: ReturnType<MockCord["ask"]> | undefined;
   gateway.on("READY", () => { answer = mock.ask("!ping", { user: "42", expected: "Pong!" }); });
   gateway.on("MESSAGE_CREATE", async message => {
@@ -112,5 +115,6 @@ test("client gateway exchanges messages with a second MockCord client", async ()
   });
   await gateway.start(AbortSignal.timeout(3000));
   expect(replies).toEqual(["Pong!"]);
+  expect(labels).toEqual(["room-123"]);
   expect((await answer)?.content).toBe("Pong!");
 });

@@ -184,7 +184,6 @@ await dp.start_webhook_many([bot_a, bot_b], drop_pending_updates=True)
 - [docs/APPLICATION_API.md](docs/APPLICATION_API.md) - Discord application resources and role connection metadata
 - [docs/OAUTH2.md](docs/OAUTH2.md) - OAuth2 helpers and token workflows
 - [docs/VOICE_AND_SLASH_COMMANDS.md](docs/VOICE_AND_SLASH_COMMANDS.md) - voice lifecycle, file streaming, slash commands, and dev guild sync
-- [docs/PUBLISHING.md](docs/PUBLISHING.md) - beta versioning and PyPI trusted publishing workflow
 - [examples/README.md](examples/README.md) - quick index of runnable examples
 
 ## Typing guide

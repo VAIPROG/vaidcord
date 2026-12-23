@@ -33,6 +33,15 @@ class MockCordClient(APIClient):
         user = await self.post("/mock/bots", json={"username": username})
         return MockCordClient(int(user["id"]))
 
+    async def super_react(
+        self, channel: int, message: int, user: int, emoji: str, *, present: bool = True
+    ) -> None:
+        """Set a synthetic user's burst reaction without toggling on retries."""
+        await self.post("/mock/reaction", json={
+            "channel_id": str(channel), "message_id": str(message), "user_id": str(user),
+            "emoji": emoji, "burst": True, "present": present,
+        })
+
     async def create_channel(self, name: str) -> int:
         channel = await self.create_guild_channel(999, {"name": name, "type": 0})
         return int(channel["id"])

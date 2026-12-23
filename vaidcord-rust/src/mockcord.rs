@@ -16,6 +16,26 @@ impl MockCord {
         Self(Client::new(Config::for_mode("MOCK", "").unwrap()))
     }
 
+    /// Set or remove a synthetic user's burst reaction. Safe to retry.
+    pub async fn super_react(
+        &self,
+        channel: u64,
+        message: u64,
+        user: u64,
+        emoji: &str,
+        present: bool,
+    ) -> Result<(), Error> {
+        let body = json!({
+            "channel_id": channel.to_string(), "message_id": message.to_string(),
+            "user_id": user.to_string(), "emoji": emoji, "burst": true, "present": present
+        });
+        let _: serde_json::Value = self
+            .0
+            .request_json(Method::POST, "/mock/reaction", Some(&body))
+            .await?;
+        Ok(())
+    }
+
     pub async fn create_channel(&self, name: &str) -> Result<u64, Error> {
         let value = self
             .0

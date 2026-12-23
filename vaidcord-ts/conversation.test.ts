@@ -27,3 +27,12 @@ test("forms retain answers when rewinding and clear on finish", () => {
   expect(f.state).toBeUndefined();
   expect(f.data).toEqual({});
 });
+
+test("providers isolate concurrent messages and restore shadowed fields", async () => {
+  const { provide } = await import("./index");
+  await Promise.all(["one", "two"].map(content => runMessage([
+    provide("label", () => "outer"),
+    async (_, next, data) => { await next(); expect(data.label).toBe("outer"); },
+    provide("label", async m => m.content),
+  ], { content }, async data => { expect(data.label).toBe(content); })));
+});

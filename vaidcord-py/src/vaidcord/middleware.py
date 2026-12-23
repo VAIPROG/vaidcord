@@ -71,3 +71,28 @@ class MessageGuard(BaseMiddleware):
             if self.prefix and not (content or "").startswith(self.prefix):
                 return None
         return await handler(event, data)
+
+
+def provide(name: str, resolve: Callable[[Event], Any]) -> SupportsMiddleware:
+    """Inject one sync or async dependency for the duration of next_handler."""
+    import inspect
+
+    if not name.isidentifier() or name in {"event", "bot", "filter_data"}:
+        raise ValueError("Expected a dependency name")
+    missing = object()
+
+    async def layer(event: Event, next_handler: Callable[[Event], Awaitable[Any]]) -> Any:
+        value = resolve(event)
+        if inspect.isawaitable(value):
+            value = await value
+        previous = event.context.get(name, missing)
+        event.context[name] = value
+        try:
+            return await next_handler(event)
+        finally:
+            if previous is missing:
+                event.context.pop(name, None)
+            else:
+                event.context[name] = previous
+
+    return layer

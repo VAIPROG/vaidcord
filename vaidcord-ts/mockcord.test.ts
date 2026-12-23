@@ -227,3 +227,20 @@ test("chat pins persist and unreact keeps the second bot's vote", async () => {
     await mock.api.rest.deleteChannel(room);
   }
 });
+
+test("burst retries are idempotent and preserve ordinary votes", async () => {
+  const mock = new MockCord();
+  const chat = mock.api.chat("123");
+  const { id } = await chat.say("Vote");
+  try {
+    await chat.react(id, "dance:123456789012345678");
+    const voters = (type: number) => mock.api.rest.listReactions("123", id, "dance:123456789012345678", { type });
+    for (const present of [true, true, false, false]) {
+      await mock.superReact("123", id, "42", "dance:123456789012345678", present);
+      expect((await voters(1)).map(user => user.id)).toEqual(present ? ["42"] : []);
+      expect(await voters(0)).toHaveLength(1);
+    }
+  } finally {
+    await chat.delete(id);
+  }
+});

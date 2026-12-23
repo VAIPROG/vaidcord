@@ -76,7 +76,7 @@ pub use gateway::{
     GatewayHandle, GuildMembersRequest, Intents, PresenceUpdate, classify_gateway_close_code,
 };
 pub use http::{RateLimitInfo, parse_rate_limit_headers, route_bucket_key};
-pub use middleware::{Middleware, Next, middleware};
+pub use middleware::{Middleware, Next, middleware, provide};
 pub use models::{
     Channel, Embed, Guild, Interaction, InteractionResponse, Member, Message, MessagePayload,
     Ready, Role, User,

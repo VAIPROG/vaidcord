@@ -3,7 +3,7 @@ import { IdentifyQueue, ShardGroup, type SessionStartLimit } from "./shards";
 import { Router } from "./router";
 export { IdentifyQueue, ShardGroup, Router, type SessionStartLimit };
 export { socks5Proxy, withNetwork, type NetworkOptions } from "./network";
-export { Form, messageGuard, type MessageMiddleware } from "./conversation";
+export { Form, messageGuard, provide, type MessageData, type MessageMiddleware } from "./conversation";
 import { WebhookClient, invitePath, readTargets, snowflake, targetsForm } from "./webhooks";
 import { segment, withRateLimitRetry } from "./rest";
 export { WebhookClient, type SendOptions } from "./webhooks";
@@ -437,6 +437,12 @@ export class MockCord {
   readonly api: Client;
   constructor(readonly botId = "1") { this.api = new Client("MOCK", "", botId); }
 
+  async superReact(channel: string, message: string, user: string, emoji: string, present = true) {
+    await this.#post("reaction", {
+      channel_id: channel, message_id: message, user_id: user, emoji, burst: true, present,
+    });
+  }
+
   async createBot(username: string) {
     const row = await this.#post<{ id: string }>("bots", { username });
     return new MockCord(snowflake(row.id));
@@ -447,7 +453,7 @@ export class MockCord {
     return snowflake(String(row?.id));
   }
 
-  async #post<T>(action: "bots" | "wait" | "click" | "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>, signal = AbortSignal.timeout(10000)): Promise<T> {
+  async #post<T>(action: "reaction" | "bots" | "wait" | "click" | "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>, signal = AbortSignal.timeout(10000)): Promise<T> {
     const response = await fetch("http://127.0.0.1:18081/api/v10/mock/" + action, {
       method: data ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },

@@ -100,3 +100,74 @@ Capture again to overwrite one answer. Finish returns the data and clears the
 session, including any extra data stored on the same key.
 
 [Run a conversation in MockCord](../mockcord/README.md#ask-a-bot-and-check-its-reply)
+
+## Pass data from middleware to a command
+
+Resolve a value once per invocation and give the next layer a name for it.
+Run cheap guards first so rejected messages skip expensive lookups.
+A provider lives for the downstream call. Use the FSM for values that
+need to survive the next Discord message.
+
+### Python
+
+A provider can return a value or await a lookup. The handler receives
+the result by parameter name. The outer value is restored on errors too.
+
+```python
+from vaidcord import provide
+
+router.add_middleware(provide("room", lambda event: event.data["channel_id"]))
+
+@router.on_message_create()
+async def log_room(event, room):
+    print(room)
+```
+
+### Rust
+
+Use a named entry in the extraction bag. The provider copies the bag
+for the downstream call and shares its existing values through Arc.
+
+```rust
+router.use_middleware(vaidcord::provide("room", |event, _| {
+    event.message().map(|m| m.channel_id.clone()).unwrap_or_default()
+}));
+router.use_middleware(|event, bag, next| {
+    if let Some(room) = bag.get_named::<String>("room") {
+        println!("{room}");
+    }
+    next.run(event, bag)
+});
+```
+
+### Go
+
+Create the key once and reuse it in the handler. Two keys with the same
+value type stay independent. A resolver error stops the chain.
+
+```go
+room := vaidcord.NewDataKey[string]()
+router.Use(room.Provide(func(_ context.Context, e vaidcord.Event) (string, error) {
+    if e.Message == nil { return "", nil }
+    return e.Message.ChannelID, nil
+}))
+router.OnMessageCreate().Handle(func(ctx context.Context, msg vaidcord.Message) error {
+    if id, ok := room.Get(ctx); ok { fmt.Println(id) }
+    return nil
+})
+```
+
+### TypeScript
+
+A command receives the data as its third argument. Each mounted router
+gets a shallow copy of the gateway fields. Treat nested objects as shared.
+
+```ts
+import { Router, provide } from "vaidcord";
+
+gateway.use(provide("room", message => message.channel_id));
+new Router()
+  .use(provide("label", (_, data) => "room-" + data.room))
+  .command("!where", (_, args, data) => console.log(data.label, args))
+  .mount(gateway);
+```

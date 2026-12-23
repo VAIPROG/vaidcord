@@ -110,7 +110,9 @@ fn parse_row(row: &str) -> Result<Route, String> {
         let (field, ty) = spec
             .split_once(':')
             .ok_or_else(|| format!("expected field:type, got {spec}"))?;
-        if !identifier(field) || !names.insert(camel(field)) {
+        if !(identifier(field) || (field == "type" && path.ends_with("/reactions/{emoji_code}")))
+            || !names.insert(camel(field))
+        {
             return Err(format!("invalid or repeated parameter {field}"));
         }
         let kind = match ty.strip_suffix('!').unwrap_or(ty) {

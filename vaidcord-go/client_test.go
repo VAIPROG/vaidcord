@@ -228,3 +228,9 @@ func TestInvalidProxyDoesNotFallBack(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomReactionPath(t *testing.T) {
+	if got := reactionPath("1", "2", "dance:123"); got != "/channels/1/messages/2/reactions/dance%3A123" {
+		t.Fatal(got)
+	}
+}

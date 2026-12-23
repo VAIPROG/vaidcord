@@ -321,7 +321,7 @@ func (c *Client) DeleteAllReactions(ctx context.Context, channelID, messageID st
 }
 
 func reactionPath(channelID, messageID, emoji string) string {
-	return "/channels/" + channelID + "/messages/" + messageID + "/reactions/" + url.PathEscape(emoji)
+	return "/channels/" + channelID + "/messages/" + messageID + "/reactions/" + strings.ReplaceAll(url.PathEscape(emoji), ":", "%3A")
 }
 
 // --------------------------------------------------------------------- //

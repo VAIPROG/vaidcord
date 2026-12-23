@@ -157,8 +157,9 @@ jobs:
         run: |
           mkdir results
           (cd tools/quality && cargo bench --locked --features bench --bench format) | tee results/rust.txt
-          (cd vaidcord-go && go test -run '^$' -bench Snowflake -benchmem -count 5 .) | tee results/go.txt
+          (cd vaidcord-go && go test -run '^$' -bench "Snowflake|Provide" -benchmem -count 5 .) | tee results/go.txt
           (cd vaidcord-py && uv run --locked python -m timeit -s 'from vaidcord.formatting import Formatter' 'Formatter.snowflake_time_ms(1499484508611936439)') | tee results/python.txt
+          (cd vaidcord-py && uv run --locked python benchmarks/router_hot_path.py --events 15000) | tee results/router.json
           (cd vaidcord-ts && bun install --frozen-lockfile && bun ../tools/quality/bench.ts) | tee results/bun.txt
       - uses: actions/upload-artifact@v7
         with:

@@ -399,7 +399,7 @@ export function resources(request: Request) {
       request<void>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions`, "DELETE"),
     clearReaction: (channelId: string, messageId: string, emojiCode: string) =>
       request<void>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}`, "DELETE"),
-    listReactions: (channelId: string, messageId: string, emojiCode: string, query: { after?: string; limit?: number } = {}) =>
+    listReactions: (channelId: string, messageId: string, emojiCode: string, query: { after?: string; limit?: number; type?: number } = {}) =>
       request<Record<string, unknown>[]>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}${queryString(query)}`, "GET"),
     deleteOwnReaction: (channelId: string, messageId: string, emojiCode: string) =>
       request<void>(`/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emojiCode)}/@me`, "DELETE"),

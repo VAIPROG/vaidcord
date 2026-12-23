@@ -37,6 +37,7 @@ __lazy_imports__ = {
     "LifecycleHandler": ".router",
     "RouterFilterConfig": ".router",
     "BaseMiddleware": ".middleware",
+    "provide": ".middleware",
     "ConcurrencyLimit": ".middleware",
     "MessageGuard": ".middleware",
     # Filters
