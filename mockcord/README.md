@@ -196,7 +196,7 @@ run `python mockcord/tests/appearance.py`.
 ## Gateway and identity fixtures
 
 Use [the Bun ping example](../vaidcord-ts/examples/mock_gateway_ping.ts) with **Drop Gateway**
-to test session resumption. MockCord accepts opcode 8 for guild 999 with a
+to test session resumption. MockCord accepts opcode 8 for each local guild with a
 username prefix, limit and nonce. A second request on the same connection within
 one second receives `RATE_LIMITED`. The mock sends a single member chunk.
 It does not replay missed messages or enforce actual Discord intent grants.
@@ -206,12 +206,12 @@ an empty key set and a one-pixel PNG. Keep real credentials out of MockCord.
 
 ## Protocol limits
 
-- One guild (999), up to 100 text channels including reserved 123 and 124 and a shared voice room. The last 100 messages per channel
+- Guild 999 starts with reserved text channels 123 and 124. Each guild supports up to 100 channels. The last 100 messages per channel
   live in memory, newest first. GET and POST use `/api/v10/channels/{id}/messages`. Append `/{message_id}` for GET, PATCH or DELETE.
   Page with `before`, `after` or `around` and `limit`. No attachments or authentication. Keep sensitive data out.
 - The page supports simple bold, inline code and strikethrough. It polls
   history. Restarting the server clears it.
-- Connect to `ws://127.0.0.1:18081/voice` and send 20 ms binary frames of
+- Connect to `ws://127.0.0.1:18081/voice/{channel_id}` for a specific voice channel or use the shared lobby at `/voice`. Send 20 ms binary frames of
   mono PCM, 48 kHz, signed 16-bit little-endian (1,920 bytes). The relay
   excludes the sender. Slow peers may miss frames. There is no recording,
   mixing, Discord voice handshake, UDP, Opus or DAVE here.
@@ -442,7 +442,7 @@ The [example JSON](scenarios/signup.json) is also the browser's built-in fixture
 ## Search stored messages
 
 The [SDK search examples](../docs/sdk.md#search-messages-and-threads) work
-against guild 999. The local search scans the two in-memory histories,
+against the selected guild. The local search scans its channel histories,
 matches case-insensitive substrings and supports repeated author and channel
 IDs, exclusive message ID bounds, timestamp order, limit and offset. It
 returns one hit per group. Unsupported filters return HTTP 400. The mock
@@ -468,8 +468,32 @@ search, so test thread search with a separate HTTP fixture.
 
 ## Manage a test server
 
+Create two servers in the server picker. Add a voice channel called Studio
+to each. The channel IDs determine who can hear whom, even if the names match.
+New servers start empty. Add a text channel before sending messages.
+
+To exercise a boost milestone in a Python test with a connected MockCord client:
+
+```python
+guild = await mock.create_guild("Night shift")
+room = await mock.create_voice_channel(guild, "Studio")
+state = await mock.set_boosts(guild, 7)
+assert state["premium_tier"] == 2
+await mock.set_boosts(guild, 0)
+```
+
+Rust uses the same method names. Go uses `CreateGuild`, `CreateVoiceChannel`
+and `SetBoosts` with a context first. TypeScript uses `createGuild`,
+`createVoiceChannel` and `setBoosts`. The count replaces the previous total.
+Tiers start at 2, 7 and 14 boosts. No subscriptions or payments are involved.
+
+Under `/api/v10`, use `POST /mock/guilds` with `{"name":"Night shift"}`,
+`GET /mock/guilds` to list servers and `PUT /mock/guilds/{id}/boosts` with
+`{"count":7}`. Local icon and banner fixtures use data URLs in guild objects.
+
+
 Click the server name above the channel list to edit its name and description.
-The guild ID stays `999`. Connected clients receive `GUILD_UPDATE`. Use **+**
+The selected guild keeps its ID. Connected clients receive `GUILD_UPDATE`. Use **+**
 beside Text channels to create a room and the gear in its header to rename
 or delete it. Channels 123 and 124 are reserved. Deleting a room also
 invalidates its invite links.

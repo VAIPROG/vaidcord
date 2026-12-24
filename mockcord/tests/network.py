@@ -95,7 +95,7 @@ async def main():
             ("go", ["go", "test", "-count=1", "-run", "^TestNativeTransport$"]),
             (
                 "rust",
-                ["cargo", "test", "--locked", "--features", "proxy", "--test", "socks", "native_transport"],
+                ["cargo", "test", "--locked", "--features", "proxy", "--test", "socks", "--", "native_transport"],
             ),
         ]:
             cmd = instrument(lang, cmd, "network")

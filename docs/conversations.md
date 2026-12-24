@@ -171,3 +171,41 @@ new Router()
   .command("!where", (_, args, data) => console.log(data.label, args))
   .mount(gateway);
 ```
+
+## Wrap a handler in a reusable object
+
+Use a middleware object when several commands share an access check or a
+dependency. Keep request data local to the call so concurrent events cannot
+overwrite each other's values.
+
+```python
+from vaidcord import BaseMiddleware, Router
+
+class StaffOnly(BaseMiddleware):
+    def __init__(self, staff_ids):
+        self.staff_ids = frozenset(map(str, staff_ids))
+
+    async def __call__(self, handler, event, data):
+        author = event.data.get("author") or {}
+        if str(author.get("id")) not in self.staff_ids:
+            return
+        return await handler(event, {**data, "role": "staff"})
+
+router = Router()
+router.add_middleware(StaffOnly(["123456789"]))
+
+@router.on_message_create()
+async def on_staff_message(event, role):
+    print(role, event.data["id"])
+```
+
+Register this layer on a dedicated router. It skips events without a matching
+author. In Python the previous context is restored even if the handler raises.
+For timing or cleanup, wrap the downstream call in `try/finally`.
+
+| SDK | Implement | Register | Forward |
+| --- | --- | --- | --- |
+| Python | `BaseMiddleware.__call__` | `router.add_middleware(layer)` | `await handler(event, data)` |
+| Rust | `BaseMiddleware::handle` | `router.use_layer(layer)` | Pass the event and typed `ExtractBag` to `Next` |
+| Go | `BaseMiddleware.Handle` | `router.UseLayer(layer)` | Pass the event with its derived context to the next handler |
+| TypeScript | `BaseMiddleware.handle` for message creation | `router.use(layer)` | `await next(message, data)` |

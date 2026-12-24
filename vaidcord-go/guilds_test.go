@@ -229,3 +229,45 @@ func TestMultipartWebhook(t *testing.T) {
 		t.Fatal("missing event")
 	}
 }
+
+func TestInteractionLifecycle(t *testing.T) {
+	paths := []string{"PATCH /mock/users/42", "POST /mock/click", "POST /webhooks/7/a%2Fb", "PATCH /webhooks/7/a%2Fb/messages/@original", "DELETE /webhooks/7/a%2Fb/messages/@original"}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := r.Method + " " + strings.TrimPrefix(r.URL.EscapedPath(), "/v10")
+		if len(paths) == 0 || got != paths[0] {
+			t.Error(got)
+			w.WriteHeader(400)
+			return
+		}
+		paths = paths[1:]
+		if r.Method == "DELETE" {
+			w.WriteHeader(204)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"id":"42"}`)
+	}))
+	defer server.Close()
+	api := NewClient(Config{Token: "local", BaseURL: server.URL}, server.Client())
+	m := &MockCord{api: api}
+	ctx := t.Context()
+	for _, id := range []string{"0", "01", "../"} {
+		if _, err := m.SetProfile(ctx, id, nil); err == nil {
+			t.Fatal(id)
+		}
+	}
+	if p, err := m.SetProfile(ctx, "42", map[string]any{"bio": nil}); err != nil || p["id"] != "42" {
+		t.Fatal(p, err)
+	}
+	if _, err := m.ClickButton(ctx, "123", "5", "vote", "42"); err != nil {
+		t.Fatal(err)
+	}
+	for _, send := range []func(context.Context, string, string, MessagePayload) (Message, error){api.CreateFollowupMessage, api.EditOriginalInteractionResponse} {
+		if msg, err := send(ctx, "7", "a/b", MessagePayload{}); err != nil || msg.ID != "42" {
+			t.Fatal(msg, err)
+		}
+	}
+	if err := api.DeleteOriginalInteractionResponse(ctx, "7", "a/b"); err != nil || len(paths) != 0 {
+		t.Fatal(paths, err)
+	}
+}

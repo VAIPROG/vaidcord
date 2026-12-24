@@ -232,7 +232,7 @@ jobs:
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
           export VAIDCORD_GO_COVER="$RUNNER_TEMP/go-scenarios"
           mkdir -p "$VAIDCORD_GO_COVER"
-          (cd ../vaidcord-go && MOCKCORD_MANAGED_BIN="$MOCKCORD_BIN" go test -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/base.cover" .)
+          (cd ../vaidcord-go && MOCKCORD_MANAGED_BIN=../mockcord/target/debug/mockcord go test -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/base.cover" .)
           uv run --no-sync python ../mockcord/tests/webhooks.py
           uv run --no-sync python ../mockcord/tests/extended.py
           uv run --no-sync python ../mockcord/tests/socks.py

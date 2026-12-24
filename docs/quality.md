@@ -14,8 +14,11 @@ Discord tokens unset.
 [SDK quality](../.github/workflows/quality.yml) runs on pull requests,
 manual dispatch and twice a week on the default branch. The main
 [CI workflow](../.github/workflows/ci.yml) runs the integration suite
-with MockCord, including the Bun coverage run. Only Python currently
-enforces a coverage floor of 92.5%.
+with MockCord. Python
+enforces a coverage floor of 92.5%. Go combines unit and integration profiles
+for the SDK package with the voice tag enabled. Bun counts covered lines across
+the LCOV report. Both require 85%. Rust combines all-feature tests with
+loopback fixtures and examples using cargo-llvm-cov.
 
 ## Try the same behavior in all four SDKs
 
