@@ -271,3 +271,81 @@ func TestInteractionLifecycle(t *testing.T) {
 		t.Fatal(paths, err)
 	}
 }
+
+func TestBotCompositionAndScopedState(t *testing.T) {
+	d := NewDispatcher()
+	b := NewBot(BotConfig{Config: NewMockCord().Config()}, WithDispatcher(d), WithBotErrorHandler(func(context.Context, EventMeta, error) { t.Error("unexpected error") }))
+	if b.Dispatcher() != d {
+		t.Fatal("dispatcher replaced")
+	}
+	var p pollingConfig
+	WithDropPendingUpdates(true)(&p)
+	WithGatewayOptions(WithGatewayPresence(PresenceUpdate{Status: "idle"}), WithGatewayDialer(nil))(&p)
+	g := NewGateway(b.API(), IntentsDefault, p.gatewayOptions...)
+	if !p.dropPendingUpdates || g.identifyPresence.Status != "idle" || g.dialer != nil || g.Sequence() != 0 || !IntentsDefault.Has(IntentGuilds) {
+		t.Fatal("gateway options")
+	}
+	if g.SetVoiceMuted("invalid", "123", true, true) == nil || g.SetVoiceMuted("999", "123", true, true) == nil {
+		t.Fatal("expected voice error")
+	}
+	r := NewRouter("moderation")
+	if r.Name() != "moderation" || ComponentID("vote")(Interaction{}) {
+		t.Fatal("route configuration")
+	}
+	r.OnInteractionCreate(ComponentID("vote")).Name("vote").Handle(func(context.Context, Interaction) error { return nil })
+	r.OnMessageUpdate().Name("edit").Handle(func(context.Context, Message) error { return nil })
+	for _, route := range []*RouteBuilder{r.OnReaction("ok"), r.OnReactionRemove("ok"), r.OnResumed(), r.OnRateLimited()} {
+		route.Use(func(Event) bool { return true }).Handle(func(context.Context, Event) error { return nil })
+	}
+	b.Include(r)
+	f := FSMContext{Storage: NewMemoryFSMStorage()}
+	ctx := t.Context()
+	values := map[string]any{"team": "blue"}
+	if err := f.SetData(ctx, values); err != nil {
+		t.Fatal(err)
+	}
+	values["team"] = "red"
+	got, err := f.GetData(ctx)
+	if err != nil || got["team"] != "blue" {
+		t.Fatal(got, err)
+	}
+	if err := f.SetData(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.GetData(ctx); err != nil || len(got) > 0 {
+		t.Fatal(got, err)
+	}
+}
+
+func TestWebhookWaitAndRetry(t *testing.T) {
+	for _, raw := range []string{"{}", "not json", `{"retry_after":-1}`} {
+		if _, ok := retryAfterFromBody([]byte(raw)); ok {
+			t.Error(raw)
+		}
+	}
+	if n, ok := retryAfterFromBody([]byte(`{"retry_after":0.25}`)); !ok || n != 0.25 {
+		t.Fatal(n)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v10/webhooks/7/a%2Fb" && r.URL.EscapedPath() != "/api/v10/webhooks/7/a%2Fb" {
+			t.Error(r.URL)
+		}
+		if r.URL.Query().Get("wait") == "true" {
+			io.WriteString(w, `{"id":"123"}`)
+		} else {
+			w.WriteHeader(204)
+		}
+	}))
+	defer server.Close()
+	c := NewClient(Config{BaseURL: server.URL + "/api", Token: "test"}, server.Client())
+	req, err := c.NewRequest(t.Context(), "GET", "/channels/123", nil)
+	if err != nil || req.URL.Path != "/api/v10/channels/123" {
+		t.Fatal(req, err)
+	}
+	for _, wait := range []bool{true, false} {
+		msg, err := c.ExecuteWebhook(t.Context(), "7", "a/b", MessagePayload{}, wait)
+		if err != nil || (msg.ID == "123") != wait {
+			t.Fatal(msg, err)
+		}
+	}
+}

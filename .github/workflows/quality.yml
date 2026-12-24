@@ -29,10 +29,8 @@ jobs:
           tool: cargo-deny@0.22.3
       - run: |
           cargo deny check
-          cargo deny --all-features check bans licenses sources
+          cargo deny --all-features check
         working-directory: vaidcord-rust
-      - name: Report pending voice advisories and reject new findings
-        run: python3 tools/quality/voice_advisories.py
 
   nightly:
     runs-on: ubuntu-latest
@@ -79,6 +77,7 @@ jobs:
           (cd ../vaidcord-py && uv sync --locked --extra proxy)
           cargo build --locked --manifest-path ../mockcord/Cargo.toml
           cargo build --locked --manifest-path ../tools/transport/Cargo.toml --bins --examples
+          cargo test --manifest-path ../vaidcord-dave/Cargo.toml --lib
           bash ../.github/scripts/cover-rust.sh
       - working-directory: vaidcord-rust
         run: cargo mutants --in-place --file src/formatter.rs --re snowflake_time_ms --timeout 90 -- --lib

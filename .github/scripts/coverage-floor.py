@@ -26,5 +26,5 @@ else:
 if not total:
     raise SystemExit("Empty coverage data")
 print(f"{path.name}: {covered}/{total} ({100 * covered / total:.2f}%)")
-if covered * 100 < total * 85:
-    raise SystemExit("Coverage below 85%")
+if covered * 100 < total * 90:
+    raise SystemExit("Coverage below 90%")

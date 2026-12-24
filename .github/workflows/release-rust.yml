@@ -114,6 +114,15 @@ jobs:
           echo "macros-version=${MACROS_VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
+      - name: Publish the optional DAVE dependency
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          version=$(python3 -c 'import tomllib;print(tomllib.load(open("../vaidcord-dave/Cargo.toml","rb"))["package"]["version"])')
+          if ! curl -fsS https://index.crates.io/va/id/vaidcord-dave | jq -es --arg v "$version" 'any(.[]; .vers == $v)' >/dev/null; then
+            cargo publish --manifest-path ../vaidcord-dave/Cargo.toml
+          fi
+
       - name: Publish vaidcord-macros
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

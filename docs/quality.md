@@ -17,7 +17,7 @@ manual dispatch and twice a week on the default branch. The main
 with MockCord. Python
 enforces a coverage floor of 92.5%. Go combines unit and integration profiles
 for the SDK package with the voice tag enabled. Bun counts covered lines across
-the LCOV report. Both require 85%. Rust combines all-feature tests with
+the LCOV report. Both require 90%. Rust combines all-feature tests with
 loopback fixtures and examples using cargo-llvm-cov and requires 85% line coverage.
 
 ## Try the same behavior in all four SDKs
@@ -66,12 +66,8 @@ schedules. They cannot prove that all interleavings are safe.
 ## Dependency review
 
 Run `cargo deny --all-features check` in `vaidcord-rust` before publishing.
-The Rust release workflow requires that check to pass. The PR workflow
-checks the core independently and flags five pending DAVE advisories
-in [the review list](../tools/quality/voice_advisories.py). Those are
-unresolved upstream dependency findings. New IDs and different package
-versions fail the PR check. Remove reviewed entries as fixes land.
-A passing PR alone does not clear the voice package for release.
+Both CI and release jobs check all Rust features, including the
+[optional voice dependency](../vaidcord-dave/README.md).
 
 The other jobs run govulncheck with the voice tag, pip-audit against the
 locked Python all extra and bun audit at high severity. Pinning the lockfiles

@@ -247,9 +247,18 @@ func (v *VoiceConnection) handshake(ctx context.Context, resume bool) error {
 		return err
 	}
 	v.mu.Lock()
+	if v.closing {
+		v.mu.Unlock()
+		conn.Close()
+		return context.Canceled
+	}
 	v.conn = conn
 	v.awaitingACK = false
 	if !resume {
+		if v.udp != nil {
+			v.udp.Close()
+			v.udp = nil
+		}
 		v.ready = nil
 		v.session = nil
 		v.box = nil
@@ -278,7 +287,7 @@ func (v *VoiceConnection) handshake(ctx context.Context, resume bool) error {
 		hasResumed := v.resumed
 		hasUDP := v.udp != nil
 		v.mu.Unlock()
-		if resume && (hasResumed || hasSession) {
+		if resume && hasResumed {
 			v.startHeartbeat()
 			return nil
 		}
@@ -612,6 +621,12 @@ func (v *VoiceConnection) readLoop(ctx context.Context) {
 			v.finish(&VoiceClosedError{Code: code, Action: action})
 			return
 		}
+		v.mu.Lock()
+		if v.heartbeatStop != nil {
+			close(v.heartbeatStop)
+			v.heartbeatStop = nil
+		}
+		v.mu.Unlock()
 		if err := sleepContext(ctx, jitter(backoff)); err != nil {
 			v.finish(err)
 			return
@@ -619,6 +634,11 @@ func (v *VoiceConnection) readLoop(ctx context.Context) {
 		backoff *= 2
 		if backoff > 30*time.Second {
 			backoff = 30 * time.Second
+		}
+		select {
+		case <-v.Done():
+			return
+		default:
 		}
 		if err := v.handshake(ctx, true); err != nil {
 			// Resume rejected: try a fresh identify once before giving up.
@@ -808,6 +828,9 @@ func (v *VoiceConnection) Listen(ctx context.Context, sink func(VoiceFrame)) err
 	}
 	if box == nil {
 		return errors.New("vaidcord-go: voice session description not received")
+	}
+	if sink == nil {
+		return errors.New("vaidcord-go: missing voice sink")
 	}
 	buf := make([]byte, 4096)
 	for {
