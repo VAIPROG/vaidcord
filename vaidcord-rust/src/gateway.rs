@@ -775,6 +775,8 @@ async fn heartbeat_loop(
     let mut ticker = tokio::time::interval(Duration::from_millis(interval_ms.max(1)));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
+        // Tokio intervals tick immediately. Wait here so the first ACK gets a full period.
+        ticker.tick().await;
         if !ack_received.take() {
             let _ = outbound.send(OutboundMessage::MissedAck).await;
             return;
@@ -790,7 +792,6 @@ async fn heartbeat_loop(
         {
             return;
         }
-        ticker.tick().await;
     }
 }
 
@@ -927,6 +928,19 @@ fn select_named_intents() {
 #[cfg(test)]
 mod shutdown_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn heartbeat_waits_for_ack_before_reconnecting() {
+        let (tx, mut rx) = mpsc::channel(4);
+        let ack = Arc::new(HeartbeatAck::ready());
+        let task = tokio::spawn(heartbeat_loop(100, tx, ack.clone(), Arc::new(AtomicI64::new(7))));
+        assert!(matches!(rx.recv().await, Some(OutboundMessage::Payload(_))));
+        assert!(tokio::time::timeout(Duration::from_millis(10), rx.recv()).await.is_err());
+        ack.acknowledge();
+        assert!(matches!(rx.recv().await, Some(OutboundMessage::Payload(_))));
+        assert!(matches!(rx.recv().await, Some(OutboundMessage::MissedAck)));
+        task.await.unwrap();
+    }
 
     #[tokio::test]
     async fn shutdown_waits_for_the_gateway_writer() {

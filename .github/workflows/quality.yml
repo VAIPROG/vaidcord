@@ -76,7 +76,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y libopus-dev
-          (cd ../vaidcord-py && uv sync --locked)
+          (cd ../vaidcord-py && uv sync --locked --extra proxy)
           cargo build --locked --manifest-path ../mockcord/Cargo.toml
           cargo build --locked --manifest-path ../tools/transport/Cargo.toml --bins --examples
           bash ../.github/scripts/cover-rust.sh
