@@ -177,6 +177,8 @@ permission checks. Channel type 4 creates a category. Set a text channel's
 
 ### Message actions and expressions
 
+![Copy message ID, copy link, bookmark, pin, reply, react, edit, forward and delete](../docs/assets/mockcord-shift.png)
+
 ![Shift toolbar](../docs/assets/mockcord-actions.png)
 
 Use the smiley in a message toolbar to react. Only reactions with votes

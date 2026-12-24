@@ -54,7 +54,12 @@ function attachMedia(row,m){
     await refresh()
   }
   const link=location.origin+'/#'+[m.guild_id,m.channel_id,m.id].join('/')
-  add('identification-card','Copy message ID',()=>navigator.clipboard.writeText(m.id),true)
+  const copy=add('id','Copy message ID',async button=>{
+    await navigator.clipboard.writeText(m.id)
+    button.title='Message ID copied'
+    setTimeout(()=>{button.title='Copy message ID'},1500)
+  },true)
+  copy.innerHTML='<b class="idIcon" aria-hidden="true">ID</b>'
   add('link','Copy message link',()=>navigator.clipboard.writeText(link),true)
   add('bookmark','Bookmark',b=>{
     const key='bookmark:'+actor+':'+m.id

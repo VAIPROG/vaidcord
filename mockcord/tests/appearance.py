@@ -60,6 +60,7 @@ def check(page):
     page.wait_for_selector("button:text('👍 1')", state="detached")
     page.hover("article")
     page.keyboard.down("Shift")
+    assert page.locator(".messageTools [title='Copy message ID']").inner_text() == "ID"
     page.click(".messageTools [title='Reply']")
     page.keyboard.up("Shift")
     page.fill("form input", "*Hello* __world__")
