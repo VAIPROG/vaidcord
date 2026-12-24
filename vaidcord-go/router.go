@@ -120,6 +120,16 @@ type EventMeta struct {
 
 type Handler func(context.Context, Event) error
 type Middleware func(context.Context, Event, Handler) error
+
+// BaseMiddleware wraps the next handler. Use context for per-event values.
+type BaseMiddleware interface {
+	Handle(next Handler, event Event, ctx context.Context) error
+}
+
+func (r *Router) UseLayer(layer BaseMiddleware) {
+	r.Use(func(ctx context.Context, e Event, next Handler) error { return layer.Handle(next, e, ctx) })
+}
+
 type Filter func(Event) bool
 
 type MessageHandler func(context.Context, Message) error

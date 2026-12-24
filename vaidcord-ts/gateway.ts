@@ -219,8 +219,8 @@ export class Gateway {
             this.#sequence = s;
             if (t === "MESSAGE_CREATE" && this.#middleware.length) {
               const handlers = [...(this.#handlers.get(t) ?? [])];
-              void runMessage(this.#middleware, d, async data => {
-                await Promise.all(handlers.map(async fn => fn(d, s, data)));
+              void runMessage(this.#middleware, d, async (data, event) => {
+                await Promise.all(handlers.map(async fn => fn(event, s, data)));
               }).catch(this.#options.onError ?? console.error);
               break;
             }

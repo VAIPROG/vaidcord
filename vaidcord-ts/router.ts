@@ -35,8 +35,8 @@ export class Router {
     const remove = this.#bindings.map(bind => bind(gateway));
     const messages = [...this.#messages], layers = [...this.#layers];
     if (messages.length) remove.push(gateway.on("MESSAGE_CREATE", (data, seq, parent) =>
-      runMessage(layers, data, async context => {
-        await Promise.all(messages.map(async handler => handler(data, seq, context)));
+      runMessage(layers, data, async (context, event) => {
+        await Promise.all(messages.map(async handler => handler(event, seq, context)));
       }, parent)));
     return () => remove.forEach(off => off());
   }

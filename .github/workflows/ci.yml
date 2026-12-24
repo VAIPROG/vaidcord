@@ -230,6 +230,9 @@ jobs:
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync pytest -q tests/test_mockcord.py tests/test_search.py
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python examples/signup_in_mockcord.py
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
+          export VAIDCORD_GO_COVER="$RUNNER_TEMP/go-scenarios"
+          mkdir -p "$VAIDCORD_GO_COVER"
+          (cd ../vaidcord-go && MOCKCORD_MANAGED_BIN="$MOCKCORD_BIN" go test -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/base.cover" .)
           uv run --no-sync python ../mockcord/tests/webhooks.py
           uv run --no-sync python ../mockcord/tests/extended.py
           uv run --no-sync python ../mockcord/tests/socks.py
@@ -242,6 +245,7 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
           bun test --coverage --coverage-reporter=text --coverage-reporter=lcov
+          python3 ../.github/scripts/coverage-floor.py coverage/lcov.info
           bun examples/status_board.ts
           (cd ../vaidcord-go && go run ./examples/status-board)
           (cd ../vaidcord-py && uv run --no-sync python examples/status_board.py)
@@ -254,9 +258,16 @@ jobs:
           (cd ../vaidcord-py && uv run --no-sync python examples/inspect_stage.py)
           (cd ../vaidcord-go && go run ./examples/launch-a-room && go run ./examples/inspect-stage)
           (cd ../vaidcord-rust && for demo in status_board mod_desk bot_club preview_rest_request host_a_party edit_and_delete_message inspect_stage page_reaction_voters; do cargo run --locked --example "$demo"; done)
-          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -run 'TestMock(Identity|Reply|Room)' .)
+          export VAIDCORD_GO_COVER="$RUNNER_TEMP/go-scenarios"
+          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/local.cover" -run '^TestMock' .)
+          (cd ../vaidcord-go && go test -tags voice -p 1 -covermode=atomic -coverpkg=github.com/VAIPROG/vaidcord/vaidcord-go -coverprofile="$VAIDCORD_GO_COVER/examples.cover" ./examples/{status-board,mod-desk,bot-club,launch-a-room,inspect-stage})
+          python3 ../.github/scripts/coverage-floor.py "$VAIDCORD_GO_COVER"
           (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
           python3 ../mockcord/tests/fixtures.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-go-integrations
+          path: ${{ runner.temp }}/go-scenarios/combined.cover
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-bun

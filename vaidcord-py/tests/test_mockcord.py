@@ -277,3 +277,47 @@ async def test_webhook_lifecycle_and_reply():
         assert await api.wait_for_reply(prompt, timeout_ms=0) == sent
 
     await scenario()
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not os.getenv("MOCKCORD_BIN"), reason="requires Rust MockCord binary")
+async def test_independent_guilds_and_voice_rooms():
+    import asyncio
+
+    mock = MockCord(os.environ["MOCKCORD_BIN"])
+
+    @mock.dispatch
+    async def scenario(api):
+        a = await api.create_guild("North")
+        b = await api.create_guild("South")
+        assert a != b
+        first = await api.create_voice_channel(a, "Studio")
+        second = await api.create_voice_channel(a, "Green room")
+        third = await api.create_voice_channel(b, "Studio")
+        assert len({first, second, third}) == 3
+        for count, tier in [(14, 3), (7, 2), (2, 1), (0, 0)]:
+            assert (await api.set_boosts(a, count))["premium_tier"] == tier
+        icon = "data:image/png;base64,iVBORw0KGgo="
+        await api.patch(f"/guilds/{a}", json={"icon": icon, "description": "live"})
+        assert (await api.get(f"/guilds/{a}"))["icon"] == icon
+        assert (await api.get(f"/guilds/{b}"))["icon"] is None
+        assert len(await api.get(f"/guilds/{b}/channels")) == 1
+        template = await api.post(f"/guilds/{a}/templates", json={"name": "North copy"})
+        assert len(template["serialized_source_guild"]["channels"]) == 2
+        assert not await api.get(f"/guilds/{b}/templates")
+        invite = await api.post(f"/channels/{first}/invites", json={})
+        assert invite["guild"]["id"] == str(a)
+        assert not await api.get(f"/guilds/{b}/invites")
+        async with aiohttp.ClientSession() as session:
+            def join(channel):
+                return session.ws_connect(f"ws://127.0.0.1:18081/voice/{channel}")
+
+            async with join(first) as sender, join(first) as peer, join(second) as local, join(third) as remote:
+                frame = bytes(1920)
+                await sender.send_bytes(frame)
+                assert await peer.receive_bytes(timeout=2) == frame
+                for isolated in (local, remote):
+                    with pytest.raises(asyncio.TimeoutError):
+                        await isolated.receive_bytes(timeout=0.1)
+
+    await scenario()

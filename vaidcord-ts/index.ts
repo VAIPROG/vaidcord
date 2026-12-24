@@ -3,7 +3,7 @@ import { IdentifyQueue, ShardGroup, type SessionStartLimit } from "./shards";
 import { Router } from "./router";
 export { IdentifyQueue, ShardGroup, Router, type SessionStartLimit };
 export { socks5Proxy, withNetwork, type NetworkOptions } from "./network";
-export { Form, messageGuard, provide, type MessageData, type MessageMiddleware } from "./conversation";
+export { BaseMiddleware, type MessageNext, Form, messageGuard, provide, type MessageData, type MessageMiddleware } from "./conversation";
 import { WebhookClient, invitePath, readTargets, snowflake, targetsForm } from "./webhooks";
 import { segment, withRateLimitRetry } from "./rest";
 export { WebhookClient, type SendOptions } from "./webhooks";
@@ -449,14 +449,28 @@ export class MockCord {
     return new MockCord(snowflake(row.id));
   }
 
+  async createGuild(name: string) {
+    return snowflake((await this.#post<{id: string}>("guilds", { name })).id);
+  }
+
+  async createVoiceChannel(guild: string, name: string) {
+    const row = await this.api.rest.createGuildChannel(snowflake(guild), { name, type: 2 });
+    return snowflake(String(row?.id));
+  }
+
+  setBoosts(guild: string, count: number) {
+    return this.#post<{premium_tier: number; premium_subscription_count: number}>(
+      `guilds/${snowflake(guild)}/boosts`, { count }, undefined, "PUT");
+  }
+
   async createChannel(name: string) {
     const row = await this.api.rest.createGuildChannel("999", { name, type: 0 });
     return snowflake(String(row?.id));
   }
 
-  async #post<T>(action: "reaction" | "bots" | "wait" | "click" | "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>, signal = AbortSignal.timeout(10000)): Promise<T> {
+  async #post<T>(action: "guilds" | `guilds/${string}/boosts` | "reaction" | "bots" | "wait" | "click" | "fsm" | "messages" | "reset" | "fault" | "events", data?: Record<string, unknown>, signal = AbortSignal.timeout(10000), method = data ? "POST" : "GET"): Promise<T> {
     const response = await fetch("http://127.0.0.1:18081/api/v10/mock/" + action, {
-      method: data ? "POST" : "GET",
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
       redirect: "error",

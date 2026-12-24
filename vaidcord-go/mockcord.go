@@ -19,6 +19,38 @@ func NewMockCord() *MockCord {
 
 func (m *MockCord) API() *Client { return m.api }
 
+func (m *MockCord) CreateGuild(ctx context.Context, name string) (string, error) {
+	var result struct {
+		ID string `json:"id"`
+	}
+	err := m.api.DoJSON(ctx, "POST", "/mock/guilds", map[string]string{"name": name}, &result)
+	return result.ID, err
+}
+
+func (m *MockCord) SetBoosts(ctx context.Context, guild string, count uint32) (map[string]any, error) {
+	if !validID(guild) {
+		return nil, errors.New("invalid guild ID")
+	}
+	var result map[string]any
+	err := m.api.DoJSON(ctx, "PUT", "/mock/guilds/"+guild+"/boosts", map[string]uint32{"count": count}, &result)
+	return result, err
+}
+
+func (m *MockCord) CreateVoiceChannel(ctx context.Context, guild, name string) (string, error) {
+	if !validID(guild) {
+		return "", errors.New("invalid guild ID")
+	}
+	row, err := m.api.CreateGuildChannel(ctx, guild, map[string]any{"name": name, "type": 2})
+	if err != nil {
+		return "", err
+	}
+	id, ok := row["id"].(string)
+	if !ok {
+		return "", errors.New("missing channel ID")
+	}
+	return id, nil
+}
+
 func (m *MockCord) InjectMessage(ctx context.Context, channel, user, content string) (Message, error) {
 	var message Message
 	err := m.api.DoJSON(ctx, "POST", "/mock/messages", map[string]string{"channel_id": channel, "user_id": user, "content": content}, &message)

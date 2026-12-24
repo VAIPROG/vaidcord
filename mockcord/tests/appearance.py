@@ -85,6 +85,27 @@ def check(page):
     page.click("#scenarioLink")
     page.wait_for_selector("#sample")
     page.click("#hide")
+    def create(selector, name):
+        page.click(selector)
+        page.fill("#newName", name)
+        page.click("#saveCreate")
+        page.wait_for_selector("#createDialog", state="hidden")
+
+    create("#newGuild", "Rehearsal")
+    page.wait_for_selector("#channel:text('No text channels')")
+    assert page.is_disabled("form input")
+    create("#newChannel", "green-room")
+    page.wait_for_selector("#channel:text('green-room')")
+    assert page.is_enabled("form input")
+    create("#newVoice", "Podcast")
+    assert page.locator("#voices option").all_text_contents() == ["Podcast"]
+    page.click("#guildSettings")
+    page.fill("#boostCount", "7")
+    page.click("#saveGuild")
+    page.wait_for_selector("#guildName:text('Level 2')")
+    page.select_option("#servers", value="999")
+    page.wait_for_selector("#channel:text('general')")
+    assert "Podcast" not in page.locator("#voices option").all_text_contents()
     page.set_viewport_size({"width": 390, "height": 800})
     assert page.evaluate("document.documentElement.scrollWidth") == 390
     assert page.locator("footer").bounding_box()["y"] < 10

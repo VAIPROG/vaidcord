@@ -21,6 +21,10 @@ nav button:hover{background:#248359;color:white;border-radius:16px}
 nav hr{width:32px;margin:0;border:1px solid #35363c}
 nav:before{content:"";background:white;position:absolute;left:0;top:17px;width:4px;height:38px;border-radius:0 6px 6px 0}
 aside,#panel{background:#2b2d31}
+aside{overflow-y:auto}
+.room-picker{display:flex;gap:4px;margin:5px 8px;align-items:center}
+.room-picker select{flex:1;min-width:0;color:inherit;padding:7px;border:1px solid #ffffff18;border-radius:6px}
+.room-picker button{margin:0}
 header,footer,.person,.tools,aside button,form,dialog label{display:flex;align-items:center;gap:10px}
 header{height:50px;flex:none;padding:0 16px;box-shadow:0 1px 2px #10111580;font-weight:650;font-size:16px}
 header small{margin-left:auto}
@@ -130,6 +134,7 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <button id="guild" title="MockCord" aria-label="MockCord"><img alt="" src="/favicon.svg"></button><button id="add" title="New test profile"><svg><use href="#user"/></svg></button></nav>
 <aside>
 <header><button id="guildSettings" aria-label="Guild settings"><span id="guildName">MockCord</span> ⌄</button><small id="status">Local</small></header>
+<div class="room-picker"><select id="servers" aria-label="Server"></select><button id="newGuild" aria-label="Create server" title="Create server">＋</button></div>
 <div id="shortcuts"><button id="backChat"><svg><use href="#hash"/></svg>Back to chat</button><h2>Send as</h2><div></div></div>
 <button id="inspectLink"><svg><use href="#pulse"/></svg>Event inspector</button>
 <button id="scenarioLink"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 9l5 3-5 3z"/></svg>Scenario runner</button>
@@ -137,7 +142,8 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <button data-channel="123" class="selected" aria-pressed="true"><svg><use href="#hash"/></svg>general</button>
 <button data-channel="124" aria-pressed="false"><svg><use href="#hash"/></svg>scenarios</button>
 </div><h2>⌄　Voice channels</h2>
-<button id="join"><svg><use href="#sound"/></svg><span>Join lounge</span></button>
+<div class="room-picker"><select id="voices" aria-label="Voice channel"></select><button id="newVoice" aria-label="Create voice channel" title="Create voice channel">＋</button></div>
+<button id="join"><svg><use href="#sound"/></svg><span>Connect</span></button>
 <button id="tone" hidden>Send test tone</button>
 <footer><button id="self"></button><button id="gear" aria-label="Appearance" title="Appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M9 4l1-2h4l1 2 3 2 3 1 1 4-2 2-1 3 1 2-4 3-3-1h-2l-3 1-4-3 1-3-2-3-1-1 1-4 3-1z"/></svg></button></footer>
 </aside>
@@ -203,6 +209,9 @@ dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
 <h2>Guild settings</h2>
 <label for="serverName">Server name</label><input id="serverName" maxlength="100">
 <label for="serverDescription">Description</label><input id="serverDescription" maxlength="120">
+<label for="boostCount">Server boosts</label><input id="boostCount" type="number" min="0" step="1">
+<label for="serverIcon">Replace icon</label><input type="file" id="serverIcon" accept="image/png,image/jpeg,image/webp,image/gif">
+<label for="serverBanner">Replace banner</label><input type="file" id="serverBanner" accept="image/png,image/jpeg,image/webp,image/gif">
 <p role="alert"></p><div class="dialog-actions"><button id="closeGuild">Cancel</button><button id="saveGuild">Save changes</button></div>
 </dialog>
 <dialog id="createDialog"><h2></h2><label for="newName">Name</label><input id="newName" maxlength="100" autocomplete="off"><p role="alert"></p><div class="dialog-actions"><button id="removeChannel">Delete</button><button id="cancelCreate">Cancel</button><button id="saveCreate">Create</button></div></dialog>
@@ -355,6 +364,7 @@ $('#fail').onclick=()=>fault({kind:'http_error',status:Number($('#statusCode').v
 $('#indexDelay').onclick=()=>fault({kind:'index_pending',count:1,retry_after:1},'Search pending')
 $('#undo').onclick=()=>fault({kind:'clear'},'Pending faults cleared.')
 
+let guildId='999'
 let url = '/api/v10/channels/123/messages'
 let reply
 function selectReply(message) {
@@ -365,19 +375,45 @@ function selectReply(message) {
 }
 $('#cancelReply').onclick=()=>selectReply()
 async function guildInfo(patch) {
-  const response=await fetch('/api/v10/guilds/999',patch && {
+  const response=await fetch('/api/v10/guilds/'+guildId,patch && {
     method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)
   })
   if (!response.ok) throw Error('Use 2–100 characters for the name and up to 120 for the description.')
   const data=await response.json()
-  $('#guildName').textContent=data.name
+  if(data.id!==guildId) return data
+  $('#guildName').textContent=data.name+' · Level '+data.premium_tier
+  for(const [field,element] of [['banner',$('#guildSettings').parentElement],['icon',$('#guild')]]) {
+    const src=data[field]
+    element.style.backgroundImage=typeof src==='string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)?'url('+src+')':''
+    element.style.backgroundSize='cover'
+  }
   $('#guildSettings').title=data.description||'Guild settings'
   return data
 }
+async function servers() {
+  const list=await (await fetch('/api/v10/mock/guilds')).json()
+  $('#servers').replaceChildren(...list.map(g=>new Option(g.name,g.id,false,g.id===guildId)))
+}
+async function switchGuild(id) {
+  if(socket) socket.close()
+  guildId=id
+  previousChannels=undefined
+  url=''
+  selectReply()
+  $('#messages').replaceChildren()
+  $('form input').disabled=true
+  $('#manageChannel').disabled=true
+  await Promise.all([servers(),guildInfo(),syncChannels()])
+}
+$('#servers').onchange=()=>switchGuild($('#servers').value)
+$('#servers').onfocus=()=>servers().catch(()=>{})
+servers().catch(()=>{})
 guildInfo().catch(()=>$('#status').textContent='Offline')
 $('#guildSettings').onclick=async()=>{
   try {
     const data=await guildInfo()
+    $('#boostCount').value=data.premium_subscription_count
+    $('#serverIcon').value=$('#serverBanner').value=''
     $('#serverName').value=data.name
     $('#serverDescription').value=data.description||''
     $('#guildDialog p').textContent=''
@@ -387,7 +423,22 @@ $('#guildSettings').onclick=async()=>{
 $('#closeGuild').onclick=()=>$('#guildDialog').close()
 $('#saveGuild').onclick=async()=>{
   try {
-    await guildInfo({name:$('#serverName').value,description:$('#serverDescription').value||null})
+    const count=$('#boostCount').valueAsNumber
+    if(!Number.isSafeInteger(count)||count<0) throw Error('Enter a whole number of boosts.')
+    const patch={name:$('#serverName').value,description:$('#serverDescription').value||null}
+    for(const [key,selector] of [['icon','#serverIcon'],['banner','#serverBanner']]){
+      const file=$(selector).files[0]
+      if(file) patch[key]=await new Promise((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(reader.result)
+        reader.onerror=()=>reject(reader.error)
+        reader.readAsDataURL(file)
+      })
+    }
+    await guildInfo(patch)
+    const result=await fetch('/api/v10/mock/guilds/'+guildId+'/boosts',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({count})})
+    if(!result.ok) throw Error('Could not update boosts.')
+    await Promise.all([servers(),guildInfo()])
     $('#guildDialog').close()
   }catch(e){$('#guildDialog p').textContent=e.message}
 }
@@ -422,7 +473,9 @@ function bindChannel(button) {
     }
     $('#find').value=''
     $('#channel').textContent = name
-    $('#room').textContent = 'Guild 999　/　Channel ' + id
+    $('form input').disabled=false
+    $('#manageChannel').disabled=false
+    $('#room').textContent = 'Guild '+guildId+'　/　Channel ' + id
     $('h1').textContent = 'Welcome to #' + name
     document.title = 'MockCord · #' + name
     $('form input').placeholder = 'Message #' + name
@@ -434,14 +487,21 @@ function bindChannel(button) {
 }
 let previousChannels
 async function syncChannels(select) {
-  const response = await fetch('/api/v10/guilds/999/channels')
+  const current=guildId
+  const response = await fetch('/api/v10/guilds/'+current+'/channels')
   if (!response.ok) throw Error('Could not load channels')
   const rows = await response.json()
+  if(current!==guildId) return
   const key = JSON.stringify(rows)
   if (!select && key === previousChannels) return
   previousChannels = key
   const active = select || url.split('/')[4]
-  const buttons = rows.map(c => {
+  const voices=$('#voices'), selected=voices.value
+  const rooms=rows.filter(c=>c.type===2)
+  if(guildId==='999') rooms.unshift({id:'0',name:'Lounge'})
+  voices.replaceChildren(...rooms.map(c=>new Option(c.name,c.id,false,selected===c.id)))
+  $('#join').disabled=!rooms.length
+  const buttons = rows.filter(c=>c.type===0).map(c => {
     const button = node('button','')
     button.dataset.channel = c.id
     button.innerHTML = '<svg><use href="#hash"/></svg>'
@@ -451,6 +511,15 @@ async function syncChannels(select) {
   })
   $('#channelList').replaceChildren(...buttons)
   const chosen = buttons.find(b=>b.dataset.channel===active) || buttons[0]
+  if(!chosen) {
+    url=''
+    $('#messages').replaceChildren()
+    $('#channel').textContent='No text channels'
+    $('h1').textContent='Create a text channel to start'
+    $('#room').textContent='Guild '+guildId
+    $('form input').disabled=$('#manageChannel').disabled=true
+    return
+  }
   if (chosen.dataset.channel!==url.split('/')[4] || chosen.textContent!==$('#channel').textContent) chosen.click()
   else {
     for (const b of buttons) {
@@ -462,7 +531,7 @@ async function syncChannels(select) {
 function configure(kind) {
   const dlg=$('#createDialog'), field=$('#newName'), id=url.split('/')[4]
   const editing=kind==='edit', bot=kind==='bot'
-  dlg.querySelector('h2').textContent=editing?'Edit channel':bot?'Create a local bot':'Create text channel'
+  dlg.querySelector('h2').textContent=editing?'Edit channel':kind==='guild'?'Create server':kind==='voice'?'Create voice channel':bot?'Create a local bot':'Create text channel'
   field.maxLength=bot?32:100
   field.value=editing?$('#channel').textContent:''
   $('#saveCreate').textContent=editing?'Save':'Create'
@@ -475,15 +544,19 @@ function configure(kind) {
     if (remove && !confirm('Delete this channel and its messages?')) return
     $('#saveCreate').disabled=true
     try {
-      if (bot) {
+      if(kind==='guild'){
+        const server=await request('guilds',{name})
+        await switchGuild(server.id)
+      } else if (bot) {
         await request('bots',{username:name})
         roster(await request('users'))
       } else {
-        const path=editing?'/api/v10/channels/'+id:'/api/v10/guilds/999/channels'
-        const res=await fetch(path,{method:remove?'DELETE':editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})})
+        const path=editing?'/api/v10/channels/'+id:'/api/v10/guilds/'+guildId+'/channels'
+        const res=await fetch(path,{method:remove?'DELETE':editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(kind==="voice"?{name,type:2}:{name})})
         const data=await res.json()
         if (!res.ok) throw Error(data.message)
-        await syncChannels(remove?'123':data.id)
+        await syncChannels(kind==='voice'?undefined:remove?'123':data.id)
+        if(kind==='voice'&&!socket) $('#voices').value=data.id
       }
       dlg.close()
     } catch(e) {error.textContent=e.message}
@@ -496,6 +569,8 @@ function configure(kind) {
   dlg.showModal()
   field.focus()
 }
+$('#newGuild').onclick=()=>configure('guild')
+$('#newVoice').onclick=()=>configure('voice')
 $('#newChannel').onclick=()=>configure('channel')
 $('#manageChannel').onclick=()=>configure('edit')
 $('#newBot').onclick=()=>configure('bot')
@@ -531,6 +606,7 @@ function render(m) {
 }
 async function refresh() {
   try {
+    if(!url) return
     const source = url
     const rows = await (await fetch(source)).json()
     if (source !== url) return
@@ -553,7 +629,7 @@ poll()
 $('form').onsubmit = async e => {
   e.preventDefault()
   const field = $('form input'), content = field.value
-  if (!content.trim()) return
+  if (!url || !content.trim()) return
   try {
     const res = await fetch(root+"messages",{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,message_reference:reply?{message_id:reply.id,channel_id:reply.channel_id}:undefined,user_id:actor,channel_id:url.split("/")[4]})})
     if (!res.ok) throw Error()
@@ -569,10 +645,12 @@ $('#join').onclick = async () => {
   const ctx = new AudioContext()
   await ctx.resume()
   let next = 0
-  socket = new WebSocket('ws://'+location.host+'/voice')
+  const voice=$('#voices')
+  voice.disabled=true
+  socket = new WebSocket('ws://'+location.host+'/voice'+(voice.value==='0'?'':'/'+voice.value))
   socket.binaryType = 'arraybuffer'
-  socket.onopen = () => { $('#join span').textContent='Leave lounge'; $('#tone').hidden=false }
-  socket.onclose = () => { ctx.close(); socket=null; $('#join span').textContent='Join lounge'; $('#tone').hidden=true }
+  socket.onopen = () => { $('#join span').textContent='Disconnect'; $('#tone').hidden=false }
+  socket.onclose = () => { ctx.close(); socket=null; voice.disabled=false; $('#join span').textContent='Connect'; $('#tone').hidden=true }
   socket.onmessage = ({data}) => {
     const buf = ctx.createBuffer(1,960,48000)
     buf.copyToChannel(Float32Array.from(new Int16Array(data),x=>x/32768),0)

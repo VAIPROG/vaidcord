@@ -2,7 +2,12 @@ import type { DispatchMap } from "./dispatch";
 
 type Incoming = DispatchMap["MESSAGE_CREATE"];
 export type MessageData = Record<string, unknown>;
-export type MessageMiddleware = (message: Incoming, next: () => Promise<void>, data: MessageData) => void | Promise<void>;
+export type MessageNext = (message?: Incoming, data?: MessageData) => Promise<void>;
+export abstract class BaseMiddleware {
+  abstract handle(next: MessageNext, message: Incoming, data: MessageData): void | Promise<void>;
+}
+type Layer = (message: Incoming, next: MessageNext, data: MessageData) => void | Promise<void>;
+export type MessageMiddleware = BaseMiddleware | Layer;
 
 /** Resolve one field for downstream middleware and command handlers. */
 export function provide(name: string, resolve: (message: Incoming, data: MessageData) => unknown): MessageMiddleware {
@@ -30,17 +35,19 @@ export function messageGuard({ channels = [], prefix = "", allowBots = false }: 
   };
 }
 
-export async function runMessage(stack: readonly MessageMiddleware[], message: Incoming, end: (data: MessageData) => Promise<void>, parent?: MessageData) {
+export async function runMessage(stack: readonly MessageMiddleware[], message: Incoming, end: (data: MessageData, message: Incoming) => Promise<void>, parent?: MessageData) {
   const data: MessageData = parent ? Object.assign(Object.create(null), parent) : Object.create(null);
   let last = -1;
-  async function run(index: number): Promise<void> {
+  async function run(index: number, current: Incoming, context: MessageData): Promise<void> {
     if (index <= last) throw new Error("next() called twice");
     last = index;
     const layer = stack[index];
-    if (layer) await layer(message, () => run(index + 1), data);
-    else await end(data);
+    if (!layer) return end(context, current);
+    const next: MessageNext = (event = current, fields = context) => run(index + 1, event, fields);
+    if (typeof layer === "function") await layer(current, next, context);
+    else await layer.handle(next, current, context);
   }
-  await run(0);
+  await run(0, message, data);
 }
 
 /** One in-memory session. Keep separate instances for independent conversations. */

@@ -42,6 +42,17 @@ class MockCordClient(APIClient):
             "emoji": emoji, "burst": True, "present": present,
         })
 
+    async def create_guild(self, name: str, **fields: Any) -> int:
+        guild = await self.post("/mock/guilds", json={"name": name, **fields})
+        return int(guild["id"])
+
+    async def set_boosts(self, guild_id: int, count: int) -> dict[str, Any]:
+        return await self.put(f"/mock/guilds/{int(guild_id)}/boosts", json={"count": count})
+
+    async def create_voice_channel(self, guild_id: int, name: str) -> int:
+        voice = await self.create_guild_channel(guild_id, {"name": name, "type": 2})
+        return int(voice["id"])
+
     async def create_channel(self, name: str) -> int:
         channel = await self.create_guild_channel(999, {"name": name, "type": 0})
         return int(channel["id"])

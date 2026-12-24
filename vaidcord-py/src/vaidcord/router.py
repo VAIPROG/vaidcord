@@ -1109,8 +1109,15 @@ class Router:
         next_handler: NextHandler,
     ) -> EventHandlerResult:
         if isinstance(middleware, BaseMiddleware):
-            async def aiogram_handler(inner_event: Event, _data: dict[str, Any]) -> EventHandlerResult:
-                return await next_handler(inner_event)
+            async def aiogram_handler(inner_event: Event, data: dict[str, Any]) -> EventHandlerResult:
+                if data is inner_event.context:
+                    return await next_handler(inner_event)
+                previous = inner_event.context
+                inner_event.context = data
+                try:
+                    return await next_handler(inner_event)
+                finally:
+                    inner_event.context = previous
 
             return await middleware(aiogram_handler, event, event.context)
 
