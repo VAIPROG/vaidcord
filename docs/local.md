@@ -8,8 +8,8 @@
 
 From the repository root run `cargo run --locked --manifest-path mockcord/Cargo.toml`.
 Open http://127.0.0.1:18081. Click **+** beside the text channels and name a channel
-`game-night`. Use the channel settings to rename or delete it. Create a guest with
-**New profile** and a bot with **New bot**. Use separate bots to check which app
+`game-night`. Use the channel settings to rename or delete it. Choose **Create New User or Bot**
+in the member list. Use separate bots to check which app
 receives a button click. Restarting clears all rooms, identities and messages.
 
 ![MockCord workspace](assets/mockcord.png)

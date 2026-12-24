@@ -195,7 +195,7 @@ function initAppearance() {
 
 function discordText(target, text, users, roles, depth=0) {
   if(depth>5){target.append(text);return}
-  const tokens=/(```[\s\S]*?```|`[^`\n]+`|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\|\|[^|]+\|\||<@[!&]?\d+>|<#\d+>|<t:\d{1,11}(?::[tTdDfFR])?>|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|^(?:#{1,3} |>>>? |>|-# |[-*] |\d+\. )[^\n]*)/gm
+  const tokens=/(```[\s\S]*?```|`[^`\n]+`|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\|\|[^|]+\|\||<a?:\w+:\d+>|<@[!&]?\d+>|<#\d+>|<t:\d{1,11}(?::[tTdDfFR])?>|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|^(?:#{1,3} |>>>? |>|-# |[-*] |\d+\. )[^\n]*)/gm
   for(const part of text.split(tokens)){
     if(!part)continue
     let el
@@ -205,6 +205,9 @@ function discordText(target, text, users, roles, depth=0) {
       const marker=block[1]
       el=node(marker.startsWith('#')?'h'+(marker.length-1):marker.startsWith('>')?'blockquote':marker==='-# '?'small':'span',/^[*-] /.test(marker)?'• ':/^\d/.test(marker)?marker:'')
       discordText(el,block[2],users,roles,depth+1)
+    }else if(/^<a?:\w+:\d+>$/.test(part)){
+      const [,name,id]=part.slice(1,-1).split(':')
+      el=assetImage(id,name,'smallEmoji')
     }else if(/^<[@#][!&]?\d+>$/.test(part)){
       const id=part.match(/\d+/)[0], user=users.find(u=>u.id===id)
       el=node('mark',part[1]==='#'?'#'+(document.querySelector('[data-channel="'+id+'"]')?.textContent.trim()||id):'@'+(part[2]==='&'?roles.find(r=>r.id===id)?.name||id:user?.global_name||user?.username||id))

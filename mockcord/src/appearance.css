@@ -179,10 +179,6 @@ dialog select{color:inherit;background:var(--card);padding:8px;border-radius:6px
 #channelTools svg{width:18px;height:18px}
 @media(hover:hover){
  article{position:relative}
- .messageTools:not(:has(.voted)){position:absolute;right:12px;top:0;opacity:0}
- article:hover .messageTools,.messageTools:focus-within{opacity:1}
- .messageTools:has(.voted):not(:focus-within) button:not(.voted){opacity:0}
- article:hover .messageTools:has(.voted) button:not(.voted){opacity:1}
 }
 #bar{position:relative}
 #history{position:absolute;left:6px;display:flex}
@@ -225,3 +221,89 @@ dialog select{color:inherit;background:var(--card);padding:8px;border-radius:6px
  #feed{min-height:0}
  #goal{margin-top:11px}
 }
+#assignments>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#assignments button{color:#ff969a;font-size:13px}
+#members span[title] svg{width:15px;height:15px;vertical-align:middle}
+#members .person:is([data-status=offline],[data-status=invisible]){opacity:.55}
+#messages article :is(h1,h2,h3){margin:8px 0 0;color:var(--text);font-weight:650;text-transform:none}
+#messages article h2{font-size:21px}
+#messages article h3{font-size:17px}
+#messages article pre{max-width:100%;white-space:pre-wrap}
+#messages article p{white-space:pre-wrap}
+#manageChannel{order:2;margin:0;padding:6px}
+#self{flex:1;padding:4px 6px}
+#self strong{max-width:calc(var(--side) - 125px)}
+#self small{max-width:calc(var(--side) - 125px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#silence,#deafen,#gear{width:36px;flex:none;margin:0;padding:8px;justify-content:center}
+footer{gap:2px}
+#silence[aria-pressed=true],#deafen[aria-pressed=true]{position:relative;color:#ff5261;background:#ed424521}
+footer button[aria-pressed=true]:before{content:"";width:24px;height:2px;background:currentColor;position:absolute;transform:rotate(-45deg)}
+#guildSettings{margin-left:0;padding-left:0}
+@media(min-width:701px){
+ aside{padding-bottom:0;margin-bottom:74px;scrollbar-width:thin;scrollbar-color:var(--hover) transparent}
+ aside>header{position:sticky;top:0;z-index:1;background:var(--bg)}
+ main{border-top:none}
+ main>header{height:50px}
+ #profiles{margin-top:50px}
+ #feed{padding-right:18px;overflow-x:hidden}
+ body:has(#directory[hidden]) #guild[aria-pressed=false]:before{display:none}
+ #railGuilds button[aria-pressed=true]:before{content:"";position:absolute;left:-16px;top:0;height:100%;width:4px;background:var(--text);border-radius:0 4px 4px 0}
+}
+@media(max-width:700px){
+ #silence,#deafen{display:none}
+ #self small,#self strong{max-width:70px}
+ #account{inset:44px 6px auto auto}
+ nav{overflow-x:auto;width:calc(100% - 165px)}
+ nav button{flex:none}
+ #voices,#voiceBar{display:none}
+}
+
+#self{gap:14px}
+#self small{margin-top:2px}
+#self:after{left:29px}
+#self .avatar{flex-shrink:0}
+#self>span:last-child{min-width:0}
+#profiles #createIdentity{display:flex;align-items:center;gap:6px;color:var(--soft);font-size:14px;padding:10px 6px;width:100%;margin-top:8px}
+#identityDialog{text-align:center;width:min(420px,94vw)}
+#identityDialog button{display:flex;align-items:center;gap:14px;background:var(--hover);width:100%;padding:15px 12px;margin:9px auto;color:var(--text);border-radius:9px;font-size:16px;font-weight:600}
+#identityDialog button:hover,#saveAsset{background:var(--brand);color:white}
+#identityDialog img{width:26px}
+#identityDialog button svg:last-child{margin-left:auto}
+#identityDialog #cancelIdentity{background:none;justify-content:center;font-size:14px}
+article{position:relative}
+article>div:first-of-type{min-width:0}
+article .messageTools{position:absolute;right:8px;top:-16px;background:#101421;border:1px solid #ffffff12;border-radius:9px;box-shadow:0 2px 7px #0005;padding:2px;display:flex;gap:0;z-index:1;opacity:0;pointer-events:none}
+article:is(:hover,:focus-within) .messageTools{opacity:1;pointer-events:auto}
+article .messageTools button{background:none;color:#b9bbc7;display:grid;place-items:center;width:32px;height:32px;padding:0}
+article .messageTools button:hover,article .messageTools button[aria-pressed=true]{outline:none;background:#ffffff17;color:white}
+article .messageTools .danger{color:#ff626a}
+body:not(.shift) .messageTools:not(.expanded) .extended,.shift .messageTools .compact,.messageTools.expanded .compact{display:none}
+.votes{display:flex;gap:6px;margin-top:5px}
+.votes button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:7px;padding:4px 8px}
+.votes button:hover{border-color:var(--brand)}
+.smallEmoji{height:1.5em;vertical-align:middle}
+.stickerImage{display:block;max-width:100%;width:160px;height:160px;object-fit:contain}
+form button[aria-label=Send]{order:5}
+form :is(#emoji,#gifs,#stickers){width:34px;height:36px;padding:0;display:grid;place-items:center;flex:none;color:#b6b8c3;font-size:21px}
+#emoji:hover{background:var(--hover);filter:brightness(1.22)}
+#picker{position:fixed;inset:auto 8px 70px auto;width:min(500px,calc(100vw - 16px));height:min(486px,calc(100dvh - 125px));margin:0;border-radius:10px;border:1px solid #282d3b;box-shadow:0 10px 32px #0007;color:#f5f6fa;background:#101523;padding:0}
+#picker:popover-open{display:flex;flex-direction:column}
+#picker .tabs,.assetSearch,#assetNote{display:flex;align-items:center;gap:6px;padding:12px 16px}
+#picker button{border-radius:7px;font-size:14px;color:inherit;font-weight:600;padding:7px 12px}
+#picker button:hover,#picker button[aria-pressed=true],#uploadAsset{background:#252c3c}
+#picker button[hidden]{display:none}
+#closePicker{margin-left:auto}
+.assetSearch{padding-top:0}
+#assetQuery{flex:1;min-width:0;border:1px solid #34384d;border-radius:8px;padding:10px;color:inherit;background:#0d101b;font-size:15px}
+#assetQuery:focus{outline:2px solid #7684ff}
+.shelf{display:flex;min-height:0;flex:1;background:#0a0e19;border-block:1px solid #ffffff12}
+#assetRail{background:#101523;width:48px;padding-top:6px}
+#assets{flex:1;padding:0 9px 15px;overflow:auto;scrollbar-width:thin}
+#assets h3{font-size:14px;margin:12px 4px}
+#assets small{grid-column:1/-1;padding:10px}
+.emojiGrid,.stickerGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(41px,1fr));gap:3px}
+.stickerGrid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+#assets button{padding:2px;aspect-ratio:1;display:grid;place-items:center;font-size:30px;line-height:1;min-width:0}
+.previewAsset{width:100%;height:100%;object-fit:contain;min-width:0}
+#assetNote{font-size:14px;min-height:48px}
+@media(max-width:700px){form #gifs{display:none}form{gap:0}form input{min-width:0}.messageTools{max-width:96%;flex-wrap:wrap}}

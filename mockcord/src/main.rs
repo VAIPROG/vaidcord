@@ -1,4 +1,6 @@
 mod control;
+mod media;
+type AudioRooms = std::collections::HashMap<u64, broadcast::Sender<(u64, axum::body::Bytes)>>;
 mod fixtures;
 mod workspace;
 use workspace::channel;
@@ -32,7 +34,8 @@ struct Room {
     controls: Arc<Mutex<control::Controls>>,
     bus: broadcast::Sender<Option<Value>>,
     messages: Arc<Mutex<workspace::Channels>>,
-    audio: Arc<Mutex<std::collections::HashMap<u64,broadcast::Sender<(u64,axum::body::Bytes)>>>>,
+    audio: Arc<Mutex<AudioRooms>>,
+    media: Arc<Mutex<media::Store>>,
 }
 
 type Failure = (StatusCode, Json<Value>);
@@ -95,6 +98,13 @@ fn publish(
 ) -> Result<Json<Value>, Failure> {
     static NEXT: AtomicU64 = AtomicU64::new(1000);
     let mut messages = channel(room, id)?;
+    let stickers = room.media.lock().unwrap().stickers(
+        messages.guild().as_str().ok_or_else(invalid)?,
+        &body["sticker_ids"],
+    )?;
+    if body.get("sticker_items").is_some() {
+        return Err(invalid());
+    }
     rich::validate(body)?;
     let content = body["content"].as_str().unwrap_or_default();
 
@@ -103,6 +113,9 @@ fn publish(
         "content":content,"type":0,"tts":false,"mention_everyone":false,"attachments":[],"embeds":body.get("embeds").cloned().unwrap_or(json!([])),"components":body.get("components").cloned().unwrap_or(json!([])),"mentions":[],
         "author":author
     });
+    if !stickers.is_empty() {
+        message["sticker_items"] = json!(stickers);
+    }
     if let Some(reference) = body.get("message_reference") {
         let mid = reference["message_id"].as_str().ok_or_else(invalid)?;
         if reference.get("channel_id").is_some_and(|v| v != id) {
@@ -143,6 +156,12 @@ async fn send(
         &id,
         if headers.contains_key("authorization") {
             workspace::caller(&room, &headers)?
+        } else if let Some(raw) = headers.get("x-mock-user") {
+            let user = raw.to_str().map_err(|_| invalid())?;
+            if user.parse::<u64>().unwrap_or_default() < 2 || room.profile(user)["bot"] == true {
+                return Err(invalid());
+            }
+            user
         } else {
             "2"
         },
@@ -192,6 +211,12 @@ async fn message(
         method,
         if headers.contains_key("authorization") {
             workspace::caller(&room, &headers)?
+        } else if let Some(raw) = headers.get("x-mock-user") {
+            let user = raw.to_str().map_err(|_| invalid())?;
+            if user.parse::<u64>().unwrap_or_default() < 2 || room.profile(user)["bot"] == true {
+                return Err(invalid());
+            }
+            user
         } else {
             "2"
         },
@@ -299,7 +324,13 @@ async fn pin(
 async fn voice(mut ws: WebSocket, room: Room, channel: u64) {
     static PEER: AtomicU64 = AtomicU64::new(1);
     let peer = PEER.fetch_add(1, Ordering::Relaxed);
-    let mut frames = room.audio.lock().unwrap().entry(channel).or_insert_with(||broadcast::channel(32).0).subscribe();
+    let mut frames = room
+        .audio
+        .lock()
+        .unwrap()
+        .entry(channel)
+        .or_insert_with(|| broadcast::channel(32).0)
+        .subscribe();
     loop {
         tokio::select! {
             incoming = ws.recv() => match incoming {
@@ -319,7 +350,10 @@ async fn voice(mut ws: WebSocket, room: Room, channel: u64) {
         }
     }
     drop(frames);
-    room.audio.lock().unwrap().retain(|_,tx|tx.receiver_count()>0);
+    room.audio
+        .lock()
+        .unwrap()
+        .retain(|_, tx| tx.receiver_count() > 0);
 }
 
 #[tokio::main]
@@ -334,6 +368,7 @@ async fn main() {
         fixtures: Default::default(),
         messages: Arc::new(Mutex::new(workspace::initial())),
         audio: Default::default(),
+        media: Default::default(),
         controls: Default::default(),
         bus: broadcast::channel(128).0,
     };
@@ -374,6 +409,11 @@ async fn main() {
         .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}/@me",axum::routing::put(workspace::reactions).delete(workspace::reactions))
         .route("/api/v10/channels/{id}/messages/{mid}/reactions/{emoji}",get(workspace::reactions).delete(workspace::reactions))
         .route("/api/v10/mock/bots",post(workspace::bot))
+        .route("/api/v10/guilds/{id}/emojis",get(media::collection).post(media::collection))
+        .route("/api/v10/guilds/{id}/stickers",get(media::collection).post(media::collection))
+        .route("/mock-media/{id}",get(media::image))
+        .route("/microphone.js", get(|| async { ([("content-type","text/javascript")],include_str!("microphone.js")) }))
+        .route("/media.js", get(|| async { ([("content-type","text/javascript")],include_str!("media.js")) }))
         .route("/api/v10/mock/reaction",post(workspace::toggle))
         .route("/api/v10/mock/users",get(control::profiles))
         .route("/api/v10/guilds/{id}/messages/search",get(search::search))

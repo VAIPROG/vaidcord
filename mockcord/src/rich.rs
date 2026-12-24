@@ -30,7 +30,12 @@ pub fn validate(body: &Value) -> Result<(), Failure> {
         .map_or(Some(""), Value::as_str)
         .ok_or_else(invalid)?;
     if content.encode_utf16().count() > 2000
-        || (content.trim().is_empty() && embeds.is_empty() && rows.is_empty())
+        || (content.trim().is_empty()
+            && embeds.is_empty()
+            && rows.is_empty()
+            && !["sticker_ids", "sticker_items"]
+                .iter()
+                .any(|k| body[*k].as_array().is_some_and(|v| !v.is_empty())))
         || embeds.len() > 10
         || rows.len() > 5
     {

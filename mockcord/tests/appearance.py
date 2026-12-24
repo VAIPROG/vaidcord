@@ -51,16 +51,26 @@ def check(page):
     page.fill("#serverDescription", "Demo server")
     page.click("#saveGuild")
     page.wait_for_selector("#guildName:text('Studio')")
-    page.click("button[title='Toggle 👍']")
+    assert not page.locator(".votes button").count()
+    page.hover("article")
+    page.click(".messageTools [title='Add reaction']")
+    page.click("#assets button[title=thumbsup]")
     page.wait_for_selector("button:text('👍 1')")
     page.click("button[title='Toggle 👍']")
     page.wait_for_selector("button:text('👍 1')", state="detached")
-    page.click(".messageTools button:text('Reply')")
+    page.hover("article")
+    page.keyboard.down("Shift")
+    page.click(".messageTools [title='Reply']")
+    page.keyboard.up("Shift")
     page.fill("form input", "*Hello* __world__")
     page.click("form button")
     page.wait_for_selector(".quote:text('test message')")
     assert page.locator("article em").text_content() == "Hello"
     assert page.locator("article u").text_content() == "world"
+    page.click("#createIdentity")
+    page.click("#cancelIdentity")
+    page.hover("#emoji")
+    assert page.inner_text("#emoji").strip()
     page.click("#self")
     page.click("#setPresence")
     page.click("#presenceMenu [data-status=idle]")
@@ -115,6 +125,29 @@ def check(page):
     page.wait_for_selector("#channel:text('green-room')")
     page.click("#nextPage")
     page.wait_for_selector("#channel:text('general')")
+    for kind in ("emoji", "stickers"):
+        page.click("#" + kind)
+        page.click("#uploadAsset")
+        page.set_input_files("#assetFile", {
+            "name": "rocket.png", "mimeType": "image/png",
+            "buffer": __import__("base64").b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ),
+        })
+        page.click("#saveAsset")
+        page.click("#assets button[title=rocket]")
+        if kind == "emoji":
+            page.press("form input", "Enter")
+            page.wait_for_selector("article .smallEmoji")
+    page.wait_for_selector(".stickerImage")
+    page.click("#createIdentity")
+    page.click("#newuser")
+    page.fill("#name", "Moderator")
+    page.click("#save")
+    page.click("#self")
+    page.click("#switchUser")
+    page.click("#accountList button:text('Moderator')")
+    page.wait_for_selector("#self strong:text('Moderator')")
     page.set_viewport_size({"width": 390, "height": 800})
     assert page.evaluate("document.documentElement.scrollWidth") == 390
     assert page.locator("footer").bounding_box()["y"] < 10

@@ -5,9 +5,11 @@
 ![Chat with an embed and clickable buttons](../docs/assets/mockcord.png)
 
 From the repository root, run `cargo run --locked --manifest-path mockcord/Cargo.toml`.
-Open http://127.0.0.1:18081 in two tabs. Join the lounge in both, then
-send a test tone from one tab. Only the other tab plays the two notes.
-The page never requests microphone access.
+Open http://127.0.0.1:18081 in two tabs. Click the same voice channel in
+each. The microphone starts muted. Use headphones, click the microphone in
+one tab and grant browser access to speak. Anyone connected to that local
+room can hear you. Deafen stops capture and silences playback. Leaving
+the room releases the input device. No audio is saved by MockCord.
 
 Send a message from the composer or try a client from another terminal.
 
@@ -44,8 +46,8 @@ for local Gateway polling.
 ## Channels and multiple bots
 
 Click **+** beside the text channels to create a room. Use the settings in the
-channel header to rename or delete it. **New profile** creates a guest.
-**New bot** creates a local app. Use its ID to distinguish replies in the inspector.
+channel header to rename or delete it. **Create New User or Bot** opens the guest and bot picker.
+Choose **Bot** for a local app. Use its ID to distinguish replies in the inspector.
 
 | SDK | Channel | Second client |
 |---|---|---|
@@ -155,6 +157,46 @@ See [confirmation helpers in four SDKs](../docs/sdk.md#ask-for-confirmation).
 
 ## Profiles and appearance
 
+Click your avatar at the bottom left to edit a profile, copy its ID, switch
+senders or set a presence. Invisible appears as offline to Gateway listeners.
+Use the top left arrows to revisit channels across servers.
+
+![Account and presence](../docs/assets/mockcord-account.png)
+
+![Choosing an identity](../docs/assets/mockcord-create.png)
+
+### Roles and channels
+
+Set the owner under **Server Hub**. Open **Channels & Roles** to create a
+role and check it for a member. Removing the role deletes all its assignments
+in this guild. Role assignments are fixtures. They do not enforce Discord
+permission checks. Channel type 4 creates a category. Set a text channel's
+`parent_id` to its category when creating it.
+
+![Role assignments](../docs/assets/mockcord-roles.png)
+
+### Message actions and expressions
+
+![Shift toolbar](../docs/assets/mockcord-actions.png)
+
+Use the smiley in a message toolbar to react. Only reactions with votes
+appear below the message. In the composer, the face inserts emoji, and the
+sticker picker sends an image immediately. Use **Add Emoji** or **Add Sticker**
+to upload an image for the current server. GIFs come from local uploads.
+
+![Emoji search](../docs/assets/mockcord-emoji.png)
+
+![Local stickers](../docs/assets/mockcord-stickers.png)
+
+Under `/api/v10`, GET or POST `/guilds/{id}/emojis` or
+`/guilds/{id}/stickers`. The upload fixture accepts JSON with `name` and
+`image` (data URL). Discord's multipart sticker upload is a separate format.
+Use PNG or GIF for either, JPEG or WebP for emoji only. Limits are 256 KiB
+per emoji, 512 KiB per sticker and 512 images per process. Restarting clears
+the local collection. To send stickers, pass up to three IDs in `sticker_ids`.
+
+### Directory and avatars
+
 Click the people icon above the server to search profiles, switch senders or view
 recent messages and clicks. The channel search filters loaded messages only.
 
@@ -209,7 +251,7 @@ an empty key set and a one-pixel PNG. Keep real credentials out of MockCord.
 - Guild 999 starts with reserved text channels 123 and 124. Each guild supports up to 100 channels. The last 100 messages per channel
   live in memory, newest first. GET and POST use `/api/v10/channels/{id}/messages`. Append `/{message_id}` for GET, PATCH or DELETE.
   Page with `before`, `after` or `around` and `limit`. No attachments or authentication. Keep sensitive data out.
-- The page supports simple bold, inline code and strikethrough. It polls
+- The page supports common Markdown, spoilers, code blocks, mentions and local images. It polls
   history. Restarting the server clears it.
 - Connect to `ws://127.0.0.1:18081/voice/{channel_id}` for a specific voice channel or use the shared lobby at `/voice`. Send 20 ms binary frames of
   mono PCM, 48 kHz, signed 16-bit little-endian (1,920 bytes). The relay
@@ -327,7 +369,7 @@ or replay events missed during a disconnect. Use loopback only.
 
 ## Change who is speaking
 
-Choose **New profile**, enter a numeric user ID and name, then select a
+Choose **Create New User or Bot → User**, enter a numeric user ID and name, then select a
 PNG, JPEG or WebP up to 128 KiB. Save and choose **Send as** on a guest
 profile. Each browser tab can use a different sender. User 1 is the bot.
 Profile edits affect existing messages. The server keeps up to 64 custom
@@ -468,7 +510,7 @@ search, so test thread search with a separate HTTP fixture.
 
 ## Manage a test server
 
-Create two servers in the server picker. Add a voice channel called Studio
+Use **+** in the left rail to create two servers. Add a voice channel called Studio
 to each. The channel IDs determine who can hear whom, even if the names match.
 New servers start empty. Add a text channel before sending messages.
 
@@ -498,7 +540,7 @@ beside Text channels to create a room and the gear in its header to rename
 or delete it. Channels 123 and 124 are reserved. Deleting a room also
 invalidates its invite links.
 
-Choose a guest, click **Reply** under a message and type a response. Cancel
+Hover over a message and hold Shift to reply, copy its link, pin or delete it. The **More** button also expands the toolbar. Cancel
 the reply or switch channels to clear its target. Replies include a one-level
 snapshot of the original. Click a reaction twice to add and remove your vote.
 Switch profiles to test a second voter. The inspector shows both events.
