@@ -62,6 +62,11 @@ def check(page):
     assert page.locator("article em").text_content() == "Hello"
     assert page.locator("article u").text_content() == "world"
     page.click("#self")
+    page.click("#setPresence")
+    page.click("#presenceMenu [data-status=idle]")
+    page.wait_for_selector("#self[data-status=idle]")
+    page.click("#self")
+    page.click("#openProfile")
     page.fill("#displayName", "Alice")
     page.fill("#bio", "First line\n<test>")
     page.set_input_files("#file", {
@@ -98,14 +103,18 @@ def check(page):
     page.wait_for_selector("#channel:text('green-room')")
     assert page.is_enabled("form input")
     create("#newVoice", "Podcast")
-    assert page.locator("#voices option").all_text_contents() == ["Podcast"]
+    assert page.locator("#voices button").all_text_contents() == ["Podcast"]
     page.click("#guildSettings")
     page.fill("#boostCount", "7")
     page.click("#saveGuild")
     page.wait_for_selector("#guildName:text('Level 2')")
-    page.select_option("#servers", value="999")
+    page.click("#guild")
     page.wait_for_selector("#channel:text('general')")
-    assert "Podcast" not in page.locator("#voices option").all_text_contents()
+    assert "Podcast" not in page.locator("#voices button").all_text_contents()
+    page.click("#prev")
+    page.wait_for_selector("#channel:text('green-room')")
+    page.click("#nextPage")
+    page.wait_for_selector("#channel:text('general')")
     page.set_viewport_size({"width": 390, "height": 800})
     assert page.evaluate("document.documentElement.scrollWidth") == 390
     assert page.locator("footer").bounding_box()["y"] < 10

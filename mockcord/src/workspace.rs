@@ -61,7 +61,7 @@ fn missing() -> Failure {
 }
 pub fn channel<'a>(room: &'a Room, id: &str) -> Result<History<'a>, Failure> {
     let all = room.messages.lock().unwrap();
-    if !all.contains_key(id) {
+    if !all.get(id).is_some_and(|c| c.info["type"] == 0) {
         return Err(missing());
     }
     Ok(History { all, id: id.into() })
@@ -98,7 +98,7 @@ pub async fn create(
     if !fixtures::exists(&room, &id) {
         return Err(error(StatusCode::NOT_FOUND, 10004, "Unknown Guild"));
     }
-    if body.get("type").is_some_and(|v| v != 0 && v != 2) {
+    if body.get("type").is_some_and(|v| v != 0 && v != 2 && v != 4) {
         return Err(invalid());
     }
     let label = name(&body, "name", 100)?;
@@ -120,6 +120,20 @@ pub async fn create(
     let id = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
     let mut c = text(&id, &label);
     c.info["guild_id"] = json!(guild_id);
+    if !body["parent_id"].is_null() {
+        let parent = body["parent_id"].as_str().ok_or_else(invalid)?;
+        if body["type"] == 4
+            || !channels
+                .get(parent)
+                .is_some_and(|p| p.info["guild_id"] == guild_id && p.info["type"] == 4)
+        {
+            return Err(invalid());
+        }
+        c.info["parent_id"] = json!(parent);
+    }
+    if body["type"] == 4 {
+        c.info["type"] = json!(4);
+    }
     if body["type"] == 2 {
         c.info["type"] = json!(2);
         c.info["bitrate"] = json!(64000);
@@ -145,6 +159,10 @@ pub async fn manage(
                 return Err(error(StatusCode::FORBIDDEN, 50013, "Reserved channel"));
             }
             let info = channels.remove(&id).unwrap().info;
+            for child in channels.values_mut().filter(|c| c.info["parent_id"] == id) {
+                child.info["parent_id"] = Value::Null;
+                room.emit("CHANNEL_UPDATE", child.info.clone());
+            }
             fixtures::remove_channel(&room, &id);
             room.emit("CHANNEL_DELETE", info.clone());
             Ok(Json(info))

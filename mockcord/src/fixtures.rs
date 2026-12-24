@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct Fixtures {
+    members: BTreeMap<(String, String), Vec<String>>,
     guilds: BTreeMap<String, Value>,
     invites: BTreeMap<String, Value>,
     templates: BTreeMap<String, Value>,
 }
 fn initial(id: &str) -> Value {
     json!({"id":id,"name":"MockCord","description":null,"icon":null,"banner":null,"splash":null,
-        "features":[],"premium_tier":0,"premium_subscription_count":0,"premium_progress_bar_enabled":false})
+        "owner_id":"2","roles":[{"id":id,"name":"@everyone","permissions":"0","color":0,"position":0}],"features":[],"premium_tier":0,"premium_subscription_count":0,"premium_progress_bar_enabled":false})
 }
 pub fn exists(room: &Room, id: &str) -> bool {
     id == "999" || room.fixtures.lock().unwrap().guilds.contains_key(id)
@@ -21,6 +22,16 @@ fn unknown() -> Failure {
 
 fn customize(body: &Value, current: Value) -> Result<Value, Failure> {
     let mut data = settings(body, current)?;
+    if let Some(owner) = body.get("owner_id") {
+        let id = owner.as_str().ok_or_else(invalid)?;
+        if id.starts_with('0')
+            || !id.bytes().all(|b| b.is_ascii_digit())
+            || id.parse::<u64>().is_err()
+        {
+            return Err(invalid());
+        }
+        data["owner_id"] = owner.clone();
+    }
     for key in ["icon", "banner", "splash", "discovery_splash"] {
         if let Some(value) = body.get(key) {
             if !value.is_null() {
@@ -290,4 +301,182 @@ pub async fn templates(
     )?;
     items.insert(key, data.clone());
     Ok(Json(data))
+}
+
+pub async fn roles(
+    State(room): State<Room>,
+    Path(id): Path<String>,
+    method: Method,
+    bytes: Bytes,
+) -> Result<Json<Value>, Failure> {
+    static NEXT: AtomicU64 = AtomicU64::new(500000);
+    let mut f = room.fixtures.lock().unwrap();
+    let mut guild = f.info(&id)?;
+    if method == Method::GET {
+        return Ok(Json(guild["roles"].take()));
+    }
+    let body = parse(&bytes)?;
+    let name = body["name"].as_str().unwrap_or("new role").trim();
+    let color = body
+        .get("color")
+        .unwrap_or(&json!(0))
+        .as_u64()
+        .ok_or_else(invalid)?;
+    let permissions = body["permissions"].as_str().unwrap_or("0");
+    let roles = guild["roles"].as_array_mut().unwrap();
+    if name.is_empty()
+        || name.encode_utf16().count() > 100
+        || color > 0xffffff
+        || permissions.parse::<u64>().is_err()
+        || roles.len() >= 250
+    {
+        return Err(invalid());
+    }
+    let role = json!({"id":NEXT.fetch_add(1,Ordering::Relaxed).to_string(),"name":name,"color":color,"permissions":permissions,"position":roles.len(),"managed":false,"hoist":body["hoist"].as_bool().unwrap_or(false)});
+    roles.push(role.clone());
+    f.guilds.insert(id.clone(), guild);
+    room.emit("GUILD_ROLE_CREATE", json!({"guild_id":id,"role":role}));
+    Ok(Json(role))
+}
+pub async fn member(
+    State(room): State<Room>,
+    Path((id, user)): Path<(String, u64)>,
+) -> Result<Json<Value>, Failure> {
+    let u = user.to_string();
+    let profile = room.profile(&u);
+    let f = room.fixtures.lock().unwrap();
+    f.info(&id)?;
+    let roles = f.members.get(&(id, u)).cloned().unwrap_or_default();
+    Ok(Json(
+        json!({"user":profile,"roles":roles,"deaf":false,"mute":false}),
+    ))
+}
+pub async fn assign(
+    State(room): State<Room>,
+    Path((id, user, role)): Path<(String, u64, String)>,
+    method: Method,
+) -> Result<StatusCode, Failure> {
+    let u = user.to_string();
+    let profile = room.profile(&u);
+    let mut f = room.fixtures.lock().unwrap();
+    if user == 0
+        || role == id
+        || !f.info(&id)?["roles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == role)
+    {
+        return Err(invalid());
+    }
+    let roles = f.members.entry((id.clone(), u)).or_default();
+    if method == Method::PUT {
+        if roles.contains(&role) {
+            return Ok(StatusCode::NO_CONTENT);
+        }
+        roles.push(role);
+    } else {
+        roles.retain(|r| r != &role)
+    }
+    room.emit(
+        "GUILD_MEMBER_UPDATE",
+        json!({"guild_id":id,"user":profile,"roles":roles}),
+    );
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn role(
+    State(room): State<Room>,
+    Path((id, rid)): Path<(String, String)>,
+    method: Method,
+    bytes: Bytes,
+) -> Result<axum::response::Response, Failure> {
+    let mut fixtures = room.fixtures.lock().unwrap();
+    let mut guild = fixtures.info(&id)?;
+    let roles = guild["roles"].as_array_mut().unwrap();
+    let index = roles
+        .iter()
+        .position(|r| r["id"] == rid)
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, 10011, "Unknown Role"))?;
+    if method == Method::GET {
+        return Ok(Json(roles[index].clone()).into_response());
+    }
+    if rid == id {
+        return Err(invalid());
+    }
+    if method == Method::DELETE {
+        roles.remove(index);
+        for (pos, role) in roles.iter_mut().enumerate() {
+            role["position"] = json!(pos)
+        }
+        for ((gid, _), ids) in &mut fixtures.members {
+            if gid == &id {
+                ids.retain(|r| r != &rid)
+            }
+        }
+        fixtures.guilds.insert(id.clone(), guild);
+        room.emit("GUILD_ROLE_DELETE", json!({"guild_id":id,"role_id":rid}));
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    let body = parse(&bytes)?;
+    let role = &mut roles[index];
+    for key in ["name", "permissions", "hoist", "color", "mentionable"] {
+        if let Some(v) = body.get(key) {
+            let ok = match key {
+                "name" => v
+                    .as_str()
+                    .is_some_and(|n| !n.trim().is_empty() && n.encode_utf16().count() <= 100),
+                "permissions" => v.as_str().is_some_and(|n| n.parse::<u64>().is_ok()),
+                "color" => v.as_u64().is_some_and(|n| n <= 0xffffff),
+                _ => v.is_boolean(),
+            };
+            if !ok {
+                return Err(invalid());
+            }
+            role[key] = v.clone();
+        }
+    }
+    let role = role.clone();
+    fixtures.guilds.insert(id.clone(), guild);
+    room.emit("GUILD_ROLE_UPDATE", json!({"guild_id":id,"role":role}));
+    Ok(Json(role).into_response())
+}
+
+pub async fn members(
+    State(room): State<Room>,
+    Path(id): Path<String>,
+    axum::extract::Query(query): axum::extract::Query<BTreeMap<String, u64>>,
+) -> Result<Json<Vec<Value>>, Failure> {
+    let limit = query.get("limit").copied().unwrap_or(1);
+    if !(1..=1000).contains(&limit) {
+        return Err(invalid());
+    }
+    let after = query.get("after").copied().unwrap_or_default();
+    let Json(users) = control::profiles(State(room.clone())).await;
+    let mut ids = users
+        .iter()
+        .filter_map(|u| u["id"].as_str()?.parse::<u64>().ok())
+        .collect::<std::collections::BTreeSet<_>>();
+    {
+        let f = room.fixtures.lock().unwrap();
+        let guild = f.info(&id)?;
+        if let Some(owner) = guild["owner_id"].as_str().and_then(|n| n.parse().ok()) {
+            ids.insert(owner);
+        }
+        ids.extend(
+            f.members
+                .keys()
+                .filter(|(g, _)| g == &id)
+                .filter_map(|(_, u)| u.parse::<u64>().ok()),
+        );
+    }
+    let mut rows = vec![];
+    for user in ids.into_iter().filter(|u| *u > after).take(limit as usize) {
+        rows.push(
+            member(State(room.clone()), Path((id.clone(), user)))
+                .await?
+                .0,
+        )
+    }
+    Ok(Json(rows))
 }

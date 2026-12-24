@@ -126,3 +126,102 @@ body:has(#directory[hidden]) #shortcuts{display:none}
 #createDialog p,#removeChannel{color:#ed8585}
 #saveCreate{background:var(--brand,#5865f2);color:white}
 #removeChannel[hidden]{display:none}
+
+/* Shared header across chat and member list. */
+svg:has(use[href^="#ph-"]){fill:currentColor;stroke:none;width:20px;height:20px;flex:none}
+#goal{justify-content:space-between;font-size:12px;border:1px solid var(--line);border-radius:18px;height:26px;margin:5px 12px;width:calc(100% - 24px)}
+#goal small{font-size:12px}
+aside h2 svg{vertical-align:middle;width:13px!important;height:13px!important}
+aside header{margin-bottom:5px}
+aside hr{margin:10px 12px;width:calc(100% - 24px)}
+#topic{font-size:14px;font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#room{display:none}
+#topic:not(:empty):before{content:'•';margin:0 12px 0 2px;color:var(--hover)}
+#toggle{order:1;margin-left:auto}
+#headRoles,#headMembers{order:2;margin:0;padding:6px;color:var(--soft)}
+#find{order:3;margin-left:4px;flex-shrink:0}
+#format{order:-1}
+#feed{padding:16px}
+#members span[title]{color:#f5bf62}
+#assignments label{display:flex;align-items:center;gap:8px}
+#assignments input{width:auto;margin:0}
+dialog select{color:inherit;background:var(--card);padding:8px;border-radius:6px;border:1px solid var(--line);width:100%}
+#messages mark,#messages time{color:var(--text);background:#5865f244;border-radius:4px;padding:1px 3px}
+#messages pre{background:var(--card);padding:10px;overflow:auto}
+#messages blockquote{margin:0;border-left:4px solid var(--soft);padding-left:10px}
+#messages a{color:#61baff}
+#messages .spoiler{display:inline;margin:0;background:var(--hover);padding:0 3px}
+#messages .spoiler:not(.shown){color:transparent}
+#messages .spoiler:not(.shown) *{visibility:hidden}
+@media(min-width:1081px){
+ body:has(#directory[hidden]):not(:has(#panel.open)) main>header{width:calc(100% + var(--members));position:relative;z-index:1;padding-right:8px}
+ #profiles{margin-top:49px;padding-top:0}
+ #profiles:before{display:none}
+ body.noMembers:has(#directory[hidden]):not(:has(#panel.open)){--members:0px}
+ body.noMembers #profiles{display:none}
+}
+@media(max-width:1080px){#headMembers,#topic{display:none}}
+@media(max-width:700px){#headRoles,#goal,#rolesLink,#hub,#membersLink{display:none}}
+#railGuilds{display:contents}
+#railGuilds button{margin:0 auto;font-weight:600}
+#railGuilds button[aria-pressed=true]{background:var(--brand)}
+#channelList h2{cursor:pointer}
+#channelList button[hidden]{display:none}
+#guildSettings{font-size:15px;color:var(--text);font-weight:650;margin-left:7px}
+#guildSettings svg{width:14px;height:14px}
+#profiles{padding-inline:8px}
+#profiles h2{margin:18px 8px 5px}
+#profiles .person{height:42px}
+#profiles .person:hover{background:var(--card)}
+#members .badge{background:#5865f2;border-radius:4px;font-weight:600;padding:0 4px}
+#members .person small:not(.badge){opacity:0}
+#members .person:hover small{opacity:1}
+#channelTools svg{width:18px;height:18px}
+@media(hover:hover){
+ article{position:relative}
+ .messageTools:not(:has(.voted)){position:absolute;right:12px;top:0;opacity:0}
+ article:hover .messageTools,.messageTools:focus-within{opacity:1}
+ .messageTools:has(.voted):not(:focus-within) button:not(.voted){opacity:0}
+ article:hover .messageTools:has(.voted) button:not(.voted){opacity:1}
+}
+#bar{position:relative}
+#history{position:absolute;left:6px;display:flex}
+#history button{display:grid;place-items:center;color:var(--soft);height:30px;width:32px;padding:0}
+#history svg{width:18px;height:18px}
+#history button:disabled{opacity:.45}
+#join[hidden],#account [hidden]{display:none}
+#voiceBar{height:0;position:relative}
+#newVoice{position:absolute;right:0;top:-30px}
+#voices{display:contents}
+#voices button{overflow:hidden}
+#account{position:fixed;inset:auto auto 76px 8px;margin:0;background:var(--bg);color:var(--text);border:1px solid #ffffff25;width:min(305px,94vw);max-height:calc(100dvh - 90px);padding:0 16px 16px;border-radius:12px;box-shadow:0 10px 40px #0009;overflow:auto}
+#account .cover{height:98px;margin:0 -16px;background:var(--brand) url(/favicon.svg) right 18px center/66px no-repeat}
+#portrait{position:relative;margin:-42px 0 8px;width:84px}
+#portrait .avatar{height:84px;width:84px;font-size:32px;border:6px solid var(--bg)}
+#account h3{font-size:20px;margin:0}
+#about,#handle{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#account button{display:flex;align-items:center;gap:10px;color:inherit;font-size:14px;width:100%;text-align:left;min-height:43px;padding:8px 12px;border-radius:6px}
+#accountActions{background:var(--card);border-radius:9px;padding:5px}
+#accountActions button:hover{background:var(--hover)}
+#account #openProfile{background:var(--brand);color:white;justify-content:center;font-weight:600;min-height:34px;margin:12px auto}
+#switchUser svg:last-child{margin-left:auto}
+[data-status]{--presence:#43a56b}
+[data-status=idle]{--presence:#f0b232}
+[data-status=dnd]{--presence:#f23f43}
+[data-status=invisible],[data-status=offline]{--presence:#80848e}
+#account button[data-status]:before{content:"";display:block;width:12px;height:12px;background:var(--presence);border-radius:50%}
+#self{position:relative;min-width:0}
+#self strong,#self small{display:block;text-align:left;line-height:17px}
+#self:after,#portrait:after,.person:after{background:var(--presence);content:"";position:absolute;width:11px;height:11px;border-radius:50%;border:2px solid var(--card)}
+#portrait:after{right:4px;bottom:4px;width:18px;height:18px;border-width:4px;border-color:var(--bg)}
+#self:after{left:31px;bottom:0}
+@media(min-width:701px){
+ body{background:var(--bg)}
+ body:has(#directory[hidden]) main{overflow:visible;min-width:0}
+ main>header{border-top:1px solid var(--line);box-sizing:border-box}
+ #profiles{border-right:1px solid var(--line)}
+ main>header{border-radius:0 12px 0 0;border-right:1px solid var(--line)}
+ #find{margin-right:0}
+ #feed{min-height:0}
+ #goal{margin-top:11px}
+}

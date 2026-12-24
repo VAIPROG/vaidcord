@@ -18,7 +18,7 @@ with MockCord. Python
 enforces a coverage floor of 92.5%. Go combines unit and integration profiles
 for the SDK package with the voice tag enabled. Bun counts covered lines across
 the LCOV report. Both require 90%. Rust combines all-feature tests with
-loopback fixtures and examples using cargo-llvm-cov and requires 85% line coverage.
+loopback fixtures and examples using cargo-llvm-cov and requires 90% line coverage.
 
 ## Try the same behavior in all four SDKs
 

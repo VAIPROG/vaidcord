@@ -32,7 +32,7 @@ struct Room {
     controls: Arc<Mutex<control::Controls>>,
     bus: broadcast::Sender<Option<Value>>,
     messages: Arc<Mutex<workspace::Channels>>,
-    audio: broadcast::Sender<(u64, u64, axum::body::Bytes)>,
+    audio: Arc<Mutex<std::collections::HashMap<u64,broadcast::Sender<(u64,axum::body::Bytes)>>>>,
 }
 
 type Failure = (StatusCode, Json<Value>);
@@ -299,25 +299,27 @@ async fn pin(
 async fn voice(mut ws: WebSocket, room: Room, channel: u64) {
     static PEER: AtomicU64 = AtomicU64::new(1);
     let peer = PEER.fetch_add(1, Ordering::Relaxed);
-    let mut frames = room.audio.subscribe();
+    let mut frames = room.audio.lock().unwrap().entry(channel).or_insert_with(||broadcast::channel(32).0).subscribe();
     loop {
         tokio::select! {
             incoming = ws.recv() => match incoming {
                 Some(Ok(Message::Binary(bytes))) if bytes.len() == 1920 => {
-                    let _ = room.audio.send((channel,peer,bytes));
+                    if let Some(tx)=room.audio.lock().unwrap().get(&channel){let _=tx.send((peer,bytes));}
                 }
                 Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
                 _ => break,
             },
             frame = frames.recv() => match frame {
-                Ok((id,sender, bytes)) if id==channel && sender != peer => {
-                    if ws.send(Message::Binary(bytes)).await.is_err() { break; }
+                Ok((sender, bytes)) if sender != peer => {
+                    if !matches!(tokio::time::timeout(std::time::Duration::from_millis(500),ws.send(Message::Binary(bytes))).await,Ok(Ok(()))) { break; }
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
                 _ => {}
             }
         }
     }
+    drop(frames);
+    room.audio.lock().unwrap().retain(|_,tx|tx.receiver_count()>0);
 }
 
 #[tokio::main]
@@ -331,11 +333,16 @@ async fn main() {
     let room = Room {
         fixtures: Default::default(),
         messages: Arc::new(Mutex::new(workspace::initial())),
-        audio: broadcast::channel(32).0,
+        audio: Default::default(),
         controls: Default::default(),
         bus: broadcast::channel(128).0,
     };
     let app = Router::new()
+        .route("/api/v10/guilds/{id}/roles",get(fixtures::roles).post(fixtures::roles))
+        .route("/api/v10/guilds/{id}/roles/{role}",get(fixtures::role).patch(fixtures::role).delete(fixtures::role))
+        .route("/api/v10/guilds/{id}/members",get(fixtures::members))
+        .route("/api/v10/guilds/{id}/members/{user}/roles/{role}",axum::routing::put(fixtures::assign).delete(fixtures::assign))
+        .route("/api/v10/guilds/{id}/members/{user}",get(fixtures::member))
         .route("/api/v10/mock/guilds",post(fixtures::create).get(fixtures::list))
         .route("/api/v10/users/@me/guilds",get(fixtures::list))
         .route("/api/v10/mock/guilds/{id}/boosts",axum::routing::put(fixtures::boost))

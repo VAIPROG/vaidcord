@@ -21,10 +21,11 @@ impl Room {
     pub fn profile(&self, id: &str) -> Value {
         let mut user = self.local_profile(id);
         user.as_object_mut().unwrap().remove("bio");
+        user.as_object_mut().unwrap().remove("status");
         user
     }
 
-    fn local_profile(&self, id: &str) -> Value {
+    pub(super) fn local_profile(&self, id: &str) -> Value {
         self.controls.lock().unwrap().profiles.get(id).cloned().unwrap_or_else(||json!({
             "id":id,"username":if id=="1" {"VIA"} else {"Guest"},"bot":id=="1","avatar":null,"global_name":null,"discriminator":"0"
         }))
@@ -103,6 +104,20 @@ pub async fn update(
         return Err(invalid());
     }
     let mut user = room.local_profile(&id);
+    let guild = body
+        .get("guild_id")
+        .map_or(Some("999"), Value::as_str)
+        .ok_or_else(invalid)?;
+    if let Some(status) = body.get("status") {
+        if !matches!(
+            status.as_str(),
+            Some("online" | "idle" | "dnd" | "invisible" | "offline")
+        ) || !fixtures::exists(&room, guild)
+        {
+            return Err(invalid());
+        }
+        user["status"] = status.clone();
+    }
     for (field, limit) in [("global_name", 32), ("bio", 190)] {
         if let Some(raw) = body.get(field) {
             let text = if raw.is_null() {
@@ -168,6 +183,7 @@ pub async fn update(
     drop(c);
     let local = user.clone();
     user.as_object_mut().unwrap().remove("bio");
+    user.as_object_mut().unwrap().remove("status");
     for channel in room.messages.lock().unwrap().values_mut() {
         for msg in channel
             .history
@@ -181,6 +197,14 @@ pub async fn update(
         room.emit("USER_UPDATE", user.clone());
     } else {
         room.record("USER_PROFILE", user.clone());
+    }
+    if let Some(status) = body.get("status") {
+        let public = if status == "invisible" {
+            json!("offline")
+        } else {
+            status.clone()
+        };
+        room.emit("PRESENCE_UPDATE",json!({"guild_id":guild,"user":{"id":id},"status":public,"activities":[],"client_status":{}}));
     }
     Ok(Json(local))
 }

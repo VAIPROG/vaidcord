@@ -23,4 +23,4 @@ for demo in combine_command_filters trace_middleware preview_embed preview_rest_
   "${run[@]}" --example "$demo"
 done
 cargo llvm-cov report --lcov --output-path lcov.info
-cargo llvm-cov report --summary-only --fail-under-lines 85
+cargo llvm-cov report --summary-only --fail-under-lines 90

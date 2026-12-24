@@ -30,6 +30,19 @@ def rust():
         values = ",".join(args[t] for t in re.findall(r": ([^,\n]+)", params))
         tests.append(f'denied!({method}({values}), "{verb} {path(url)}");')
     assert len(tests) >= 199
+    # The handwritten helpers also have to return Discord's error code
+    # before attempting to decode their strongly typed success bodies.
+    client = (sdk / "src/client.rs").read_text()
+    args.update({"impl std::fmt::Display": "42", "u8": "10", "u16": "10", "u32": "0",
+                 "&MessagePayload": '&vaidcord::MessagePayload::text("test")',
+                 "&InteractionResponse": "&vaidcord::InteractionResponse::deferred()",
+                 "crate::ReactionQuery": "vaidcord::ReactionQuery::default()",
+                 "&[&str]": '&["test"]', "&[u64]": "&[42]", "&[Value]": "&[]", "bool": "false"})
+    for method, params in re.findall(r"pub async fn (\w+)\((.*?)\) ->", client, re.S):
+        values = ",".join(args[t] for t in re.findall(r": ([^,\n]+)", params))
+        if method == "get_guild_widget_png":
+            values = '42,"shield"'
+        tests.append(f'denied!({method}({values}), "{method}");')
     with (sdk / "tests/permission_matrix.rs").open("w") as out:
         out.write('''use tokio::{io::{AsyncReadExt,AsyncWriteExt},net::TcpListener};
 use vaidcord::{Client, Config, Error, resources::*};
@@ -51,7 +64,11 @@ macro_rules! denied {
         }
         let text=String::from_utf8_lossy(&bytes);
         let first=text.lines().next().unwrap().split(" HTTP/").next().unwrap();
-        assert_eq!(first.split('?').next().unwrap(),$route);
+        if $route.contains(' '){
+            assert_eq!(first.split('?').next().unwrap(),$route);
+        }else{
+            assert!(first.contains(" /api/v10/"),$route);
+        }
         let body=r#"{"code":50013,"message":"Missing Permissions"}"#;
         stream.write_all(format!("HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",body.len(),body).as_bytes()).await.unwrap();
     };

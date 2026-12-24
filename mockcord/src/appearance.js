@@ -192,3 +192,37 @@ function initAppearance() {
     finally { controls.forEach(el => el.disabled = false) }
   }
 }
+
+function discordText(target, text, users, roles, depth=0) {
+  if(depth>5){target.append(text);return}
+  const tokens=/(```[\s\S]*?```|`[^`\n]+`|\*\*[^*]+\*\*|~~[^~]+~~|__[^_]+__|\*[^*]+\*|\|\|[^|]+\|\||<@[!&]?\d+>|<#\d+>|<t:\d{1,11}(?::[tTdDfFR])?>|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|^(?:#{1,3} |>>>? |>|-# |[-*] |\d+\. )[^\n]*)/gm
+  for(const part of text.split(tokens)){
+    if(!part)continue
+    let el
+    const block=part.match(/^(#{1,3} |>>>? |>|-# |[-*] |\d+\. )(.*)$/)
+    if(part.startsWith('```')&&part.endsWith('```'))el=node('pre',part.slice(3,-3).replace(/^\w*\n/,''))
+    else if(block){
+      const marker=block[1]
+      el=node(marker.startsWith('#')?'h'+(marker.length-1):marker.startsWith('>')?'blockquote':marker==='-# '?'small':'span',/^[*-] /.test(marker)?'• ':/^\d/.test(marker)?marker:'')
+      discordText(el,block[2],users,roles,depth+1)
+    }else if(/^<[@#][!&]?\d+>$/.test(part)){
+      const id=part.match(/\d+/)[0], user=users.find(u=>u.id===id)
+      el=node('mark',part[1]==='#'?'#'+(document.querySelector('[data-channel="'+id+'"]')?.textContent.trim()||id):'@'+(part[2]==='&'?roles.find(r=>r.id===id)?.name||id:user?.global_name||user?.username||id))
+    }else if(/^<t:\d{1,11}(:[tTdDfFR])?>$/.test(part)){
+      const date=new Date(Number(part.split(':')[1].replace('>',''))*1000)
+      el=node('time',date.toLocaleString())
+    }else if(/^\[[^\]]+\]\(https?:\/\/[^\s)]+\)$/.test(part)){
+      el=node('a',part.slice(1,part.indexOf(']')))
+      el.href=part.slice(part.indexOf('](')+2,-1);el.target='_blank';el.rel='noopener noreferrer'
+    }else{
+      const pair=['**','~~','__','||','`','*'].find(x=>part.length>2*x.length&&part.startsWith(x)&&part.endsWith(x))
+      if(!pair){target.append(part);continue}
+      el=node(({'**':'strong','~~':'s','__':'u','||':'button','`':'code','*':'em'})[pair],'')
+      const inner=part.slice(pair.length,-pair.length)
+      if(pair==='`')el.textContent=inner
+      else discordText(el,inner,users,roles,depth+1)
+      if(pair==='||'){el.className='spoiler';el.onclick=()=>el.classList.toggle('shown')}
+    }
+    target.append(el)
+  }
+}

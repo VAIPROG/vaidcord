@@ -16,9 +16,16 @@ pub(crate) async fn connect(
     if !url.starts_with("wss://") {
         return Ok(connect_async(url).await?.0);
     }
+    via_proxy(url, &proxy).await
+}
+
+async fn via_proxy(
+    url: String,
+    proxy: &str,
+) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>, Error> {
     let invalid =
         || Error::Other("VAIDCORD_WS_PROXY must be an HTTP proxy without credentials".into());
-    let proxy = Url::parse(&proxy).map_err(|_| invalid())?;
+    let proxy = Url::parse(proxy).map_err(|_| invalid())?;
     if proxy.scheme() != "http" || !proxy.username().is_empty() || proxy.password().is_some() {
         return Err(invalid());
     }
@@ -45,8 +52,56 @@ pub(crate) async fn connect(
         }
         response.push(stream.read_u8().await.map_err(io)?);
     }
-    if !matches!(response.split(|b| *b == b' ').nth(1), Some(b"200")) {
+    let mut status = response
+        .split(|b| *b == b'\r')
+        .next()
+        .unwrap_or_default()
+        .split(|b| *b == b' ');
+    if !matches!(status.next(), Some(b"HTTP/1.0" | b"HTTP/1.1")) || status.next() != Some(b"200") {
         return Err(Error::Other("gateway proxy rejected CONNECT".into()));
     }
     Ok(client_async_tls(url, stream).await?.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn connect_rejects_untrusted_responses_and_credentials() {
+        let endpoint = "wss://gateway.invalid:8443/path?secret=fixture";
+        for proxy in [
+            "broken",
+            "http://user:secret@localhost",
+            "https://localhost",
+        ] {
+            let err = via_proxy(endpoint.into(), proxy).await.unwrap_err();
+            assert!(!err.to_string().contains("secret"));
+        }
+        for response in [
+            b"HTTP/1.1 407 Denied\r\n\r\n".to_vec(),
+            b"INVALID 200 OK\r\n\r\n".to_vec(),
+            vec![b'X'; 16385],
+            b"HTTP/1.1 200 OK\r\n\r\n".to_vec(),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let proxy = format!("http://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut head = vec![];
+                while !head.ends_with(b"\r\n\r\n") {
+                    head.push(stream.read_u8().await.unwrap())
+                }
+                assert_eq!(
+                    head,
+                    b"CONNECT gateway.invalid:8443 HTTP/1.1\r\nHost: gateway.invalid:8443\r\n\r\n"
+                );
+                stream.write_all(&response).await.unwrap();
+            });
+            // A successful tunnel still has to authenticate the TLS peer.
+            assert!(via_proxy(endpoint.into(), &proxy).await.is_err());
+            server.await.unwrap();
+        }
+    }
 }
