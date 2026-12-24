@@ -232,7 +232,7 @@ jobs:
           MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
           export VAIDCORD_GO_COVER="$RUNNER_TEMP/go-scenarios"
           mkdir -p "$VAIDCORD_GO_COVER"
-          (cd ../vaidcord-go && MOCKCORD_MANAGED_BIN=../mockcord/target/debug/mockcord go test -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/base.cover" .)
+          (cd ../vaidcord-go && MOCKCORD_MANAGED_BIN=../mockcord/target/debug/mockcord go test -count=1 -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/base.cover" .)
           uv run --no-sync python ../mockcord/tests/webhooks.py
           uv run --no-sync python ../mockcord/tests/extended.py
           uv run --no-sync python ../mockcord/tests/socks.py
@@ -259,8 +259,8 @@ jobs:
           (cd ../vaidcord-go && go run ./examples/launch-a-room && go run ./examples/inspect-stage)
           (cd ../vaidcord-rust && for demo in status_board mod_desk bot_club preview_rest_request host_a_party edit_and_delete_message inspect_stage page_reaction_voters; do cargo run --locked --example "$demo"; done)
           export VAIDCORD_GO_COVER="$RUNNER_TEMP/go-scenarios"
-          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/local.cover" -run '^TestMock' .)
-          (cd ../vaidcord-go && go test -tags voice -p 1 -covermode=atomic -coverpkg=github.com/VAIPROG/vaidcord/vaidcord-go -coverprofile="$VAIDCORD_GO_COVER/examples.cover" ./examples/{status-board,mod-desk,bot-club,launch-a-room,inspect-stage})
+          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -count=1 -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/local.cover" -run '^TestMock' .)
+          (cd ../vaidcord-go && go test -count=1 -tags voice -p 1 -covermode=atomic -coverpkg=github.com/VAIPROG/vaidcord/vaidcord-go -coverprofile="$VAIDCORD_GO_COVER/examples.cover" ./examples/{status-board,mod-desk,bot-club,launch-a-room,inspect-stage})
           python3 ../.github/scripts/coverage-floor.py "$VAIDCORD_GO_COVER"
           (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
           python3 ../mockcord/tests/fixtures.py

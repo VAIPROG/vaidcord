@@ -10,7 +10,7 @@ def instrument(sdk, cmd, suite):
         mode = ["run"] if cmd[1] == "run" else []
         return ["cargo", "llvm-cov", *mode, "--no-report", "--all-features", *cmd[2:]]
     if sdk == "go" and (dest := os.getenv("VAIDCORD_GO_COVER")):
-        flags = ["-tags=voice", "-covermode=atomic", "-coverpkg=github.com/VAIPROG/vaidcord/vaidcord-go",
+        flags = ["-count=1", "-tags=voice", "-covermode=atomic", "-coverpkg=github.com/VAIPROG/vaidcord/vaidcord-go",
                  f"-coverprofile={dest}/{suite}.cover"]
         return ["go", "test", *flags, *cmd[2:]]
     return cmd

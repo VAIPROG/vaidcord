@@ -18,8 +18,8 @@ pid=$!
 trap 'kill "$pid"' EXIT
 curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
 MOCKCORD_TEST=1 cargo llvm-cov --locked --all-features --no-report --test scenario --test identity
-for demo in status_board mod_desk bot_club edit_and_delete_message inspect_stage page_reaction_voters host_a_party; do
+for demo in combine_command_filters trace_middleware preview_embed preview_rest_request build_message_card replay_gateway_events route_emoji_votes route_start_command status_board mod_desk bot_club edit_and_delete_message inspect_stage page_reaction_voters host_a_party; do
   "${run[@]}" --example "$demo"
 done
 cargo llvm-cov report --lcov --output-path lcov.info
-cargo llvm-cov report --summary-only
+cargo llvm-cov report --summary-only --fail-under-lines 85
