@@ -213,7 +213,7 @@ jobs:
       - name: Check the radio worker from Rust, Go and Bun
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y libopus-dev
+          sudo apt-get install -y libopus-dev ffmpeg
           cargo build --locked --manifest-path vaidcord-rust/Cargo.toml --features voice --bin vaidcord-radio
           bash .github/scripts/test-radio.sh
       - run: bash .github/scripts/test-managed.sh
