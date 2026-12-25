@@ -4,6 +4,8 @@
 
 # VaidCord Go
 
+[![go](https://img.shields.io/badge/Go-1.26.12%2B-007d9c?logo=go&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+
 The Go SDK for VaidCord. Single package `vaidcord`, two external
 dependencies (`gorilla/websocket`, `golang.org/x/crypto`).
 

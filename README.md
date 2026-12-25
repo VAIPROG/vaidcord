@@ -8,25 +8,16 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/VAIPROG/vaidcord/vaidcord-go.svg)](https://pkg.go.dev/github.com/VAIPROG/vaidcord/vaidcord-go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Build Discord bots with Python, Rust, Go or TypeScript on Bun. This checkout targets
-**1.0.0**. Try a command locally before setting up a Discord application.
+[![SDK quality](https://github.com/VAIPROG/vaidcord/actions/workflows/quality.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/quality.yml)
+[![MockCord builds](https://github.com/VAIPROG/vaidcord/actions/workflows/mockcord-binaries.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/mockcord-binaries.yml)
+[![TypeScript on Bun](https://img.shields.io/badge/TypeScript-Bun%201.4.4%2B-3178c6?logo=typescript&logoColor=white)](vaidcord-ts/README.md)
+[![npm staging](https://github.com/VAIPROG/vaidcord/actions/workflows/publish-npm.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/publish-npm.yml)
 
-[Update a status message in all four SDKs](docs/examples.md#update-a-status-message)
+Build Discord bots in **Python**, **Rust**, **Go** or **TypeScript on Bun**.
+Run them against MockCord to inspect events, switch users and test reconnects
+before you give a bot access to your server.
 
-## Your first echo
-
-Install Rust and uv, then run these commands from the repository root.
-
-```sh
-cargo install --locked --path mockcord
-cd vaidcord-py
-uv run --locked python examples/Your_First_ECHO_bot.py
-```
-
-The bot receives `!echo hello`, checks its own reply and prints `hello`.
-[Try Mod Desk, Bot Club or a two-bot test](docs/examples.md) · [Open the browser chat](docs/local.md)
-
-![MockCord local chat with channels and bot profiles](docs/assets/mockcord.png)
+**1.0.0 RC1** · [Release notes](https://github.com/VAIPROG/vaidcord/releases) · [Match SDK methods](docs/sdk.md) · [Format a checklist](docs/sdk.md#format-a-checklist)
 
 ## Choose an SDK
 
@@ -36,6 +27,27 @@ The bot receives `!echo hello`, checks its own reply and prints `hello`.
 | [Rust](vaidcord-rust/README.md) | [Routers, events and calls](vaidcord-rust/examples) | Gateway and full-duplex DAVE with the voice feature |
 | [Go](vaidcord-go/README.md) | [Modules and transport](vaidcord-go/examples) | Gateway, optional RTP helpers and DAVE playback and listening via the Rust worker. |
 | [TypeScript](vaidcord-ts/README.md) | [Bun 1.4.4+ examples](vaidcord-ts/examples) | REST, JSON Gateway v10, MockCord and DAVE playback and listening via the Rust worker. |
+
+## Try a button without a Discord token
+
+From the repository root, start the local server with Rust stable.
+
+```sh
+cargo run --locked --manifest-path mockcord/Cargo.toml
+```
+
+Open [MockCord](http://127.0.0.1:18081), then run one example in another terminal.
+
+| SDK | Command | What to look for |
+|---|---|---|
+| [Python](vaidcord-py/README.md) | `(cd vaidcord-py && uv run --locked python examples/confirm_a_seat.py)` | A simulated guest confirms in #general. |
+| [Rust](vaidcord-rust/README.md) | `(cd vaidcord-rust && cargo run --locked --example confirm_a_seat)` | In #scenarios, Luna confirms and the bot replies. |
+| [Go](vaidcord-go/README.md) | `(cd vaidcord-go && go run ./examples/confirm-a-seat)` | A confirmation in #scenarios and a final message in #general. |
+| [TypeScript](vaidcord-ts/README.md) | `bun vaidcord-ts/examples/confirm_a_seat.ts` | Click Confirm or Cancel in #general within one minute. |
+
+[Update a status message](docs/examples.md#update-a-status-message) · [Build a moderation bot](docs/examples.md) · [Test audio](docs/voice.md)
+
+![MockCord local chat with channels and bot profiles](docs/assets/mockcord.png)
 
 ## Documentation
 

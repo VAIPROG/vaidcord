@@ -4,6 +4,8 @@
 
 # VaidCord Python SDK (`vaidcord`)
 
+[![python](https://img.shields.io/badge/Python-3.12%2B-3775A9?logo=python&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+
 Use VaidCord to build a Discord bot in Python 3.12 or later. Register handlers
 on a router and test them against the local mock server without a Discord account.
 

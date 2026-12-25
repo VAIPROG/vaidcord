@@ -4,10 +4,11 @@
 
 # VaidCord Rust
 
-Rust SDK for VaidCord. Status: **preparing 1.0.0** — the core layers described in
-`UNITED.md` are implemented: gateway, bot facade, router + middleware +
-dispatcher, rate-limited REST client, typed models, and voice transport
-foundations that are wire-compatible with the Python SDK.
+[![rust](https://img.shields.io/badge/Rust-edition%202024-a34b26?logo=rust&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+
+Build a bot with the Gateway, typed models, REST client and middleware.
+Enable `voice` for playback and listening. [Test a call locally](../docs/voice.md)
+or [compare the four SDKs](../docs/sdk.md).
 
 ## Reactions
 

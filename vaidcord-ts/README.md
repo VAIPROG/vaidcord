@@ -4,8 +4,10 @@
 
 # TypeScript on Bun
 
-Use Bun 1.4.4 or later. After publication install 1.0.0 with `bun add vaidcord@1.0.0`.
-The SDK also runs directly from this checkout.
+[![typescript](https://img.shields.io/badge/TypeScript-Bun%201.4.4%2B-3178c6?logo=typescript&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+
+Use Bun 1.4.4 or later. Once RC1 is public on npm, install it with `bun add vaidcord@1.0.0-rc.1`.
+To try it from source, run `bun install --frozen-lockfile` in `vaidcord-ts` and follow the [button walkthrough](../docs/README.md#send-a-message-and-click-a-button).
 It includes REST, JSON Gateway v10 and local test helpers. [DAVE radio playback](../docs/voice.md#play-radio-in-multiple-guilds) uses the shared Rust worker.
 
 ## Receive a message

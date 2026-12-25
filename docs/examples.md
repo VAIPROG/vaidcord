@@ -4,7 +4,7 @@
 
 # Pick a bot to build
 
-Use the checkout for 1.0.0. Start in the repository root with a current Rust toolchain.
+Use the checkout for 1.0.0 RC1. Start in the repository root with a current Rust toolchain.
 For Python install uv and Python 3.12+. The other clients use Cargo, Go 1.26.12+ or Bun 1.4.4+.
 
 ## Update a status message
