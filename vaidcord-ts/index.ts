@@ -623,3 +623,23 @@ export function snowflakeTimeMs(id: string | bigint): number {
   if (value < 0n || value > 0xffffffffffffffffn) throw new RangeError("Snowflake out of range");
   return Number(value >> 22n) + 1420070400000;
 }
+
+export function heading(text: string): string {
+  return "# " + text;
+}
+
+export function subheading(text: string): string {
+  return "## " + text;
+}
+
+export function subtext(text: string): string {
+  return "-# " + text;
+}
+
+export function bullets(...items: string[]): string {
+  return items.map((item) => "- " + item).join("\n");
+}
+
+export function numbered(...items: string[]): string {
+  return items.map((item, i) => (i + 1) + ". " + item).join("\n");
+}

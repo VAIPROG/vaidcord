@@ -1,6 +1,6 @@
 {
   "name": "vaidcord",
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "description": "Discord REST and Gateway SDK for Bun with middleware, forms and MockCord helpers",
   "license": "MIT",
   "repository": {

@@ -1,3 +1,32 @@
+pub fn heading(text: &str) -> String {
+    format!("# {text}")
+}
+
+pub fn subheading(text: &str) -> String {
+    format!("## {text}")
+}
+
+pub fn subtext(text: &str) -> String {
+    format!("-# {text}")
+}
+
+pub fn bullets(items: &[&str]) -> String {
+    items
+        .iter()
+        .map(|item| format!("- {item}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+pub fn numbered(items: &[&str]) -> String {
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, item)| format!("{}. {item}", i + 1))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub fn escape_markdown(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for char in text.chars() {

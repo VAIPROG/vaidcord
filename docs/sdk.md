@@ -356,3 +356,36 @@ and Rust. Use strings in Go and TypeScript.
 A forum can have up to 20 tags. Apply up to five per post. The opening
 message disables mention notifications, even if a demo contains `@everyone`.
 Use the returned thread ID for replies.
+
+## Format a checklist
+
+Pass one line per item. Each example builds the same Discord message. The helpers
+preserve inline Markdown, so escape untrusted text before formatting it.
+
+```python
+from vaidcord.formatting import Formatter as F
+
+content = "\n".join([F.heading("Sound check"), F.numbered("Join", "Listen"), F.subtext("30 seconds")])
+```
+
+```rust
+use vaidcord::{heading, numbered, subtext};
+
+let content = [heading("Sound check"), numbered(&["Join", "Listen"]), subtext("30 seconds")].join("\n");
+```
+
+```go
+// Import strings and github.com/VAIPROG/vaidcord/vaidcord-go.
+content := strings.Join([]string{
+    vaidcord.Heading("Sound check"), vaidcord.Numbered("Join", "Listen"), vaidcord.Subtext("30 seconds"),
+}, "\n")
+```
+
+```ts
+import { heading, numbered, subtext } from "vaidcord";
+
+const content = [heading("Sound check"), numbered("Join", "Listen"), subtext("30 seconds")].join("\n");
+```
+
+Use `subheading` for a smaller heading and `bullets` when order doesn't matter.
+Go exports them as `Subheading` and `Bullets`. Empty lists return an empty string.

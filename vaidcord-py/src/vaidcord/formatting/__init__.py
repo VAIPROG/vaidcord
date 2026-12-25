@@ -89,6 +89,26 @@ class Formatter:
     )
 
     @staticmethod
+    def heading(text: str) -> str:
+        return f"# {text}"
+
+    @staticmethod
+    def subheading(text: str) -> str:
+        return f"## {text}"
+
+    @staticmethod
+    def subtext(text: str) -> str:
+        return f"-# {text}"
+
+    @staticmethod
+    def bullets(*items: str) -> str:
+        return "\n".join(f"- {item}" for item in items)
+
+    @staticmethod
+    def numbered(*items: str) -> str:
+        return "\n".join(f"{i}. {item}" for i, item in enumerate(items, 1))
+
+    @staticmethod
     def bold(text: str) -> str:
         """Make text bold."""
         return f"**{text}**"
