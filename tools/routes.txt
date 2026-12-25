@@ -110,3 +110,72 @@ search_guild_members GET /guilds/{guild_id}/members/search - list query:str! lim
 get_thread_member GET /channels/{channel_id}/thread-members/{user_id} - object with_member:bool
 list_thread_members GET /channels/{channel_id}/thread-members - list with_member:bool after:id limit:uint
 get_scheduled_event_users GET /guilds/{guild_id}/scheduled-events/{event_id}/users - list limit:uint with_member:bool before:id after:id
+get_application GET /applications/{application_id} - object
+update_application PATCH /applications/{application_id} body object
+get_channel_member_permissions GET /channels/{channel_id}/permissions/member/{user_id} - object implicit:bool
+get_channel_role_permissions GET /channels/{channel_id}/permissions/role/{role_id} - object implicit:bool
+update_voice_channel_status PUT /channels/{channel_id}/voice-status body empty
+get_gateway GET /gateway - object
+get_bot_gateway GET /gateway/bot - object
+create_guild_channel POST /guilds/{guild_id}/channels body object
+update_guild_incident_actions PUT /guilds/{guild_id}/incident-actions body object
+list_guild_invites GET /guilds/{guild_id}/invites - list
+get_guild_member_permissions GET /guilds/{guild_id}/permissions/member/{user_id} - object
+get_guild_role_permissions GET /guilds/{guild_id}/permissions/role/{role_id} - object
+get_guild_join_requests GET /guilds/{guild_id}/requests - object status:str limit:uint before:id after:id
+action_guild_join_request PATCH /guilds/{guild_id}/requests/{request_id} body object
+guild_role_member_counts GET /guilds/{guild_id}/roles/member-counts - object
+create_scheduled_event_exception POST /guilds/{guild_id}/scheduled-events/{event_id}/exceptions body object
+delete_scheduled_event_exception DELETE /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id} - empty
+update_scheduled_event_exception PATCH /guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id} body object
+list_scheduled_event_exception_users GET /guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users - list with_member:bool limit:uint before:id after:id
+list_guild_templates GET /guilds/{guild_id}/templates - list
+create_guild_template POST /guilds/{guild_id}/templates body object
+create_or_join_lobby PUT /lobbies body object
+create_lobby POST /lobbies body object
+get_lobby GET /lobbies/{lobby_id} - object
+delete_lobby DELETE /lobbies/{lobby_id} - empty
+edit_lobby PATCH /lobbies/{lobby_id} body object
+edit_lobby_channel_link PATCH /lobbies/{lobby_id}/channel-linking body object
+leave_lobby DELETE /lobbies/{lobby_id}/members/@me - empty
+create_linked_lobby_guild_invite_for_self POST /lobbies/{lobby_id}/members/@me/invites - object
+add_lobby_member PUT /lobbies/{lobby_id}/members/{user_id} body object
+delete_lobby_member DELETE /lobbies/{lobby_id}/members/{user_id} - empty
+create_linked_lobby_guild_invite_for_user POST /lobbies/{lobby_id}/members/{user_id}/invites - object
+get_lobby_messages GET /lobbies/{lobby_id}/messages - list limit:uint
+create_lobby_message POST /lobbies/{lobby_id}/messages body object
+update_lobby_message_external_moderation_metadata PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata body empty
+get_guild_template GET /guilds/templates/{template_code} - object
+sync_guild_template PUT /guilds/{guild_id}/templates/{template_code} - object
+delete_guild_template DELETE /guilds/{guild_id}/templates/{template_code} - object
+update_guild_template PATCH /guilds/{guild_id}/templates/{template_code} body object
+fetch_invite GET /invites/{invite_code} - object with_counts:bool guild_scheduled_event_id:id target_channel_id:id target_message_id:id
+delete_invite DELETE /invites/{invite_code} - object
+bulk_add_invite_target_users POST /invites/{invite_code}/target-users/bulk-add body empty
+bulk_remove_invite_target_users POST /invites/{invite_code}/target-users/bulk-delete body empty
+get_invite_target_users_job_status GET /invites/{invite_code}/target-users/job-status - object
+add_invite_target_user PUT /invites/{invite_code}/target-users/{user_id} - empty
+remove_invite_target_user DELETE /invites/{invite_code}/target-users/{user_id} - empty
+search_guild_messages GET /guilds/{guild_id}/messages/search - object sort_by:str sort_order:str content:str slop:uint author_id:ids author_type:strings mentions:ids mentions_role_id:ids replied_to_user_id:ids replied_to_message_id:ids mention_everyone:bool min_id:id max_id:id limit:uint offset:uint has:strings link_hostname:strings embed_provider:strings embed_type:strings attachment_extension:strings attachment_filename:strings pinned:bool include_nsfw:bool channel_id:ids
+search_threads GET /channels/{channel_id}/threads/search - object name:str slop:uint min_id:id max_id:id tag:ids tag_setting:str archived:bool sort_by:str sort_order:str limit:uint offset:uint
+count_guild_scheduled_event_users GET /guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users/counts - object guild_scheduled_event_exception_ids:ids
+get_current_user_application_entitlements GET /users/@me/applications/{application_id}/entitlements - list sku_ids:ids exclude_consumed:bool
+get_public_keys GET /oauth2/keys - object
+get_activity_instance GET /applications/{application_id}/activity-instances/{instance_code} - object
+follow_news_channel POST /channels/{channel_id}/followers body object
+bulk_delete_messages POST /channels/{channel_id}/messages/bulk-delete body empty
+list_pins GET /channels/{channel_id}/pins - list
+unpin_message DELETE /channels/{channel_id}/pins/{message_id} - empty
+pin_message PUT /channels/{channel_id}/pins/{message_id} - empty
+get_poll_answer_voters GET /channels/{channel_id}/polls/{message_id}/answers/{answer_id} - object after:id limit:uint
+group_dm_remove_recipient DELETE /channels/{channel_id}/recipients/{user_id} - empty
+create_dm POST /users/@me/channels body object
+get_current_user_guilds GET /users/@me/guilds - list before:id after:id limit:uint with_counts:bool
+fetch_webhook GET /webhooks/{webhook_id} - object
+modify_webhook PATCH /webhooks/{webhook_id} body object
+delete_webhook_resource DELETE /webhooks/{webhook_id} - empty
+get_application_identity_profile GET /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile - object
+update_application_identity_profile PATCH /applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile body empty
+get_application_identities_by_user_id GET /users/{user_id}/application-identities/{application_id} - object
+get_application_identities_by_external_id GET /applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id} - object provider_id:str
+delete_application_identity POST /users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete body empty

@@ -20,6 +20,7 @@ import aiohttp
 from vaidcord._internal import EventParser, MessageService
 from vaidcord.api_client import APIClient
 from vaidcord.application import Application, ApplicationRoleConnectionMetadata
+from vaidcord.chat import Chat
 from vaidcord.commands import (
     ApplicationCommandType,
     CommandContext,
@@ -66,6 +67,7 @@ class GatewayIntent(IntFlag):
     GUILD_MEMBERS = 1 << 1
     GUILD_MODERATION = 1 << 2
     GUILD_EMOJIS_AND_STICKERS = 1 << 3
+    GUILD_EXPRESSIONS = GUILD_EMOJIS_AND_STICKERS
     GUILD_INTEGRATIONS = 1 << 4
     GUILD_WEBHOOKS = 1 << 5
     GUILD_INVITES = 1 << 6
@@ -85,6 +87,21 @@ class GatewayIntent(IntFlag):
     DIRECT_MESSAGE_POLLS = 1 << 25
 
     @classmethod
+    def select(cls, *flags: GatewayIntent | int) -> GatewayIntent:
+        result = cls(0)
+        for flag in flags:
+            result |= cls(flag)
+        return result
+
+    @classmethod
+    def text_commands(cls) -> GatewayIntent:
+        return cls.GUILDS | cls.GUILD_MESSAGES | cls.MESSAGE_CONTENT
+
+    @classmethod
+    def unprivileged(cls) -> GatewayIntent:
+        return cls(cls.all()) & ~(cls.GUILD_MEMBERS | cls.GUILD_PRESENCES | cls.MESSAGE_CONTENT)
+
+    @classmethod
     def default(cls) -> int:
         """Sensible default intents for common bot workloads."""
         return int(cls.GUILDS | cls.GUILD_MESSAGES | cls.DIRECT_MESSAGES | cls.GUILD_VOICE_STATES)
@@ -93,6 +110,9 @@ class GatewayIntent(IntFlag):
     def all(cls) -> int:
         """All currently documented intents."""
         return int(sum(intent.value for intent in cls))
+
+
+Intents = GatewayIntent
 
 
 @dataclass
@@ -811,6 +831,10 @@ class Bot(Router):
         self._state = BotState.STOPPED
         logger.info({"event": "bot.stopped"}, extra=self._log_extra())
 
+    def chat(self, channel_id: int) -> Chat:
+        """Bind the text channel once. Messages suppress mention notifications."""
+        return Chat(self, channel_id)
+
     async def send_message(
         self,
         channel_id: int,
@@ -943,7 +967,9 @@ class Bot(Router):
         return await self._messages.delete_message(channel_id, message_id)
     async def crosspost_message(self, channel_id: int, message_id: int) -> dict[str, Any]:
         return await self._messages.crosspost_message(channel_id, message_id)
-    async def add_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:
+    async def add_reaction(self, channel_id: int, message_id: int, emoji: str, *, burst: bool = False) -> dict[str, Any]:
+        if burst:
+            return await self._messages.add_reaction(channel_id, message_id, emoji, burst=True)
         return await self._messages.add_reaction(channel_id, message_id, emoji)
     async def delete_own_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:
         return await self._messages.delete_own_reaction(channel_id, message_id, emoji)
@@ -1247,9 +1273,13 @@ class Bot(Router):
             self._guilds[guild.id] = guild
         return guilds
 
-    async def get_current_user_guild_member(self, guild_id: int) -> dict[str, Any]:
+    async def get_current_user_guild_member(
+        self, guild_id: int, *, access_token: str | None = None
+    ) -> dict[str, Any]:
         """Get current user guild member object for a guild."""
-        return await self.api_client.get_current_user_guild_member(guild_id)
+        return await self.api_client.get_current_user_guild_member(
+            guild_id, access_token=access_token
+        )
 
     async def leave_guild(self, guild_id: int) -> dict[str, Any]:
         """Leave a guild as current user."""
@@ -1257,28 +1287,53 @@ class Bot(Router):
         self._guilds.pop(guild_id, None)
         return result
 
-    async def create_group_dm(self, access_tokens: list[str], nicks: dict[str, str]) -> Channel:
+    async def create_group_dm(
+        self, access_tokens: list[str], nicks: dict[str, str]
+    ) -> Channel:
         data = await self.api_client.create_group_dm(access_tokens, nicks)
         return self._parse_channel(data)
 
-    async def get_current_user_connections(self) -> list[dict[str, Any]]:
-        return await self.api_client.get_current_user_connections()
+    async def get_current_user_connections(
+        self, *, access_token: str | None = None
+    ) -> list[dict[str, Any]]:
+        return await self.api_client.get_current_user_connections(
+            access_token=access_token
+        )
 
-    async def get_current_user_application_role_connection(self, application_id: int) -> dict[str, Any]:
-        return await self.api_client.get_current_user_application_role_connection(application_id)
+    async def get_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str | None = None
+    ) -> dict[str, Any]:
+        return await self.api_client.get_current_user_application_role_connection(
+            application_id, access_token=access_token
+        )
 
     async def update_current_user_application_role_connection(
         self,
         application_id: int,
+        *,
+        access_token: str | None = None,
         **payload: Any,
     ) -> dict[str, Any]:
-        return await self.api_client.update_current_user_application_role_connection(application_id, payload)
+        return await self.api_client.update_current_user_application_role_connection(
+            application_id, payload, access_token=access_token
+        )
+
+    async def delete_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str
+    ) -> None:
+        await self.api_client.delete_current_user_application_role_connection(
+            application_id, access_token=access_token
+        )
 
     async def fetch_invite(self, invite_code: str, **params: Any) -> dict[str, Any]:
         return await self.api_client.fetch_invite(invite_code, **params)
 
     async def delete_invite(self, invite_code: str) -> dict[str, Any]:
         return await self.api_client.delete_invite(invite_code)
+
+    def webhook(self, webhook_id: int, token: str):
+        """Bind a token once for sends, edits and followups."""
+        return self.api_client.webhook(webhook_id, token)
 
     async def create_webhook(self, channel_id: int, **payload: Any) -> dict[str, Any]:
         return await self.api_client.create_webhook(channel_id, payload)

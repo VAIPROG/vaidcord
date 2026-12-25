@@ -690,3 +690,11 @@ func buildGatewayURL(base string, version string) (string, error) {
 	}
 	return parsed.String(), nil
 }
+
+// SetVoiceMuted changes self-mute. Pass the current deaf setting to preserve it.
+func (g *Gateway) SetVoiceMuted(guildID, channelID string, muted, deaf bool) error {
+	if !validID(guildID) || !validID(channelID) {
+		return errors.New("invalid voice target")
+	}
+	return g.UpdateVoiceState(guildID, channelID, muted, deaf)
+}

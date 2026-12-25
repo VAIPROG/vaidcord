@@ -1,0 +1,40 @@
+name: Improve documentation or examples
+description: Report a broken guide or request a runnable example.
+labels: ["DOCS"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome! Remove tokens, webhook URLs, private messages and recordings.
+        For a security problem, follow [SECURITY.md](https://github.com/VAIPROG/vaidcord/blob/main/SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected areas
+      multiple: true
+      options:
+        - Python
+        - Rust
+        - Go
+        - Gateway or REST
+        - Voice
+        - Mock server
+        - Generator
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details-0
+    attributes:
+      label: "Page or example"
+      description: "Link the guide, section or example."
+    validations:
+      required: true
+  - type: textarea
+    id: details-1
+    attributes:
+      label: "What would help?"
+      description: "Which step was unclear? Share the command, expected output or missing use case."
+    validations:
+      required: true

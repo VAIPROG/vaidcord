@@ -109,19 +109,19 @@ func TestFFmpegOpusSource(t *testing.T) {
 	if !ffmpegAvailable() {
 		t.Skip("ffmpeg not available")
 	}
-	toneWav := filepath.Join(t.TempDir(), "tone.wav")
+	silentWav := filepath.Join(t.TempDir(), "silent.wav")
 	generate := exec.Command(
 		"ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-		"-f", "lavfi", "-i", "sine=frequency=440:duration=0.5",
-		"-ac", "2", "-ar", "48000", toneWav,
+		"-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=0.5",
+		"-ac", "2", "-ar", "48000", silentWav,
 	)
 	if output, err := generate.CombinedOutput(); err != nil {
-		t.Fatalf("ffmpeg tone generation failed: %v (%s)", err, output)
+		t.Fatalf("ffmpeg silence fixture failed: %v (%s)", err, output)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	source, err := NewFFmpegOpusSource(ctx, toneWav)
+	source, err := NewFFmpegOpusSource(ctx, silentWav)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -24,6 +24,10 @@ _SENSITIVE_HEADERS = frozenset({
 
 _SENSITIVE_PAYLOAD_KEYS = frozenset({
     "token",
+    "access_token",
+    "refresh_token",
+    "external_auth_token",
+    "client_secret",
     "authorization",
     "password",
     "secret",

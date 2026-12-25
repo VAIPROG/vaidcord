@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MockCord · #general</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#414349;--soft:#b5bac1;--accent:#a9b2ff}
+body{margin:0;background:#313338;color:#f2f3f5;font:15px/1.4 "Inter","Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:72px 230px minmax(0,1fr) 310px;height:100dvh}
+button,input,select{font:inherit;color:inherit;border:0;border-radius:5px;padding:8px 10px;background:none;min-width:0}
+button{cursor:pointer}
+button:hover,summary:hover{background:#414349}
+button:disabled{opacity:.5;cursor:wait}
+svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+nav,aside,main,#panel{display:flex;flex-direction:column;min-height:0;min-width:0}
+nav{background:#1e1f22;align-items:center;gap:11px;padding:12px 0}
+nav img,nav button{width:48px;height:48px}
+nav button{display:grid;place-items:center;background:#313338;border-radius:50%;color:#47cb90}
+nav button:hover{background:#248359;color:white;border-radius:16px}
+nav hr{width:32px;margin:0;border:1px solid #35363c}
+nav:before{content:"";background:white;position:absolute;left:0;top:17px;width:4px;height:38px;border-radius:0 6px 6px 0}
+aside,#panel{background:#2b2d31}
+aside{overflow-y:auto}
+.room-picker{display:flex;gap:4px;margin:5px 8px;align-items:center}
+.room-picker select{flex:1;min-width:0;color:inherit;padding:7px;border:1px solid #ffffff18;border-radius:6px}
+.room-picker button{margin:0}
+header,footer,.person,.tools,aside button,form,dialog label{display:flex;align-items:center;gap:10px}
+header{height:50px;flex:none;padding:0 16px;box-shadow:0 1px 2px #10111580;font-weight:650;font-size:16px}
+header small{margin-left:auto}
+small,footer,h2,.tools{color:var(--soft);font-size:12px;font-weight:500}
+h2{font-weight:700;text-transform:uppercase;letter-spacing:.35px;margin:24px 14px 7px}
+aside button{margin:1px 8px;text-align:left;color:#b5bac1;font-weight:550;height:35px}
+aside button svg{color:#949ba4}
+.selected,.selected:hover{background:#41434a;color:white}
+footer{margin-top:auto;background:#232428;padding:7px 9px}
+footer button{margin:0;padding:2px 5px;flex:1;height:auto}
+footer strong{font-size:14px;color:white}
+#status{color:#60dba0}
+#feed{overflow:auto;padding:16px 18px;flex:1;display:flex;flex-direction:column}
+#intro{margin-top:auto;padding:36px 0 16px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(22px,2.6vw,31px);letter-spacing:-.8px;margin:10px 0 3px}
+p{margin:0;color:var(--soft)}
+#intro svg{width:66px;height:66px;background:#41434a;padding:13px;border-radius:50%}
+article{display:flex;align-items:start;gap:14px;margin:14px -18px 0;padding:3px 18px;overflow-wrap:anywhere}
+article:hover{background:#2e3035}
+article div{min-width:0}
+article p{color:#e0e1e5;white-space:pre-wrap}
+article b{color:#8be1c0;font-weight:600}
+article.bot b{color:#b6baff}
+article small{margin-left:8px}
+.badge{background:#5865f2;color:white;font-size:11px;font-weight:700;border-radius:3px;padding:1px 4px;vertical-align:2px}
+.avatar{display:grid;place-items:center;width:35px;height:35px;object-fit:cover;border-radius:50%;background:#89e3bd;color:#214235;font-weight:700;flex:none}
+article .avatar{width:41px;height:41px}
+code,pre{background:#1e1f22;border-radius:4px;padding:2px 5px}
+form{margin:0 16px 22px;padding:5px 10px;background:#383a40;border-radius:9px}
+form input{flex:1;font-size:16px}
+form button{display:grid;place-items:center;color:var(--accent)}
+#tone,#save{background:#5865f2;color:white}
+#warning,#problem{color:#ffabac;margin:0 16px 6px}
+#panel{border-left:1px solid #25262b}
+#panel header button{font-size:13px;padding:5px 8px;margin-left:auto;color:var(--soft)}
+#panel header{box-shadow:none;border-bottom:1px solid #212327}
+#panel header svg{color:#a6aafa}
+.tools{padding:10px 12px;gap:5px}
+.tools button,select,dialog input{background:#1e1f22}
+.tools button:hover{background:#454750}
+.tools select{flex:1}
+#log{overflow:auto;flex:1;padding:0 10px;min-height:72px}
+details{border-bottom:1px solid #3b3d42}
+summary{list-style:none;padding:10px 6px;display:flex;gap:8px;align-items:center;font:12px/1.4 monospace;cursor:pointer;color:#dddfe4}
+summary:before{content:"";width:7px;height:7px;background:#91a2ff;border-radius:50%;flex:none}
+summary.good:before{background:#63d8a1}
+summary.bad:before{background:#f58689}
+summary small{margin-left:auto;font-size:11px}
+pre{padding:10px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+#profiles{border-top:1px solid var(--line);max-height:34%;overflow:auto;padding:0 9px 12px}
+#profiles h2{margin:14px 8px 6px}
+.person{width:100%;padding:6px 8px;overflow-wrap:anywhere;text-align:left}
+.person small{margin-left:auto;flex:none}
+#actions{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:6px;font-size:12px;flex-wrap:wrap}
+#actions button{border:1px solid #54565f;padding:6px 8px}
+#drop{color:#ffaaaa}
+#actions output{width:100%;color:#c4c6cd}
+dialog{width:min(390px,94vw);border:1px solid #4a4c53;border-radius:12px;background:#313338;padding:22px}
+dialog::backdrop{background:#0009}
+dialog input{width:100%;margin:7px 0 14px}
+dialog h2{margin:0 0 16px}
+dialog .avatar{width:72px;height:72px;margin:0 auto 12px}
+
+@media(max-width:1080px){body{grid-template-columns:62px 192px minmax(0,1fr)}#panel{display:none;position:fixed;inset:0 0 0 auto;width:min(330px,100%);box-shadow:-8px 0 30px #0005}#panel.open{display:flex}#toggle{display:flex;margin-left:auto}}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}nav,aside header,aside h2,footer,main header small{display:none}aside{flex-direction:row;flex-wrap:wrap;padding:5px}aside button{font-size:13px;margin:0;padding:5px}article{gap:10px}}
+[hidden]{display:none!important}
+#log{font-size:13px;color:var(--soft)}
+#self strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:118px}
+
+#tabs{display:flex;padding:5px 10px 0;gap:12px;border-bottom:1px solid #1f2023}
+#tabs button{font-size:14px;color:var(--soft);border-radius:0}
+#tabs [aria-pressed=true]{color:white;border-bottom:2px solid var(--accent)}
+#scenario,.editing>.tools,.editing>#log,.editing>#actions,.editing>#profiles,.editing #pause{display:none}
+.editing #scenario{display:flex;flex-direction:column;min-height:0}
+#states,#report{font-size:13px;padding:0 12px 8px;color:var(--soft);overflow-wrap:anywhere}
+#states{max-height:18vh;overflow:auto;flex:none}
+#states div{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
+#scenario h2{margin:14px 12px 4px}
+#scenario .tools{border-top:1px solid var(--line)}
+#run{background:#5865f2;color:white;margin-left:auto;padding-inline:18px}
+#steps{overflow:auto;counter-reset:step;padding:0 12px 10px}
+#steps>div{display:grid;grid-template-columns:24px 1fr 30px 30px;gap:4px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+#steps>div:before{counter-increment:step;content:counter(step);font:bold 13px monospace;text-align:center}
+#steps .passed:before{content:'✓';color:#63d8a1}
+#steps .failed:before{content:'×';color:#f58689}
+#steps .working:before{color:#a9b2ff}
+#steps input,#steps select,#steps button{font-size:13px;padding:6px 8px}
+#steps input{grid-column:2/-1;background:#1e1f22}
+#steps .expected{font:12px monospace;color:#b6bdff}
+#guildSettings{overflow:hidden;white-space:nowrap;max-width:75%}
+#guildName{overflow:hidden;text-overflow:ellipsis}
+.messageTools{display:flex;gap:5px;margin-top:4px}
+.messageTools button,#cancelReply{font-size:13px;color:inherit;padding:3px 7px;border-radius:6px;background:var(--bg-3,#25262b)}
+.messageTools button:hover{outline:1px solid currentColor}
+#replyBar{margin:0 14px;padding:7px;background:#26272c;border-radius:8px}
+.quote{display:block;border-left:2px solid #838691;padding-left:8px;color:#b3b6bf;font-size:13px}
+</style>
+<link rel="stylesheet" href="/appearance.css">
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21v-2q0-5 7-5t7 5v2M20 8v6m-3-3h6"/></symbol>
+<symbol id="ph-house" viewBox="0 0 256 256"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></symbol><symbol id="ph-list-magnifying-glass" viewBox="0 0 256 256"><path d="M32,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H40A8,8,0,0,1,32,64Zm8,72h72a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16Zm88,48H40a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16Zm109.66,2.34L217.36,166A40,40,0,1,0,206,177.36l20.3,20.3a8,8,0,0,0,11.32-11.32Z"/></symbol><symbol id="ph-users" viewBox="0 0 256 256"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"/></symbol><symbol id="ph-users-three" viewBox="0 0 256 256"><path d="M64.12,147.8a4,4,0,0,1-4,4.2H16a8,8,0,0,1-7.8-6.17,8.35,8.35,0,0,1,1.62-6.93A67.79,67.79,0,0,1,37,117.51a40,40,0,1,1,66.46-35.8,3.94,3.94,0,0,1-2.27,4.18A64.08,64.08,0,0,0,64,144C64,145.28,64,146.54,64.12,147.8Zm182-8.91A67.76,67.76,0,0,0,219,117.51a40,40,0,1,0-66.46-35.8,3.94,3.94,0,0,0,2.27,4.18A64.08,64.08,0,0,1,192,144c0,1.28,0,2.54-.12,3.8a4,4,0,0,0,4,4.2H240a8,8,0,0,0,7.8-6.17A8.33,8.33,0,0,0,246.17,138.89Zm-89,43.18a48,48,0,1,0-58.37,0A72.13,72.13,0,0,0,65.07,212,8,8,0,0,0,72,224H184a8,8,0,0,0,6.93-12A72.15,72.15,0,0,0,157.19,182.07Z"/></symbol><symbol id="ph-user-plus" viewBox="0 0 256 256"><path d="M256,136a8,8,0,0,1-8,8H232v16a8,8,0,0,1-16,0V144H200a8,8,0,0,1,0-16h16V112a8,8,0,0,1,16,0v16h16A8,8,0,0,1,256,136ZM144,157.68a68,68,0,1,0-71.9,0c-20.65,6.76-39.23,19.39-54.17,37.17A8,8,0,0,0,24,208H192a8,8,0,0,0,6.13-13.15C183.18,177.07,164.6,164.44,144,157.68Z"/></symbol><symbol id="ph-gear-six" viewBox="0 0 256 256"><path d="M237.94,107.21a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></symbol><symbol id="ph-play-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm40.55,110.58-52,36A8,8,0,0,1,104,164V92a8,8,0,0,1,12.55-6.58l52,36a8,8,0,0,1,0,13.16Z"/></symbol><symbol id="ph-speaker-high" viewBox="0 0 256 256"><path d="M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z"/></symbol><symbol id="ph-pulse" viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm-8,96H188.64L159,188a8,8,0,0,1-6.95,4h-.46a8,8,0,0,1-6.89-4.84L103,89.92,79,132a8,8,0,0,1-7,4H48a8,8,0,0,1,0-16H67.36L97.05,68a8,8,0,0,1,14.3.82L153,166.08l24-42.05a8,8,0,0,1,6.95-4h24a8,8,0,0,1,0,16Z"/></symbol><symbol id="ph-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol><symbol id="ph-hash" viewBox="0 0 256 256"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"/></symbol><symbol id="ph-caret-down" viewBox="0 0 256 256"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></symbol><symbol id="ph-paper-plane-tilt" viewBox="0 0 256 256"><path d="M231.4,44.34s0,.1,0,.15l-58.2,191.94a15.88,15.88,0,0,1-14,11.51q-.69.06-1.38.06a15.86,15.86,0,0,1-14.42-9.15L107,164.15a4,4,0,0,1,.77-4.58l57.92-57.92a8,8,0,0,0-11.31-11.31L96.43,148.26a4,4,0,0,1-4.58.77L17.08,112.64a16,16,0,0,1,2.49-29.8l191.94-58.2.15,0A16,16,0,0,1,231.4,44.34Z"/></symbol><symbol id="ph-arrow-left" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></symbol><symbol id="ph-arrow-right" viewBox="0 0 256 256"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></symbol><symbol id="ph-pencil-simple" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z"/></symbol><symbol id="ph-user-circle" viewBox="0 0 256 256"><path d="M172,120a44,44,0,1,1-44-44A44.05,44.05,0,0,1,172,120Zm60,8A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88.09,88.09,0,0,0-91.47-87.93C77.43,41.89,39.87,81.12,40,128.25a87.65,87.65,0,0,0,22.24,58.16A79.71,79.71,0,0,1,84,165.1a4,4,0,0,1,4.83.32,59.83,59.83,0,0,0,78.28,0,4,4,0,0,1,4.83-.32,79.71,79.71,0,0,1,21.79,21.31A87.62,87.62,0,0,0,216,128Z"/></symbol><symbol id="ph-caret-right" viewBox="0 0 256 256"><path d="M181.66,133.66l-80,80A8,8,0,0,1,88,208V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,181.66,133.66Z"/></symbol><symbol id="ph-microphone" viewBox="0 0 256 256"><path d="M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"/></symbol><symbol id="ph-headphones" viewBox="0 0 256 256"><path d="M232,128v56a24,24,0,0,1-24,24H192a24,24,0,0,1-24-24V144a24,24,0,0,1,24-24h23.65a87.71,87.71,0,0,0-87-80H128a88,88,0,0,0-87.64,80H64a24,24,0,0,1,24,24v40a24,24,0,0,1-24,24H48a24,24,0,0,1-24-24V128A104.11,104.11,0,0,1,201.89,54.66,103.41,103.41,0,0,1,232,128Z"/></symbol><symbol id="ph-crown" viewBox="0 0 256 256"><path d="M248,80a28,28,0,1,0-51.12,15.77l-26.79,33L146,73.4a28,28,0,1,0-36.06,0L85.91,128.74l-26.79-33a28,28,0,1,0-26.6,12L47,194.63A16,16,0,0,0,62.78,208H193.22A16,16,0,0,0,209,194.63l14.47-86.85A28,28,0,0,0,248,80ZM128,40a12,12,0,1,1-12,12A12,12,0,0,1,128,40ZM24,80A12,12,0,1,1,36,92,12,12,0,0,1,24,80ZM220,92a12,12,0,1,1,12-12A12,12,0,0,1,220,92Z"/></symbol><symbol id="ph-link" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM115.7,192.49a43.31,43.31,0,0,1-55-66.43l25.37-25.37a43.35,43.35,0,0,1,61.25,0,42.9,42.9,0,0,1,9.95,15.43,8,8,0,1,1-15,5.6A27.33,27.33,0,0,0,97.37,112L72,137.37a27.32,27.32,0,0,0,34.68,41.91,8,8,0,1,1,9,13.21Zm79.61-62.55-25.37,25.37A43,43,0,0,1,139.32,168h0a43.35,43.35,0,0,1-40.53-28.12,8,8,0,1,1,15-5.6A27.35,27.35,0,0,0,139.28,152h0a27.14,27.14,0,0,0,19.32-8L184,118.63a27.32,27.32,0,0,0-34.68-41.91,8,8,0,1,1-9-13.21,43.32,43.32,0,0,1,55,66.43Z"/></symbol><symbol id="ph-bell" viewBox="0 0 256 256"><path d="M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216Z"/></symbol><symbol id="ph-bookmark" viewBox="0 0 256 256"><path d="M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.77,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32ZM132.23,177.22a8,8,0,0,0-8.48,0L72,209.57V180.43l56-35,56,35v29.14Z"/></symbol><symbol id="ph-push-pin" viewBox="0 0 256 256"><path d="M235.33,104l-53.47,53.65c4.56,12.67,6.45,33.89-13.19,60A15.93,15.93,0,0,1,157,224c-.38,0-.75,0-1.13,0a16,16,0,0,1-11.32-4.69L96.29,171,53.66,213.66a8,8,0,0,1-11.32-11.32L85,159.71l-48.3-48.3A16,16,0,0,1,38,87.63c25.42-20.51,49.75-16.48,60.4-13.14L152,20.7a16,16,0,0,1,22.63,0l60.69,60.68A16,16,0,0,1,235.33,104Z"/></symbol><symbol id="ph-arrow-bend-up-left" viewBox="0 0 256 256"><path d="M232,200a8,8,0,0,1-16,0,88.1,88.1,0,0,0-88-88H88v40a8,8,0,0,1-13.66,5.66l-48-48a8,8,0,0,1,0-11.32l48-48A8,8,0,0,1,88,56V96h40A104.11,104.11,0,0,1,232,200Z"/></symbol><symbol id="ph-smiley" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM164,120a12,12,0,1,1,12-12A12,12,0,0,1,164,120Z"/></symbol><symbol id="ph-pencil-simple" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z"/></symbol><symbol id="ph-arrow-bend-up-right" viewBox="0 0 256 256"><path d="M229.66,109.66l-48,48A8,8,0,0,1,168,152V112H128a88.1,88.1,0,0,0-88,88,8,8,0,0,1-16,0A104.11,104.11,0,0,1,128,96h40V56a8,8,0,0,1,13.66-5.66l48,48A8,8,0,0,1,229.66,109.66Z"/></symbol><symbol id="ph-trash" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/></symbol><symbol id="ph-dots-three" viewBox="0 0 256 256"><path d="M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z"/></symbol><symbol id="ph-gif" viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM112,144a32,32,0,0,1-64,0V112a32,32,0,0,1,55.85-21.33,8,8,0,1,1-11.92,10.66A16,16,0,0,0,64,112v32a16,16,0,0,0,32,0v-8H88a8,8,0,0,1,0-16h16a8,8,0,0,1,8,8Zm32,24a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm60-72H176v24h20a8,8,0,0,1,0,16H176v32a8,8,0,0,1-16,0V88a8,8,0,0,1,8-8h36a8,8,0,0,1,0,16Z"/></symbol><symbol id="ph-sticker" viewBox="0 0 256 256"><path d="M168,32H88A56.06,56.06,0,0,0,32,88v80a56.06,56.06,0,0,0,56,56h48a8.07,8.07,0,0,0,2.53-.41c26.23-8.75,76.31-58.83,85.06-85.06A8.07,8.07,0,0,0,224,136V88A56.06,56.06,0,0,0,168,32ZM136,207.42V176a40,40,0,0,1,40-40h31.42C198.16,157.55,157.55,198.16,136,207.42Z"/></symbol><symbol id="ph-smiley-wink" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM184,116H152a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16Z"/></symbol><symbol id="ph-magnifying-glass" viewBox="0 0 256 256"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol><symbol id="ph-x" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol></svg>
+<div id="bar"><div id="history"><button id="prev" title="Back" aria-label="Back" disabled><svg aria-hidden="true"><use href="#ph-arrow-left"/></svg></button><button id="nextPage" title="Forward" aria-label="Forward" disabled><svg aria-hidden="true"><use href="#ph-arrow-right"/></svg></button></div><span>MockCord</span></div>
+<nav><button id="home" title="Test profiles" aria-label="Test profiles"><svg aria-hidden="true"><use href="#ph-users-three"/></svg></button><hr>
+<button id="guild" title="MockCord" aria-label="MockCord"><img alt="" src="/favicon.svg"></button><div id="railGuilds"></div><button id="add" title="New test profile"><svg aria-hidden="true"><use href="#ph-user-plus"/></svg></button><button id="newGuild" aria-label="Create server" title="Create server"><svg><use href="#ph-plus"/></svg></button></nav>
+<aside>
+<header><button id="guildSettings" aria-label="Guild settings"><span id="guildName">MockCord</span><svg aria-hidden="true"><use href="#ph-caret-down"/></svg></button><small id="status">Local</small></header>
+
+<div id="shortcuts"><button id="backChat"><svg aria-hidden="true"><use href="#ph-hash"/></svg>Back to chat</button><h2>Send as</h2><div></div></div>
+<button id="goal">Boost Goal <small></small></button><hr>
+<button id="hub"><svg aria-hidden="true"><use href="#ph-house"/></svg>Server Hub</button>
+<button id="rolesLink"><svg aria-hidden="true"><use href="#ph-list-magnifying-glass"/></svg>Channels &amp; Roles</button>
+<button id="membersLink"><svg aria-hidden="true"><use href="#ph-users"/></svg>Members</button>
+<button id="inspectLink"><svg aria-hidden="true"><use href="#ph-pulse"/></svg>Event inspector</button>
+<button id="scenarioLink"><svg aria-hidden="true"><use href="#ph-play-circle"/></svg>Scenario runner</button>
+<hr><div id="channelTools"><h2>Text channels <svg aria-hidden="true"><use href="#ph-caret-down"/></svg></h2><button id="newChannel" title="Create channel" aria-label="Create channel"><svg aria-hidden="true"><use href="#ph-plus"/></svg></button></div><div id="channelList">
+<button data-channel="123" class="selected" aria-pressed="true"><svg aria-hidden="true"><use href="#ph-hash"/></svg>general</button>
+<button data-channel="124" aria-pressed="false"><svg aria-hidden="true"><use href="#ph-hash"/></svg>scenarios</button>
+</div><h2>Voice channels <svg aria-hidden="true"><use href="#ph-caret-down"/></svg></h2>
+<div id="voiceBar"><button id="newVoice" aria-label="Create voice channel" title="Create voice channel"><svg aria-hidden="true"><use href="#ph-plus"/></svg></button></div><div id="voices"></div>
+<button id="join" hidden><svg aria-hidden="true"><use href="#ph-speaker-high"/></svg><span>Connect</span></button>
+
+<footer><button id="self"></button><button id="silence" aria-label="Microphone muted" title="Join voice to enable microphone" aria-pressed="true" disabled><svg aria-hidden="true"><use href="#ph-microphone"/></svg></button><button id="deafen" aria-label="Deafen" title="Deafen" aria-pressed="false"><svg aria-hidden="true"><use href="#ph-headphones"/></svg></button><button id="gear" aria-label="Appearance" title="Appearance"><svg aria-hidden="true"><use href="#ph-gear-six"/></svg></button></footer>
+</aside>
+<main>
+<header><svg aria-hidden="true"><use href="#ph-hash"/></svg><span id="channel">general</span><span id="topic"></span><small id="room">Guild 999　/　Channel 123</small><button id="manageChannel" title="Channel settings" aria-label="Channel settings"><svg aria-hidden="true"><use href="#ph-gear-six"/></svg></button><button id="headRoles" aria-label="Manage roles"><svg aria-hidden="true"><use href="#ph-list-magnifying-glass"/></svg></button><button id="headMembers" aria-label="Member list"><svg aria-hidden="true"><use href="#ph-users"/></svg></button><input id="find" aria-label="Search loaded messages" type="search" placeholder="Search"><button id="toggle" title="Event inspector" aria-label="Inspector"><svg aria-hidden="true"><use href="#ph-pulse"/></svg></button></header>
+<section id="feed">
+<div id="intro"><svg aria-hidden="true"><use href="#ph-hash"/></svg><h1>Welcome to #general</h1>
+<p>Send a message here or from your SDK. Try **bold** or `code`.</p></div>
+<div id="messages" aria-live="polite"></div>
+</section>
+<div id="replyBar" hidden><span></span> <button id="cancelReply">Cancel reply</button></div>
+<div id="warning" role="alert"></div>
+<form><input maxlength="2000" required placeholder="Message #general" aria-label="Message" autocomplete="off"><button aria-label="Send"><svg aria-hidden="true"><use href="#ph-paper-plane-tilt"/></svg></button><button type="button" id="format" aria-label="Format message">＋</button><button id="gifs" type="button" aria-label="GIFs"><svg aria-hidden="true"><use href="#ph-gif"/></svg></button>
+<button id="stickers" type="button" aria-label="Stickers"><svg aria-hidden="true"><use href="#ph-sticker"/></svg></button>
+<button id="emoji" type="button" aria-label="Emoji"><svg aria-hidden="true"><use href="#ph-smiley"/></svg></button></form>
+</main>
+<section id="profiles"><h2>Test profiles</h2><div id="members"></div><button id="createIdentity"><svg><use href="#ph-plus"/></svg>Create New User or Bot</button></section>
+<section id="panel">
+<header><svg><use href="#pulse"/></svg>Event inspector <button id="pause">Pause</button><button id="hide" aria-label="Close inspector">✕</button></header>
+<div id="tabs"><button id="eventsTab" aria-pressed="true">Events</button><button id="scenarioTab" aria-pressed="false">Scenario</button></div>
+<section id="scenario">
+<h2>Last observed states</h2>
+<div id="states"></div>
+<div class="tools"><button id="sample">Load signup</button><button id="append">＋ Step</button><button id="run">Run</button></div>
+<div class="tools"><button id="import">Import JSON</button><button id="export">Export JSON</button><input id="scriptFile" type="file" hidden accept=".json"></div>
+<div id="report" role="status">Leave the state blank to send without checking.</div>
+<div id="steps"></div>
+<template id="stepTemplate">
+<div>
+<select aria-label="Sender"></select>
+<button class="up" title="Move up">↑</button><button class="removeStep" title="Remove step">×</button>
+<input class="text" placeholder="Message" aria-label="Message text" maxlength="2000">
+<input class="expected" placeholder="Expected state or idle" aria-label="Expected state">
+</div>
+</template>
+</section>
+<div class="tools"><select id="kind" aria-label="Filter events"><option value="">All events</option><option>MESSAGE</option><option>INTERACTION</option><option>REST</option><option>GATEWAY</option><option>USER</option><option>FAULT</option><option>FSM</option></select><button id="clear">Clear view</button></div>
+<div id="log"></div>
+<div id="actions"><button id="drop">Drop Gateway</button><select id="statusCode" aria-label="Error code"><option>429</option><option>403</option><option>500</option><option>503</option></select><button id="fail">Fail next REST</button><button id="indexDelay">Delay next search</button><button id="undo">Clear faults</button><output></output></div>
+
+</section>
+<dialog><h2>Edit profile</h2><div id="preview"></div>
+<label for="uid">User ID</label><input id="uid" inputmode="numeric">
+<label for="name">Username</label><input id="name" maxlength="32">
+<label for="displayName">Display name</label><input id="displayName" maxlength="32" placeholder="Defaults to username">
+<label for="bio">About me · MockCord only</label>
+<textarea id="bio" rows="3" maxlength="190" placeholder="Describe this test profile"></textarea>
+<label for="file">Avatar · PNG, JPEG or WebP · 128 KiB</label><input id="file" type="file" accept="image/png,image/jpeg,image/webp">
+<div id="problem" role="alert"></div>
+<button id="use">Send as</button><button id="save">Save</button><button id="remove">Reset avatar</button><button id="cancel">Cancel</button></dialog>
+<dialog id="appearance"><h2>Appearance</h2>
+<label for="themeUrl">Theme CSS · HTTPS</label>
+<input id="themeUrl" type="url" placeholder="https://…/theme.css" autocomplete="off">
+<p>Import colors and a local font from a trusted theme. Remote rules, images and scripts are ignored.</p>
+<button id="system">Use system24</button><button id="apply">Apply URL</button>
+<div id="themeState" role="status"></div>
+<button id="resetTheme">Restore default</button><button id="done">Done</button></dialog>
+<section id="directory" hidden>
+<header>Test profiles<button id="all" aria-pressed="true">All</button><button id="people" aria-pressed="false">Users</button><button id="create">New profile</button></header>
+<div id="contacts"><input id="query" type="search" placeholder="Search profiles" aria-label="Search profiles"><h2></h2><div id="list"></div></div>
+<section id="activity"><h2>Recent activity</h2><div></div></section>
+</section>
+<section id="picker" popover aria-label="Expression picker">
+<div class="tabs"><button data-kind="gif">GIFs</button><button data-kind="stickers">Stickers</button><button data-kind="emojis">Emoji</button><button id="closePicker" aria-label="Close picker"><svg aria-hidden="true"><use href="#ph-x"/></svg></button></div>
+<div class="assetSearch"><input type="search" id="assetQuery" aria-label="Search expressions"><button id="uploadAsset"></button></div>
+<div class="shelf"><div id="assetRail"></div><div id="assets"></div></div>
+<div id="assetNote" role="status"></div></section>
+<dialog id="identityDialog"><h2>Create New User or Bot</h2>
+<button id="newuser"><svg><use href="#ph-user-circle"/></svg>User<svg><use href="#ph-caret-right"/></svg></button>
+<button id="newBot"><img src="/favicon.svg" alt="">Bot<svg><use href="#ph-caret-right"/></svg></button>
+<button id="cancelIdentity">Cancel</button></dialog>
+<dialog id="uploadDialog"><h2>Upload</h2><label for="assetName">Name</label><input id="assetName" maxlength="32"><label for="assetFile">Image</label><input type="file" id="assetFile"><p role="alert"></p><div class="dialog-actions"><button id="cancelAsset">Cancel</button><button id="saveAsset">Upload</button></div></dialog>
+<script src="/appearance.js"></script><script src="/media.js"></script>
+<div id="account" popover>
+<div class="cover"></div><div id="portrait"></div><h3></h3><div id="handle"></div><p id="about"></p>
+<button id="openProfile"><svg aria-hidden="true"><use href="#ph-pencil-simple"/></svg> Edit Profile</button>
+<div id="accountActions">
+<button id="setPresence"></button><div hidden id="presenceMenu"></div>
+<button id="switchUser"><svg aria-hidden="true"><use href="#ph-user-circle"/></svg> Switch Accounts <svg aria-hidden="true"><use href="#ph-caret-right"/></svg></button>
+<div hidden id="accountList"></div>
+<button id="copyUser" title="Copy user ID"><b class="idIcon" aria-hidden="true">ID</b> <span>Copy User ID</span></button>
+</div></div>
+<dialog id="roleBox"><h2>Server roles</h2>
+<label for="who">Member</label><select id="who"></select><div id="assignments"></div>
+<label for="roleName">New role</label><input id="roleName" maxlength="100" placeholder="Maintainer">
+<div class="dialog-actions"><button id="roleDone">Done</button><button id="roleAdd">Create role</button></div><p role="alert"></p></dialog>
+<dialog id="guildDialog">
+<h2>Guild settings</h2>
+<label for="owner">Server owner</label><select id="owner"></select>
+<label for="serverName">Server name</label><input id="serverName" maxlength="100">
+<label for="serverDescription">Description</label><input id="serverDescription" maxlength="120">
+<label for="boostCount">Server boosts</label><input id="boostCount" type="number" min="0" step="1">
+<label for="serverIcon">Replace icon</label><input type="file" id="serverIcon" accept="image/png,image/jpeg,image/webp,image/gif">
+<label for="serverBanner">Replace banner</label><input type="file" id="serverBanner" accept="image/png,image/jpeg,image/webp,image/gif">
+<p role="alert"></p><div class="dialog-actions"><button id="closeGuild">Cancel</button><button id="saveGuild">Save changes</button></div>
+</dialog>
+<dialog id="createDialog"><h2></h2><label for="newName">Name</label><input id="newName" maxlength="100" autocomplete="off"><p role="alert"></p><div class="dialog-actions"><button id="removeChannel">Delete</button><button id="cancelCreate">Cancel</button><button id="saveCreate">Create</button></div></dialog>
+<script>
+const $ = selector => document.querySelector(selector)
+let actor = '2', profiles = [], paused = false, cutoff = 0, latest = [], lastLog, lastProfiles
+const root = '/api/v10/mock/'
+async function request(path, data, method='POST') {
+  const response = await fetch(root + path, data === undefined ? {} : {
+    method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  })
+  if (!response.ok) throw Error('Request failed (' + response.status + ')')
+  return response.json()
+}
+function avatar(user) {
+  const el = document.createElement(user.avatar || user.bot ? 'img':'span')
+  el.className = 'avatar'
+  if (user.avatar) el.src='/avatars/'+user.id+'/'+user.avatar
+  else if (user.bot) el.src='/favicon.svg'
+  else el.textContent=user.username.slice(0,1).toUpperCase()
+  return el
+}
+const statuses={online:'Online',idle:'Idle',dnd:'Do Not Disturb',invisible:'Invisible',offline:'Offline'}
+function openAccount(user){
+  const card=$('#account')
+  if(card.matches(':popover-open')){card.hidePopover();return}
+  $('#portrait').replaceChildren(avatar(user))
+  $('#portrait').dataset.status=user.status||'online'
+  $('#account h3').textContent=user.global_name||user.username
+  $('#handle').textContent='@'+user.username
+  $('#about').textContent=user.bio||''
+  $('#openProfile').onclick=()=>{card.hidePopover();edit(user)}
+  const menu=$('#presenceMenu'), accounts=$('#accountList')
+  menu.hidden=accounts.hidden=true
+  $('#setPresence').textContent=statuses[user.status||'online']
+  $('#setPresence').dataset.status=user.status||'online'
+  $('#setPresence').onclick=()=>{accounts.hidden=true;menu.hidden=!menu.hidden}
+  menu.replaceChildren(...Object.entries(statuses).map(([status,label])=>{
+    const b=node('button',label);b.dataset.status=status
+    b.onclick=async()=>{
+      try{
+        await request('users/'+user.id,{status,guild_id:guildId},'PATCH')
+        roster(await request('users'));card.hidePopover()
+      }catch{b.textContent='Retry '+label}
+    }
+    return b
+  }))
+  $('#switchUser').onclick=()=>{menu.hidden=true;accounts.hidden=!accounts.hidden}
+  accounts.replaceChildren(...profiles.filter(u=>!u.bot).map(u=>{
+    const b=node('button','');b.append(avatar(u),u.global_name||u.username)
+    b.onclick=()=>{pick(u);card.hidePopover()}
+    return b
+  }))
+  $('#copyUser span').textContent='Copy User ID'
+  $('#copyUser').onclick=async()=>{
+    try{await navigator.clipboard.writeText(user.id);$('#copyUser span').textContent='Copied'}
+    catch{$('#copyUser span').textContent=user.id}
+  }
+  card.showPopover()
+}
+function pick(user) {
+  if(actor!==user.id){last=undefined;stopMic()}
+  actor=user.id
+  const name=document.createElement('strong')
+  name.textContent=user.global_name||user.username
+  const lines=node('span','')
+  lines.append(name,node('small',user.username))
+  $('#self').dataset.status=user.status||'online'
+  $('#self').replaceChildren(avatar(user),lines)
+  $('#self').onclick=()=>openAccount(user)
+  $('#self').title='Sending as '+user.username+' · Account menu'
+}
+function roster(users) {
+  if (lastProfiles===JSON.stringify(users)) return
+  profiles=users
+  lastProfiles=JSON.stringify(users)
+  pick(users.find(u=>u.id===actor)||users[1])
+  directory()
+  $('#shortcuts div').replaceChildren(...users.filter(u => !u.bot).map(user=>{
+    const btn=node('button','')
+    btn.append(avatar(user),user.global_name||user.username)
+    btn.onclick=()=>{pick(user);$('#backChat').click();$('form input').focus()}
+    return btn
+  }))
+  const online=users.filter(u=>!['invisible','offline'].includes(u.status))
+  $('#profiles h2').textContent='Online — '+online.length
+  const offline=users.filter(u=>!online.includes(u))
+  const people=[...online,...offline].map(user=>{
+    const btn=document.createElement('button'), id=document.createElement('small')
+    btn.className='person';btn.dataset.status=user.status||'online'
+    id.textContent=user.bot?'APP · '+user.id:'#'+user.id
+    if(user.bot)id.className='badge'
+    btn.append(avatar(user),user.global_name||user.username,id);if(user.id===ownerId){const crown=node('span','');crown.innerHTML='<svg aria-hidden="true"><use href="#ph-crown"/></svg>';crown.title='Server owner';btn.append(crown)}
+    btn.onclick=()=>edit(user)
+    return btn
+  })
+  if(offline.length)people.splice(online.length,0,node('h2','Offline — '+offline.length))
+  $('#members').replaceChildren(...people)
+}
+let photo
+function edit(user) {
+  photo=undefined
+  $('dialog h2').textContent=user?'Edit profile':'Create user'
+  $('#uid').disabled=!!user
+  $('#uid').value=user?.id||String(Math.max(2,...profiles.filter(u=>!u.bot&&Number(u.id)<100000).map(u=>Number(u.id)))+1)
+  $('#name').value=user?.username||''
+  $('#displayName').value=user?.global_name||''
+  $('#bio').value=user?.bio||''
+  $('#problem').textContent=''
+  $('#preview').replaceChildren(avatar(user||{username:'?'}))
+  $('#file').value=''
+  $('#use').hidden=!user||user.bot
+  $('#use').onclick=()=>{pick(user); $('#backChat').click(); $('dialog').close();$('#panel').classList.remove('open')}
+  $('dialog').showModal()
+}
+$('#createIdentity').onclick=$('#add').onclick=()=>$('#identityDialog').showModal()
+$('#cancelIdentity').onclick=()=>$('#identityDialog').close()
+$('#newuser').onclick=()=>{$('#identityDialog').close();edit()}
+$('#cancel').onclick=()=>$('dialog').close()
+$('#remove').onclick=()=>{
+  photo=null
+  $('#file').value=''
+  $('#preview').replaceChildren(avatar({username:$('#name').value}))
+}
+$('#file').onchange=async()=>{
+  const f=$('#file').files[0]
+  if (!f) return
+  if(f.size>131072 || !['image/png','image/jpeg','image/webp'].includes(f.type)){
+    $('#problem').textContent='Choose a PNG, JPEG or WebP up to 128 KiB.'
+    return
+  }
+  const reader=new FileReader()
+  $('#save').disabled=true
+  reader.onloadend=()=>{
+    $('#save').disabled=false
+    if (!reader.result || $('#file').files[0]!==f) return
+    photo=reader.result
+    const img=new Image()
+    img.src=photo
+    img.className='avatar'
+    $('#preview').replaceChildren(img)
+    $('#problem').textContent=''
+  }
+  reader.readAsDataURL(f)
+}
+$('#save').onclick=async()=>{
+  const id=$('#uid').value
+  try{
+    if(!/^[1-9][0-9]*$/.test(id) || !$('#name').value.trim()) throw Error('Enter a numeric ID and name.')
+    if(!$('#uid').disabled && profiles.some(u=>u.id===id)) throw Error('This ID is already in use.')
+    await request('users/'+id,{username:$('#name').value,global_name:$('#displayName').value,bio:$('#bio').value,avatar:photo},'PATCH')
+    $('dialog').close()
+    await inspect()
+    await refresh()
+  }catch(e){$('#problem').textContent=e.message}
+}
+function draw(){
+  const kind=$('#kind').value
+  const shown=latest.filter(e=>e.id>cutoff && (e.type.startsWith(kind) || (kind==='GATEWAY' && ['READY','RESUMED'].includes(e.type))))
+  const key=JSON.stringify(shown)
+  if(key===lastLog)return
+  lastLog=key
+  const opened=new Set(Array.from(document.querySelectorAll('details[open]'),el=>el.dataset.id))
+  $('#log').replaceChildren(...shown.map(e=>{
+    const line=document.createElement('details'), label=document.createElement('summary'), time=document.createElement('small'), data=document.createElement('pre')
+    line.dataset.id=e.id
+    line.open=opened.has(String(e.id))
+    time.textContent=new Date(e.time).toTimeString().slice(0,8)
+    label.className=e.data.injected||e.type.includes('DISCONNECT')||e.type==='FAULT_CONTROL'?'bad':e.type==='MESSAGE_CREATE'||e.type==='RESUMED'?'good':''
+    label.append(e.type+(e.type==='REST'?' '+e.data.status:''),time)
+    data.textContent=JSON.stringify(e.data,null,2)
+    line.append(label,data)
+    return line
+  }))
+  if(!shown.length)$('#log').textContent='Waiting for events…'
+}
+async function inspect(){
+  roster(await request('users'))
+  const state = await request('fault')
+  $('output').textContent = [state.connections + ' Gateway connection(s)', state.status && ('Next HTTP ' + state.status), state.drop_next && 'Drop on connect', state.index_pending && 'Search pending'].filter(Boolean).join(' · ')
+  if ($('#panel').classList.contains('editing')) await window.updateStates?.()
+  if(paused)return
+  latest=await request('events')
+  activity()
+  if((latest[0]?.id||0)<cutoff)cutoff=0
+  draw()
+}
+$('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'Resume':'Pause'}
+$('#clear').onclick=()=>{cutoff=latest[0]?.id||0;draw()}
+$('#kind').onchange=draw
+initAppearance()
+initMedia()
+$('#hide').onclick=()=>$('#panel').classList.remove('open')
+async function fault(data,text){
+  try{await request('fault',data);$('output').textContent=text;await inspect()}
+  catch(e){$('output').textContent=e.message}
+}
+$('#drop').onclick=()=>fault({kind:'drop_connection'},'Disconnect sent to current Gateway clients.')
+$('#fail').onclick=()=>fault({kind:'http_error',status:Number($('#statusCode').value)},'Armed for the next SDK channel request.')
+$('#indexDelay').onclick=()=>fault({kind:'index_pending',count:1,retry_after:1},'Search pending')
+$('#undo').onclick=()=>fault({kind:'clear'},'Pending faults cleared.')
+
+let guildId='999'
+let url = '/api/v10/channels/123/messages'
+let reply
+function selectReply(message) {
+  reply=message
+  $('#replyBar').hidden=!reply
+  $('#replyBar span').textContent=reply?'Replying to '+reply.author.username+' · '+reply.content.slice(0,55):''
+  if(reply) $('form input').focus()
+}
+$('#cancelReply').onclick=()=>selectReply()
+let serverRoles=[],ownerId
+$('#format').onclick=()=>{
+  const input=$('form input')
+  input.setRangeText('**'+(input.value.slice(input.selectionStart,input.selectionEnd)||'bold')+'**',input.selectionStart,input.selectionEnd,'select')
+  input.focus()
+}
+$('#hub').onclick=$('#goal').onclick=()=>$('#guildSettings').click()
+$('#headRoles').onclick=()=>$('#rolesLink').click()
+$('#headMembers').onclick=()=>document.body.classList.toggle('noMembers')
+$('#membersLink').onclick=()=>$('#home').click()
+const roleBox=$('#roleBox')
+async function roleAction(fn){
+  const error=roleBox.querySelector('p')
+  error.textContent=''
+  try{await fn()}catch(e){error.textContent=e.message}
+}
+async function roleRequest(path,method='GET',body){
+  const res=await fetch('/api/v10/guilds/'+guildId+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  if(!res.ok)throw Error('Could not update roles. Check the member and role name.')
+  if(res.status!==204)return res.json()
+}
+async function assignments(){
+  const path='/members/'+$('#who').value
+  const [member,roles]=await Promise.all([roleRequest(path),roleRequest('/roles')])
+  if(path!=='/members/'+$('#who').value)return
+  $('#assignments').replaceChildren(...roles.slice(1).map(r=>{
+    const label=node('label',r.name),box=document.createElement('input')
+    box.type='checkbox';box.checked=member.roles.includes(r.id)
+    box.onchange=()=>roleAction(async()=>{
+      box.disabled=true
+      try{await roleRequest(path+'/roles/'+r.id,box.checked?'PUT':'DELETE')}
+      catch(e){box.checked=!box.checked;throw e}finally{box.disabled=false}
+    })
+    label.prepend(box)
+    const remove=node('button','Remove role')
+    remove.onclick=event=>{
+      event.preventDefault()
+      if(!confirm('Delete '+r.name+' for all members?'))return
+      roleAction(async()=>{await roleRequest('/roles/'+r.id,'DELETE');await guildInfo();await assignments()})
+    }
+    const row=node('div','');row.append(label,remove);return row
+  }))
+}
+$('#who').onchange=()=>roleAction(assignments)
+$('#rolesLink').onclick=()=>{
+  $('#who').replaceChildren(...profiles.map(u=>new Option(u.global_name||u.username,u.id)))
+  roleBox.showModal();roleAction(assignments)
+}
+$('#roleDone').onclick=()=>roleBox.close()
+$('#roleAdd').onclick=()=>roleAction(async()=>{
+  await roleRequest('/roles','POST',{name:$('#roleName').value.trim()})
+  $('#roleName').value='';await guildInfo();await assignments()
+})
+async function guildInfo(patch) {
+  const response=await fetch('/api/v10/guilds/'+guildId,patch && {
+    method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)
+  })
+  if (!response.ok) throw Error('Use 2–100 characters for the name and up to 120 for the description.')
+  const data=await response.json()
+  if(data.id!==guildId) return data
+  serverRoles=data.roles
+  if(ownerId!==data.owner_id){ownerId=data.owner_id;lastProfiles=null;if(profiles.length)roster(profiles)}
+  $('#goal small').textContent=data.premium_subscription_count+' boosts  ›'
+  $('#find').placeholder='Search '+data.name
+  $('#topic').textContent=data.description||''
+  $('#guildName').textContent=data.name+' · Level '+data.premium_tier
+  for(const [field,element] of [['banner',$('#guildSettings').parentElement],['icon',$('#guild')]]) {
+    const src=data[field]
+    element.style.backgroundImage=typeof src==='string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)?'url('+src+')':''
+    element.style.backgroundSize='cover'
+  }
+  $('#guildSettings').title=data.description||'Guild settings'
+  return data
+}
+async function servers() {
+  const list=await (await fetch('/api/v10/mock/guilds')).json()
+  $('#railGuilds').replaceChildren(...list.filter(g=>g.id!=='999').map(g=>{
+    const button=node('button',g.name.slice(0,2).toUpperCase())
+    button.title=g.name
+    button.setAttribute('aria-pressed',String(g.id===guildId))
+    button.onclick=()=>{$('#directory').hidden=true;switchGuild(g.id)}
+    return button
+  }))
+}
+async function switchGuild(id) {
+  if(socket){stopMic();socket.close()}
+  $('#picker').hidePopover();$('#uploadDialog').close()
+  guildId=id
+  $('#guild').setAttribute('aria-pressed',String(id==='999'))
+  previousChannels=undefined
+  url=''
+  selectReply()
+  $('#messages').replaceChildren()
+  $('form input').disabled=true
+  $('#manageChannel').disabled=true
+  await Promise.all([servers(),guildInfo(),syncChannels()])
+}
+servers().catch(()=>{})
+guildInfo().catch(()=>$('#status').textContent='Offline')
+$('#guildSettings').onclick=async()=>{
+  try {
+    const data=await guildInfo()
+    $('#owner').replaceChildren(...profiles.map(u=>new Option(u.global_name||u.username,u.id,false,u.id===data.owner_id)))
+    if(!$('#owner').value || !profiles.some(u=>u.id===data.owner_id))$('#owner').add(new Option(data.owner_id,data.owner_id,true,true))
+    $('#boostCount').value=data.premium_subscription_count
+    $('#serverIcon').value=$('#serverBanner').value=''
+    $('#serverName').value=data.name
+    $('#serverDescription').value=data.description||''
+    $('#guildDialog p').textContent=''
+    $('#guildDialog').showModal()
+  } catch(e){$('#warning').textContent=e.message}
+}
+$('#closeGuild').onclick=()=>$('#guildDialog').close()
+$('#saveGuild').onclick=async()=>{
+  try {
+    const count=$('#boostCount').valueAsNumber
+    if(!Number.isSafeInteger(count)||count<0) throw Error('Enter a whole number of boosts.')
+    const patch={owner_id:$('#owner').value,name:$('#serverName').value,description:$('#serverDescription').value||null}
+    for(const [key,selector] of [['icon','#serverIcon'],['banner','#serverBanner']]){
+      const file=$(selector).files[0]
+      if(file) patch[key]=await new Promise((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(reader.result)
+        reader.onerror=()=>reject(reader.error)
+        reader.readAsDataURL(file)
+      })
+    }
+    await guildInfo(patch)
+    const result=await fetch('/api/v10/mock/guilds/'+guildId+'/boosts',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({count})})
+    if(!result.ok) throw Error('Could not update boosts.')
+    await Promise.all([servers(),guildInfo()])
+    $('#guildDialog').close()
+  }catch(e){$('#guildDialog p').textContent=e.message}
+}
+const visits=[]
+let cursor=-1,walking=false
+function remember(channel){
+  if(walking)return
+  const entry={guild:guildId,channel}
+  if(visits[cursor]?.guild===entry.guild&&visits[cursor].channel===channel)return
+  visits.splice(cursor+1,Infinity,entry)
+  if(visits.length>100)visits.shift()
+  cursor=visits.length-1
+  navButtons()
+}
+function navButtons(){
+  $('#prev').disabled=walking||cursor<1
+  $('#nextPage').disabled=walking||cursor>=visits.length-1
+}
+async function walk(delta){
+  const target=visits[cursor+delta]
+  if(walking||!target)return
+  walking=true;navButtons()
+  try{
+    if(guildId!==target.guild)await switchGuild(target.guild)
+    if(target.channel==='home')$('#home').click()
+    else{
+      $('#directory').hidden=true
+      if(target.channel)document.querySelector('[data-channel="'+target.channel+'"]')?.click()
+    }
+    cursor+=delta
+  }finally{walking=false;navButtons()}
+}
+$('#prev').onclick=()=>walk(-1)
+$('#nextPage').onclick=()=>walk(1)
+$('#home').addEventListener('click',()=>remember('home'))
+$('#guild').addEventListener('click',()=>{if(guildId!=='999')switchGuild('999');else remember(url.split('/')[4])})
+function bindChannel(button) {
+  button.onclick = () => {
+    const id = button.dataset.channel, name = button.textContent
+    remember(id)
+    selectReply()
+    url = '/api/v10/channels/' + id + '/messages'
+    for (const item of document.querySelectorAll('[data-channel]')) {
+      item.classList.toggle('selected', item === button)
+      item.setAttribute('aria-pressed', String(item === button))
+    }
+    $('#find').value=''
+    $('#channel').textContent = name
+    $('form input').disabled=false
+    $('#manageChannel').disabled=false
+    $('#room').textContent = 'Guild '+guildId+'　/　Channel ' + id
+    $('h1').textContent = 'Welcome to #' + name
+    document.title = 'MockCord · #' + name
+    $('form input').placeholder = 'Message #' + name
+    $('form input').value = ''
+    $('#messages').replaceChildren()
+    last = undefined
+    refresh()
+  }
+}
+let previousChannels
+async function syncChannels(select) {
+  const current=guildId
+  const response = await fetch('/api/v10/guilds/'+current+'/channels')
+  if (!response.ok) throw Error('Could not load channels')
+  const rows = await response.json()
+  if(current!==guildId) return
+  const key = JSON.stringify(rows)
+  if (!select && key === previousChannels) return
+  previousChannels = key
+  const active = select || url.split('/')[4]
+  const voices=$('#voices')
+  const rooms=rows.filter(c=>c.type===2)
+  if(guildId==='999') rooms.unshift({id:'0',name:'Lounge'})
+  if(socket&&!rooms.some(c=>c.id===voices.value))socket.close()
+  voices.replaceChildren(...rooms.map(c=>{
+    const b=node('button','');b.dataset.voice=c.id
+    b.append($('#join svg').cloneNode(true),c.name)
+    b.onclick=()=>{
+      if(socket){
+        if(voices.value!==c.id)socket.addEventListener('close',()=>{if(b.isConnected)b.click()},{once:true})
+        socket.close();return
+      }
+      voices.value=c.id;$('#join').click()
+    }
+    return b
+  }))
+  $('#join').disabled=!rooms.length
+  const buttons = rows.filter(c=>c.type===0).map(c => {
+    const button = node('button','')
+    button.dataset.channel = c.id
+    button.innerHTML = '<svg aria-hidden="true"><use href="#ph-hash"/></svg>'
+    button.append(document.createTextNode(c.name))
+    bindChannel(button)
+    return button
+  })
+  const groups=rows.filter(c=>c.type===4)
+  const list=$('#channelList')
+  list.replaceChildren(...buttons.filter((b,i)=>!rows.find(c=>c.id===b.dataset.channel).parent_id))
+  for(const group of groups){
+    const label=node('h2',group.name+' ')
+    const arrow=$('#channelTools svg').cloneNode(true)
+    label.append(arrow)
+    const children=buttons.filter(b=>rows.some(c=>c.id===b.dataset.channel&&c.parent_id===group.id))
+    label.onclick=()=>children.forEach(b=>b.hidden=!b.hidden)
+    list.append(label,...children)
+  }
+  const chosen = buttons.find(b=>b.dataset.channel===active) || buttons[0]
+  if(!chosen) {
+    remember('')
+    url=''
+    $('#messages').replaceChildren()
+    $('#channel').textContent='No text channels'
+    $('h1').textContent='Create a text channel to start'
+    $('#room').textContent='Guild '+guildId
+    $('form input').disabled=$('#manageChannel').disabled=true
+    return
+  }
+  if (chosen.dataset.channel!==url.split('/')[4] || chosen.textContent!==$('#channel').textContent) chosen.click()
+  else {
+    for (const b of buttons) {
+      b.classList.toggle('selected',b===chosen)
+      b.setAttribute('aria-pressed',String(b===chosen))
+    }
+  }
+}
+function configure(kind) {
+  const dlg=$('#createDialog'), field=$('#newName'), id=url.split('/')[4]
+  const editing=kind==='edit', bot=kind==='bot'
+  dlg.querySelector('h2').textContent=editing?'Edit channel':kind==='guild'?'Create server':kind==='voice'?'Create voice channel':bot?'Create a local bot':'Create text channel'
+  field.maxLength=bot?32:100
+  field.value=editing?$('#channel').textContent:''
+  $('#saveCreate').textContent=editing?'Save':'Create'
+  $('#removeChannel').hidden=!editing || ['123','124'].includes(id)
+  const error=dlg.querySelector('p')
+  error.textContent=''
+  async function save(remove) {
+    const name=field.value.trim()
+    if (!remove && !name) {error.textContent='Enter a name.';return}
+    if (remove && !confirm('Delete this channel and its messages?')) return
+    $('#saveCreate').disabled=true
+    try {
+      if(kind==='guild'){
+        const server=await request('guilds',{name})
+        await switchGuild(server.id)
+      } else if (bot) {
+        await request('bots',{username:name})
+        roster(await request('users'))
+      } else {
+        const path=editing?'/api/v10/channels/'+id:'/api/v10/guilds/'+guildId+'/channels'
+        const res=await fetch(path,{method:remove?'DELETE':editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(kind==="voice"?{name,type:2}:{name})})
+        const data=await res.json()
+        if (!res.ok) throw Error(data.message)
+        await syncChannels(kind==='voice'?undefined:remove?'123':data.id)
+        if(kind==='voice'&&!socket) $('#voices').value=data.id
+      }
+      dlg.close()
+    } catch(e) {error.textContent=e.message}
+    finally {$('#saveCreate').disabled=false}
+  }
+  $('#saveCreate').onclick=()=>save(false)
+  $('#removeChannel').onclick=()=>save(true)
+  $('#cancelCreate').onclick=()=>dlg.close()
+  field.onkeydown=e=>{if(e.key==='Enter' && !e.isComposing) $('#saveCreate').click()}
+  dlg.showModal()
+  field.focus()
+}
+$('#newGuild').onclick=()=>configure('guild')
+$('#newVoice').onclick=()=>configure('voice')
+$('#newChannel').onclick=()=>configure('channel')
+$('#manageChannel').onclick=()=>configure('edit')
+$('#newBot').onclick=()=>{$('#identityDialog').close();configure('bot')}
+var last
+function render(m) {
+  const row = document.createElement('article')
+  row.className = m.author.bot ? 'bot':''
+  row.innerHTML='<div><b></b><p></p></div>'
+  row.prepend(avatar(m.author))
+  row.querySelector('b').textContent=m.author.global_name||m.author.username
+  row.querySelector('b').title='@'+m.author.username
+  if(m.author.bot) row.querySelector('b').insertAdjacentHTML('afterend','<small class="badge">APP</small>')
+  const id=document.createElement('small')
+  id.textContent='ID '+m.author.id
+  row.querySelector('p').before(id)
+  const p = row.querySelector('p')
+  discordText(p,m.content,profiles,serverRoles)
+  if(m.referenced_message){
+    const parent=m.referenced_message
+    const quote=node('span','↳ '+parent.author.username+' · '+(parent.content||'[rich message]').slice(0,120))
+    quote.className='quote'
+    row.lastChild.prepend(quote)
+  }
+  renderRich(row.lastChild,m)
+  attachMedia(row,m)
+  return row
+}
+async function refresh() {
+  try {
+    if(!url) return
+    const source = url
+    const rows = await (await fetch(source)).json()
+    if (source !== url) return
+    $('#status').textContent = 'Local'
+    const key = JSON.stringify(rows)
+    if (key === last) return
+    last = key
+    const feed = $('#feed'), end = feed.scrollHeight-feed.scrollTop-feed.clientHeight < 40
+    $('#messages').replaceChildren(...rows.reverse().map(render))
+    filterChat()
+    if (end) feed.scrollTop = feed.scrollHeight
+  } catch { $('#status').textContent = 'Offline' }
+}
+async function poll(){
+  try { await Promise.all([refresh(),inspect(),syncChannels()]) }
+  catch { $('#status').textContent='Offline' }
+  setTimeout(poll,800)
+}
+poll()
+$('form').onsubmit = async e => {
+  e.preventDefault()
+  const field = $('form input'), content = field.value
+  if (!url || !content.trim()) return
+  try {
+    const res = await fetch(root+"messages",{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,message_reference:reply?{message_id:reply.id,channel_id:reply.channel_id}:undefined,user_id:actor,channel_id:url.split("/")[4]})})
+    if (!res.ok) throw Error()
+    if (field.value === content) field.value = ''
+    selectReply()
+    $('#warning').textContent = ''
+    await refresh()
+  } catch { $('#warning').textContent = 'Message failed. Check the local server.' }
+}
+let socket
+const mic=$('#silence'),deafButton=$('#deafen')
+let capture
+function stopMic(){
+  mic.ariaPressed='true'
+  mic.title=socket?'Enable microphone':'Join voice to enable microphone'
+  mic.setAttribute('aria-label','Microphone muted')
+  if(!capture)return
+  const {source,worklet,stream}=capture
+  capture=null
+  stream.getTracks().forEach(t=>t.stop())
+  source.disconnect();worklet.disconnect();worklet.port.close()
+}
+mic.onclick=async()=>{
+  if(capture){stopMic();return}
+  const peer=socket
+  if(!peer||peer.readyState!==1)return
+  mic.disabled=true
+  let stream
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone access needs localhost or HTTPS.')
+    await peer.gain.context.audioWorklet.addModule('/microphone.js')
+    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true}})
+    if(socket!==peer||peer.readyState!==1||deafButton.ariaPressed==='true')return
+    const source=peer.gain.context.createMediaStreamSource(stream)
+    const worklet=new AudioWorkletNode(peer.gain.context,'pcm-capture',{numberOfOutputs:0,channelCount:1,channelCountMode:'explicit'})
+    worklet.port.onmessage=({data})=>{
+      if(capture?.worklet===worklet&&peer.readyState===1&&peer.bufferedAmount<19200)peer.send(data)
+    }
+    source.connect(worklet)
+    capture={stream,worklet,source}
+    stream.getAudioTracks()[0].onended=()=>{if(capture?.stream===stream)stopMic()}
+    mic.ariaPressed='false';mic.title='Mute microphone';mic.setAttribute('aria-label',mic.title)
+  }catch(e){$('#warning').textContent=e.message}
+  finally{
+    if(stream&&capture?.stream!==stream)stream.getTracks().forEach(t=>t.stop())
+    mic.disabled=socket?.readyState!==1||deafButton.ariaPressed==='true'
+  }
+}
+addEventListener('pagehide',()=>{stopMic();socket?.close()})
+deafButton.onclick=()=>{
+  const deaf=deafButton.ariaPressed!=='true'
+  deafButton.ariaPressed=String(deaf)
+  if(deaf)stopMic()
+  mic.disabled=deaf||socket?.readyState!==1
+  if(socket?.gain)socket.gain.gain.value=deaf?0:1
+}
+$('#join').onclick = async () => {
+  if (socket) { stopMic();socket.close(); return }
+  const ctx = new AudioContext({sampleRate:48000})
+  const requestedGuild=guildId
+  await ctx.resume()
+  if(socket||guildId!==requestedGuild){ctx.close();return}
+  let next = 0
+  const voice=$('#voices')
+  voice.disabled=true
+  socket = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/voice'+(voice.value==='0'?'':'/'+voice.value))
+  socket.gain=ctx.createGain()
+  socket.gain.gain.value=$('#deafen').ariaPressed==='true'?0:1
+  socket.gain.connect(ctx.destination)
+  socket.binaryType = 'arraybuffer'
+  socket.onopen = () => {
+    mic.disabled=deafButton.ariaPressed==='true';mic.title='Enable microphone'
+    for(const row of voice.children)row.classList.toggle('selected',row.dataset.voice===voice.value)
+     $('#join').hidden=false;$('#join span').textContent='Disconnect';  }
+  socket.onclose = () => {
+    stopMic();mic.disabled=true
+    for(const row of voice.children)row.classList.remove('selected')
+     ctx.close(); socket=null; voice.disabled=false; $('#join').hidden=true;$('#join span').textContent='Connect';  }
+  socket.onmessage = ({data}) => {
+    const buf = ctx.createBuffer(1,960,48000)
+    buf.copyToChannel(Float32Array.from(new Int16Array(data),x=>x/32768),0)
+    const source=ctx.createBufferSource()
+    source.buffer=buf
+    source.connect(socket.gain)
+    next=Math.max(next,ctx.currentTime+.015)
+    source.start(next)
+    next+=.02
+  }
+}
+</script>
+<script type="module" src="/scenario.js"></script>
+</html>

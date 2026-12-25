@@ -1,6 +1,6 @@
 [project]
 name = "vaidcord"
-version = "0.3.0"
+version = "1.0.0rc1"
 description = "High-performance Discord framework inspired by Aiogram 3.x architecture"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -22,7 +22,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "aiohttp>=3.9.0",
+    "aiohttp>=3.14.4,<4",
     "typing-extensions>=4.10.0",
 ]
 
@@ -33,7 +33,11 @@ Issues = "https://github.com/VAIPROG/vaidcord/issues"
 Documentation = "https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/docs"
 
 [project.optional-dependencies]
+examples = ["emoji>=2.14,<3", "humanize>=4.12,<5", "python-slugify>=8,<9", "rapidfuzz>=3.12,<4"]
+proxy = ["aiohttp-socks>=0.10.1,<1"]
 dev = [
+    "hypothesis>=6.120,<7",
+    "aiohttp-socks>=0.10.1,<1",
     "ruff>=0.5.0",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
@@ -43,10 +47,10 @@ dev = [
     "mypy>=1.11.2",
     # Voice/DAVE test suites exercise the crypto stack directly.
     "PyNaCl>=1.5.0",
-    "cryptography>=42.0.0",
+    "cryptography>=50.0.0",
 ]
 mongo = [
-    "pymongo>=4.9.0",
+    "pymongo>=4.18.3",
 ]
 redis = [
     "redis>=7.0.0",
@@ -56,22 +60,23 @@ postgres = [
 ]
 fsm-backends = [
     "redis>=7.0.0",
-    "pymongo>=4.9.0",
+    "pymongo>=4.18.3",
     "asyncpg>=0.30.0",
 ]
 voice = [
     "davey>=0.2.1,<0.3",
     "PyNaCl>=1.5.0",
-    "cryptography>=42.0.0",
+    "cryptography>=50.0.0",
     "opuslib>=3.0.1",
 ]
 all = [
+    "aiohttp-socks>=0.10.1,<1",
     "davey>=0.2.1,<0.3",
-    "pymongo>=4.9.0",
+    "pymongo>=4.18.3",
     "redis>=7.0.0",
     "asyncpg>=0.30.0",
     "PyNaCl>=1.5.0",
-    "cryptography>=42.0.0",
+    "cryptography>=50.0.0",
     "opuslib>=3.0.1",
 ]
 
@@ -115,6 +120,7 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.120,<7",
     "pytest>=9.0.3",
     "pytest-asyncio>=1.3.0",
     "pytest-cov>=7.1.0",
@@ -150,3 +156,7 @@ module = [
 ignore_errors = false
 disallow_untyped_defs = true
 warn_return_any = true
+
+[tool.coverage.report]
+precision = 2
+fail_under = 92.5

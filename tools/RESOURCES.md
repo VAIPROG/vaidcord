@@ -1,14 +1,18 @@
-# Typed REST responses
+![The VaidCord heroine and robot trace three API routes](../docs/assets/routegen.webp)
 
-Generated from [models.json](models.json) and [routes.txt](routes.txt). Each example shows one item. List endpoints return an array of these items. A question mark means the field can be absent or null. Discord sends snowflakes as strings. Python converts them to integers.
+[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Reactions](../docs/reactions.md)
+
+# REST response models
+
+Generated from [models.json](models.json) and [routes.txt](routes.txt). Each example shows one item. List endpoints return an array of these items. A question mark means the field can be absent or null. Discord sends snowflakes as strings. Python converts them to integers. TypeScript returns JSON and has no typed model adapter yet.
 
 ## Emoji
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/guilds/{guild_id}/emojis` | `typed.list_guild_emojis` | `ListGuildEmojisTyped` | `list_guild_emojis_typed` |
-| `/guilds/{guild_id}/emojis/{emoji_id}` | `typed.get_guild_emoji` | `GetGuildEmojiTyped` | `get_guild_emoji_typed` |
-| `/applications/{application_id}/emojis/{emoji_id}` | `typed.get_application_emoji` | `GetApplicationEmojiTyped` | `get_application_emoji_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/guilds/{guild_id}/emojis` | `typed.list_guild_emojis` | `ListGuildEmojisTyped` | `list_guild_emojis_typed` | `rest.listGuildEmojis` |
+| `/guilds/{guild_id}/emojis/{emoji_id}` | `typed.get_guild_emoji` | `GetGuildEmojiTyped` | `get_guild_emoji_typed` | `rest.getGuildEmoji` |
+| `/applications/{application_id}/emojis/{emoji_id}` | `typed.get_application_emoji` | `GetApplicationEmojiTyped` | `get_application_emoji_typed` | `rest.getApplicationEmoji` |
 
 `animated: bool?`, `available: bool?`, `id: id?`, `managed: bool?`, `name: str?`, `require_colons: bool?`, `roles: ids?`
 
@@ -24,10 +28,10 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## Entitlement
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/applications/{application_id}/entitlements/{entitlement_id}` | `typed.get_entitlement` | `GetEntitlementTyped` | `get_entitlement_typed` |
-| `/applications/{application_id}/entitlements` | `typed.list_entitlements` | `ListEntitlementsTyped` | `list_entitlements_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/applications/{application_id}/entitlements/{entitlement_id}` | `typed.get_entitlement` | `GetEntitlementTyped` | `get_entitlement_typed` | `rest.getEntitlement` |
+| `/applications/{application_id}/entitlements` | `typed.list_entitlements` | `ListEntitlementsTyped` | `list_entitlements_typed` | `rest.listEntitlements` |
 
 `application_id: id`, `consumed: bool?`, `deleted: bool`, `ends_at: str?`, `guild_id: id?`, `id: id`, `sku_id: id`, `starts_at: str?`, `type: uint`, `user_id: id?`
 
@@ -46,10 +50,10 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## GuildScheduledEvent
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/guilds/{guild_id}/scheduled-events` | `typed.list_scheduled_events` | `ListScheduledEventsTyped` | `list_scheduled_events_typed` |
-| `/guilds/{guild_id}/scheduled-events/{event_id}` | `typed.fetch_scheduled_event` | `FetchScheduledEventTyped` | `fetch_scheduled_event_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/guilds/{guild_id}/scheduled-events` | `typed.list_scheduled_events` | `ListScheduledEventsTyped` | `list_scheduled_events_typed` | `rest.listScheduledEvents` |
+| `/guilds/{guild_id}/scheduled-events/{event_id}` | `typed.fetch_scheduled_event` | `FetchScheduledEventTyped` | `fetch_scheduled_event_typed` | `rest.fetchScheduledEvent` |
 
 `channel_id: id?`, `creator_id: id?`, `description: str?`, `entity_id: id?`, `entity_type: uint`, `guild_id: id`, `id: id`, `image: str?`, `name: str`, `privacy_level: uint`, `scheduled_end_time: str?`, `scheduled_start_time: str`, `status: uint`, `user_count: uint?`
 
@@ -69,9 +73,9 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## SKU
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/applications/{application_id}/skus` | `typed.list_skus` | `ListSkusTyped` | `list_skus_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/applications/{application_id}/skus` | `typed.list_skus` | `ListSkusTyped` | `list_skus_typed` | `rest.listSkus` |
 
 `application_id: id`, `flags: uint`, `id: id`, `name: str`, `slug: str`, `type: uint`
 
@@ -88,10 +92,10 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## SoundboardSound
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/soundboard-default-sounds` | `typed.list_default_soundboard_sounds` | `ListDefaultSoundboardSoundsTyped` | `list_default_soundboard_sounds_typed` |
-| `/guilds/{guild_id}/soundboard-sounds/{sound_id}` | `typed.get_guild_soundboard_sound` | `GetGuildSoundboardSoundTyped` | `get_guild_soundboard_sound_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/soundboard-default-sounds` | `typed.list_default_soundboard_sounds` | `ListDefaultSoundboardSoundsTyped` | `list_default_soundboard_sounds_typed` | `rest.listDefaultSoundboardSounds` |
+| `/guilds/{guild_id}/soundboard-sounds/{sound_id}` | `typed.get_guild_soundboard_sound` | `GetGuildSoundboardSoundTyped` | `get_guild_soundboard_sound_typed` | `rest.getGuildSoundboardSound` |
 
 `available: bool`, `emoji_id: id?`, `emoji_name: str?`, `guild_id: id?`, `name: str`, `sound_id: id`, `volume: float`
 
@@ -108,9 +112,9 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## StageInstance
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/stage-instances/{channel_id}` | `typed.get_stage_instance` | `GetStageInstanceTyped` | `get_stage_instance_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/stage-instances/{channel_id}` | `typed.get_stage_instance` | `GetStageInstanceTyped` | `get_stage_instance_typed` | `rest.getStageInstance` |
 
 `channel_id: id`, `discoverable_disabled: bool?`, `guild_id: id`, `guild_scheduled_event_id: id?`, `id: id`, `privacy_level: uint`, `topic: str`
 
@@ -128,11 +132,11 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## Sticker
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/guilds/{guild_id}/stickers` | `typed.list_guild_stickers` | `ListGuildStickersTyped` | `list_guild_stickers_typed` |
-| `/stickers/{sticker_id}` | `typed.get_sticker` | `GetStickerTyped` | `get_sticker_typed` |
-| `/guilds/{guild_id}/stickers/{sticker_id}` | `typed.get_guild_sticker` | `GetGuildStickerTyped` | `get_guild_sticker_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/guilds/{guild_id}/stickers` | `typed.list_guild_stickers` | `ListGuildStickersTyped` | `list_guild_stickers_typed` | `rest.listGuildStickers` |
+| `/stickers/{sticker_id}` | `typed.get_sticker` | `GetStickerTyped` | `get_sticker_typed` | `rest.getSticker` |
+| `/guilds/{guild_id}/stickers/{sticker_id}` | `typed.get_guild_sticker` | `GetGuildStickerTyped` | `get_guild_sticker_typed` | `rest.getGuildSticker` |
 
 `available: bool?`, `description: str?`, `format_type: uint`, `guild_id: id?`, `id: id`, `name: str`, `pack_id: id?`, `sort_value: uint?`, `tags: str`, `type: uint`
 
@@ -151,10 +155,10 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## Subscription
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/skus/{sku_id}/subscriptions/{subscription_id}` | `typed.get_sku_subscription` | `GetSKUSubscriptionTyped` | `get_sku_subscription_typed` |
-| `/skus/{sku_id}/subscriptions` | `typed.list_sku_subscriptions` | `ListSKUSubscriptionsTyped` | `list_sku_subscriptions_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/skus/{sku_id}/subscriptions/{subscription_id}` | `typed.get_sku_subscription` | `GetSKUSubscriptionTyped` | `get_sku_subscription_typed` | `rest.getSkuSubscription` |
+| `/skus/{sku_id}/subscriptions` | `typed.list_sku_subscriptions` | `ListSKUSubscriptionsTyped` | `list_sku_subscriptions_typed` | `rest.listSkuSubscriptions` |
 
 `canceled_at: str?`, `country: str?`, `current_period_end: str`, `current_period_start: str`, `entitlement_ids: ids`, `id: id`, `renewal_sku_ids: ids?`, `sku_ids: ids`, `status: uint`, `user_id: id`
 
@@ -178,10 +182,10 @@ Generated from [models.json](models.json) and [routes.txt](routes.txt). Each exa
 
 ## VoiceRegion
 
-| GET | Python | Go | Rust |
-| --- | --- | --- | --- |
-| `/guilds/{guild_id}/regions` | `typed.list_guild_voice_regions` | `ListGuildVoiceRegionsTyped` | `list_guild_voice_regions_typed` |
-| `/voice/regions` | `typed.list_voice_regions` | `ListVoiceRegionsTyped` | `list_voice_regions_typed` |
+| GET | Python | Go | Rust | TypeScript (JSON) |
+| --- | --- | --- | --- | --- |
+| `/guilds/{guild_id}/regions` | `typed.list_guild_voice_regions` | `ListGuildVoiceRegionsTyped` | `list_guild_voice_regions_typed` | `rest.listGuildVoiceRegions` |
+| `/voice/regions` | `typed.list_voice_regions` | `ListVoiceRegionsTyped` | `list_voice_regions_typed` | `rest.listVoiceRegions` |
 
 `custom: bool`, `deprecated: bool`, `id: str`, `name: str`, `optimal: bool`
 

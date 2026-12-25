@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import enum
+import inspect
 import logging
 import math
 import struct
@@ -30,7 +31,7 @@ from .models import (
     VoiceState,
 )
 from .player import AudioPlayer
-from .receive import AudioSink, VoiceReceiver, WaveSink
+from .receive import AudioSink, CallbackSink, VoiceFrame, VoiceReceiver, WaveSink
 from .sources import AudioSource
 from .udp import VoiceUDPClient
 
@@ -98,15 +99,15 @@ class VoiceManager:
             bot_id = getattr(self._bot, "id", None)
             if bot_id is not None and str(data.get("user_id")) != str(bot_id):
                 return
-            guild_id = int(data["guild_id"])
-            self._states[guild_id] = VoiceState(
-                guild_id=guild_id,
-                channel_id=int(data["channel_id"]) if data.get("channel_id") else None,
-                user_id=int(data["user_id"]) if data.get("user_id") else None,
-                session_id=data["session_id"],
-                raw_data=dict(data),
-            )
-            self._event_for(guild_id).set()
+            try:
+                state = VoiceState.from_gateway(data)
+            except (TypeError, ValueError):
+                return
+            self._states[state.guild_id] = state
+            connection = self._connections.get(state.guild_id)
+            if connection is not None and connection.state.session_id == state.session_id:
+                connection.state = state
+            self._event_for(state.guild_id).set()
         elif event_type == "VOICE_SERVER_UPDATE":
             guild_id = int(data["guild_id"])
             if not data.get("endpoint"):
@@ -506,6 +507,33 @@ class VoiceConnection:
     # Inbound audio                                                      #
     # ------------------------------------------------------------------ #
 
+    async def set_muted(self, muted: bool = True) -> None:
+        """Change Gateway self-mute while preserving self-deaf. Pause playback separately."""
+        if not self.is_connected or self.state.channel_id is None:
+            raise RuntimeError("Voice is disconnected")
+        await self.bot.runtime.send_payload({"op": 4, "d": {
+            "guild_id": str(self.guild_id), "channel_id": str(self.state.channel_id),
+            "self_mute": muted, "self_deaf": self.state.raw_data.get("self_deaf", False),
+        }})
+
+    def on_audio(self, user_id: int):
+        """Start a synchronous PCM handler for one consenting speaker."""
+        if user_id <= 0:
+            raise ValueError("Expected a speaker ID")
+
+        def register(callback: Callable[[VoiceFrame], None]):
+            if inspect.iscoroutinefunction(callback):
+                raise TypeError("Use a synchronous audio handler")
+
+            def deliver(frame: VoiceFrame) -> None:
+                if frame.user_id == user_id:
+                    callback(frame)
+
+            self.listen(CallbackSink(deliver))
+            return callback
+
+        return register
+
     def listen(self, sink: AudioSink) -> VoiceReceiver:
         """Start receiving audio from the channel into ``sink``."""
         if self._receiver is not None and self._receiver.is_running:
@@ -798,7 +826,11 @@ class VoiceConnection:
         if manager is None or channel_id is None:
             raise RuntimeError("Cannot rejoin voice: no manager or channel available")
         state, server = await manager.request_join(
-            self.guild_id, channel_id, wait_timeout=wait_timeout
+            self.guild_id,
+            channel_id,
+            self_mute=self.state.raw_data.get("self_mute", False),
+            self_deaf=self.state.raw_data.get("self_deaf", False),
+            wait_timeout=wait_timeout,
         )
         self.state = state
         self.server = server

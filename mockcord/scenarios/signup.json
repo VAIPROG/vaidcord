@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "channel_id": "124",
+  "steps": [
+    {"user_id": "2", "content": "!join", "expected": "Signup:name"},
+    {"user_id": "42", "content": "!join", "expected": "Signup:name"},
+    {"user_id": "2", "content": "Luna", "expected": "Signup:confirm"},
+    {"user_id": "42", "content": "Kai", "expected": "Signup:confirm"},
+    {"user_id": "2", "content": "yes", "expected": "idle"}
+  ]
+}

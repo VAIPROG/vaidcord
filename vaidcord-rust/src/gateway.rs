@@ -11,6 +11,8 @@
 //! * Typed [`Intents`], op 3 presence updates and op 8 guild-member requests
 //!   through a cloneable [`GatewayHandle`].
 
+mod heartbeat;
+use heartbeat::HeartbeatAck;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
@@ -61,6 +63,14 @@ impl Intents {
     pub const AUTO_MODERATION_EXECUTION: Intents = Intents(1 << 21);
     pub const GUILD_MESSAGE_POLLS: Intents = Intents(1 << 24);
     pub const DIRECT_MESSAGE_POLLS: Intents = Intents(1 << 25);
+
+    pub fn select(flags: impl IntoIterator<Item = Self>) -> Self {
+        flags.into_iter().fold(Self::none(), |set, flag| set | flag)
+    }
+
+    pub const fn text_commands() -> Self {
+        Self(Self::GUILDS.0 | Self::GUILD_MESSAGES.0 | Self::MESSAGE_CONTENT.0)
+    }
 
     /// No intents.
     pub const fn none() -> Intents {
@@ -120,6 +130,12 @@ impl Intents {
     /// Whether no intents are set.
     pub const fn is_empty(self) -> bool {
         self.0 == 0
+    }
+}
+
+impl From<u64> for Intents {
+    fn from(value: u64) -> Self {
+        Self::from_bits(value)
     }
 }
 
@@ -337,23 +353,36 @@ impl GatewayHandle {
 
     /// Send an op 8 Request Guild Members; results arrive as
     /// `GUILD_MEMBERS_CHUNK` dispatches.
-    pub async fn request_guild_members(
-        &self,
-        request: &GuildMembersRequest,
-    ) -> Result<(), Error> {
+    pub async fn request_guild_members(&self, request: &GuildMembersRequest) -> Result<(), Error> {
         self.send(request_guild_members_payload(request)).await
+    }
+
+    #[cfg(feature = "voice")]
+    pub(crate) fn try_leave(&self, guild: u64) {
+        let _ = self.commands.try_send(GatewayCommand::Send(
+            json!({"op":4,"d":{"guild_id":guild.to_string(),"channel_id":null,"self_mute":false,"self_deaf":false}})
+        ));
     }
 
     /// Cleanly close the connection and stop the reconnect loop.
     pub async fn shutdown(&self) {
-        let _ = self.commands.send(GatewayCommand::Shutdown).await;
+        // Enqueuing shutdown alone lets a short-lived runtime cancel the writer
+        // before earlier payloads (notably a voice leave) reach the socket.
+        let _ = tokio::time::timeout(Duration::from_secs(5), async {
+            if self.commands.send(GatewayCommand::Shutdown).await.is_ok() {
+                self.commands.closed().await;
+            }
+        })
+        .await;
     }
 }
 
 /// A running gateway connection: an event stream plus a command handle.
 #[derive(Debug)]
 pub struct GatewayConnection {
-    events: mpsc::Receiver<GatewayEvent>,
+    #[cfg(feature = "voice")]
+    pub(crate) pending: std::collections::VecDeque<GatewayEvent>,
+    pub(crate) events: mpsc::Receiver<GatewayEvent>,
     handle: GatewayHandle,
 }
 
@@ -361,6 +390,10 @@ impl GatewayConnection {
     /// Receive the next lifecycle/dispatch event (`None` when the runner has
     /// stopped for good).
     pub async fn next_event(&mut self) -> Option<GatewayEvent> {
+        #[cfg(feature = "voice")]
+        if let Some(event) = self.pending.pop_front() {
+            return Some(event);
+        }
         self.events.recv().await
     }
 
@@ -413,6 +446,8 @@ impl GatewayClient {
         };
         tokio::spawn(runner.run());
         Ok(GatewayConnection {
+            #[cfg(feature = "voice")]
+            pending: Default::default(),
             events: events_rx,
             handle: GatewayHandle {
                 commands: commands_tx,
@@ -482,7 +517,9 @@ impl GatewayRunner {
             let started = Instant::now();
             match self.run_connection(resume).await {
                 Ok(ConnectionEnd::Shutdown) | Ok(ConnectionEnd::Fatal) => return,
-                Ok(ConnectionEnd::Reconnect { resume: next_resume }) => {
+                Ok(ConnectionEnd::Reconnect {
+                    resume: next_resume,
+                }) => {
                     resume = next_resume;
                     // A connection that lived for a while resets the backoff.
                     if started.elapsed() > Duration::from_secs(60) {
@@ -523,11 +560,11 @@ impl GatewayRunner {
     async fn run_connection(&mut self, resume: bool) -> Result<ConnectionEnd, Error> {
         let can_resume = resume && self.session.session_id.is_some();
         let url = self.gateway_url(can_resume).await?;
-        let (stream, _) = tokio_tungstenite::connect_async(url).await?;
+        let stream = crate::socket::connect(url).await?;
         let (mut sink, mut stream) = stream.split();
 
         let (outbound_tx, mut outbound_rx) = mpsc::channel::<OutboundMessage>(64);
-        let ack_received = Arc::new(AtomicBool::new(true));
+        let ack_received = Arc::new(HeartbeatAck::ready());
         let last_seq = Arc::new(AtomicI64::new(self.session.seq.unwrap_or(i64::MIN)));
         let mut heartbeat_task: Option<tokio::task::JoinHandle<()>> = None;
         let mut close_code: Option<u16> = None;
@@ -570,7 +607,7 @@ impl GatewayRunner {
                                     if let Some(task) = heartbeat_task.take() {
                                         task.abort();
                                     }
-                                    ack_received.store(true, Ordering::SeqCst);
+                                    ack_received.acknowledge();
                                     heartbeat_task = Some(tokio::spawn(heartbeat_loop(
                                         interval_ms,
                                         outbound_tx.clone(),
@@ -650,7 +687,7 @@ impl GatewayRunner {
                                     break ConnectionEnd::Reconnect { resume: resumable };
                                 }
                                 11 => {
-                                    ack_received.store(true, Ordering::SeqCst);
+                                    ack_received.acknowledge();
                                 }
                                 _ => {}
                             }
@@ -726,7 +763,7 @@ where
 async fn heartbeat_loop(
     interval_ms: u64,
     outbound: mpsc::Sender<OutboundMessage>,
-    ack_received: Arc<AtomicBool>,
+    ack_received: Arc<HeartbeatAck>,
     last_seq: Arc<AtomicI64>,
 ) {
     let jitter_ms = (interval_ms as f64
@@ -738,7 +775,9 @@ async fn heartbeat_loop(
     let mut ticker = tokio::time::interval(Duration::from_millis(interval_ms.max(1)));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
-        if !ack_received.swap(false, Ordering::SeqCst) {
+        // Tokio intervals tick immediately. Wait here so the first ACK gets a full period.
+        ticker.tick().await;
+        if !ack_received.take() {
             let _ = outbound.send(OutboundMessage::MissedAck).await;
             return;
         }
@@ -753,7 +792,6 @@ async fn heartbeat_loop(
         {
             return;
         }
-        ticker.tick().await;
     }
 }
 
@@ -872,5 +910,48 @@ mod tests {
         assert!(url.starts_with("wss://gateway.discord.gg"));
         assert!(url.contains("v=10"));
         assert!(url.contains("encoding=json"));
+    }
+}
+
+#[test]
+fn select_named_intents() {
+    let mask = Intents::select([
+        Intents::GUILDS,
+        Intents::GUILD_MESSAGES,
+        Intents::MESSAGE_CONTENT,
+        Intents::GUILDS,
+    ]);
+    assert_eq!(mask, Intents::text_commands());
+    assert_eq!(mask, Intents::from(33281));
+}
+
+#[cfg(test)]
+mod shutdown_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn heartbeat_waits_for_ack_before_reconnecting() {
+        let (tx, mut rx) = mpsc::channel(4);
+        let ack = Arc::new(HeartbeatAck::ready());
+        let task = tokio::spawn(heartbeat_loop(100, tx, ack.clone(), Arc::new(AtomicI64::new(7))));
+        assert!(matches!(rx.recv().await, Some(OutboundMessage::Payload(_))));
+        assert!(tokio::time::timeout(Duration::from_millis(10), rx.recv()).await.is_err());
+        ack.acknowledge();
+        assert!(matches!(rx.recv().await, Some(OutboundMessage::Payload(_))));
+        assert!(matches!(rx.recv().await, Some(OutboundMessage::MissedAck)));
+        task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn shutdown_waits_for_the_gateway_writer() {
+        let (commands, mut rx) = mpsc::channel(2);
+        let handle = GatewayHandle { commands };
+        handle.send(json!({"op":4})).await.unwrap();
+        let end = tokio::spawn(async move { handle.shutdown().await });
+        assert!(matches!(rx.recv().await, Some(GatewayCommand::Send(_))));
+        assert!(matches!(rx.recv().await, Some(GatewayCommand::Shutdown)));
+        assert!(!end.is_finished());
+        drop(rx);
+        end.await.unwrap();
     }
 }

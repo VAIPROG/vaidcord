@@ -16,8 +16,12 @@
 //!    encryption, frame pacing, audio sources and the receive path.
 
 pub mod bot;
+pub mod chat;
 pub mod client;
+mod extended;
 pub mod config;
+#[cfg(feature = "proxy")]
+pub mod network;
 pub mod dispatcher;
 pub mod error;
 pub mod events;
@@ -26,42 +30,58 @@ pub mod filters;
 pub mod formatter;
 pub mod gateway;
 pub mod http;
+pub mod middleware;
+pub mod conversation;
+pub use conversation::{Form, MessageGuard};
+pub mod mockcord;
+pub mod models;
+#[cfg(test)]
+mod resource_tests;
 /// Typed parameters for generated REST methods.
 #[path = "resources_gen.rs"]
 pub mod resources;
-#[cfg(test)]
-mod resource_tests;
-pub mod middleware;
-pub mod models;
 pub mod router;
+mod search;
+mod socket;
 pub mod voice;
+pub mod webhooks;
 
 pub use bot::{Bot, BotBuilder};
+pub use chat::Chat;
 pub use client::{Client, RequestParts};
 pub use config::Config;
 pub use dispatcher::Dispatcher;
 pub use error::{DiscordApiErrorBody, Error};
+pub use mockcord::{MockCord, MockCordProcess};
+mod updates;
+pub use models::BulkDeletedMessages;
+pub use updates::{
+    MessagePatch, PollVote, TypingStart, VoiceChannelEffect, VoiceServerUpdate, VoiceStateUpdate,
+};
+mod reactions;
 pub use events::{Event, EventKind};
 pub use extract::{Args, Captures, Command, Content, ExtractBag, FromHandlerArg};
-pub use middleware::{Middleware, Next, middleware};
 pub use filters::{
     FilterOutcome, MessageFilter, and, command, command_help, command_help_with_prefixes,
     command_settings, command_settings_with_prefixes, command_start, command_start_with_prefixes,
     command_with_prefixes, not, or,
 };
 pub use formatter::{
-    bold, code_block, escape_markdown, inline_code, italic, mention_channel, mention_role,
-    mention_user,
+    bold, bullets, code_block, escape_markdown, heading, inline_code, italic, mention_channel,
+    mention_role, mention_user, message_link, numbered, quote, relative_time, snowflake_time_ms,
+    spoiler, strikethrough, subheading, subtext, underline,
 };
 pub use gateway::{
     GatewayClient, GatewayCloseAction, GatewayConnection, GatewayDispatch, GatewayEvent,
     GatewayHandle, GuildMembersRequest, Intents, PresenceUpdate, classify_gateway_close_code,
 };
 pub use http::{RateLimitInfo, parse_rate_limit_headers, route_bucket_key};
+pub use middleware::{BaseMiddleware, Middleware, Next, middleware, provide};
 pub use models::{
     Channel, Embed, Guild, Interaction, InteractionResponse, Member, Message, MessagePayload,
     Ready, Role, User,
 };
+pub use reactions::{Reaction, ReactionClear, ReactionEmoji, ReactionFilter, ReactionQuery};
 pub use router::{
     HandlerResult, MessageHandler, MessageHandlerDef, Router, author_id, content_starts_with,
 };

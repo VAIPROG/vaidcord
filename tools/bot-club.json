@@ -1,0 +1,21 @@
+[
+  ["42", "!echo hello", "hello"],
+  ["42", "!play", "Score: 1"],
+  ["43", "!play", "Score: 1"],
+  ["42", "!play", "Score: 2"],
+  ["42", "!play reset", "Score: 0"],
+  ["42", "!book borrow Dune", "Enjoy Dune"],
+  ["43", "!book borrow Dune", "Already checked out"],
+  ["43", "!book return Dune", "Not your loan"],
+  ["42", "!book return Dune", "Returned"],
+  ["42", "!pizza mushroom", "Mushroom 1 • Olive 0"],
+  ["42", "!pizza olive", "Mushroom 0 • Olive 1"],
+  ["43", "!pizza mushroom", "Mushroom 1 • Olive 1"],
+  ["42", "!todo add Tea", "Next: Tea"],
+  ["42", "!todo add Walk", "Next: Tea"],
+  ["43", "!todo done", "All done!"],
+  ["42", "!todo done", "Next: Walk"],
+  ["42", "!todo done", "All done!"],
+  ["42", "!help jion", "Try !join"],
+  ["42", "!help xyz", "Try !join, !leave or !count"]
+]

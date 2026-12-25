@@ -1,9 +1,20 @@
+![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
+
+[First run](../docs/README.md) · [Examples](examples/) · [API lookup](../tools/COVERAGE.md#rest-methods) · [Voice](../docs/voice.md)
+
 # VaidCord Rust
 
-Rust SDK for VaidCord. Status: **alpha** — the core layers described in
-`UNITED.md` are implemented: gateway, bot facade, router + middleware +
-dispatcher, rate-limited REST client, typed models, and voice transport
-foundations that are wire-compatible with the Python SDK.
+[![rust](https://img.shields.io/badge/Rust-edition%202024-a34b26?logo=rust&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+
+Build a bot with the Gateway, typed models, REST client and middleware.
+Enable `voice` for playback and listening. [Test a call locally](../docs/voice.md)
+or [compare the four SDKs](../docs/sdk.md).
+
+## Reactions
+
+[Run the local example](../docs/reactions.md) to add and remove Unicode
+and custom emoji. The guide also shows how to split normal and super
+reactions before middleware runs. See the [Gateway guide](../docs/updates.md) for voice, typing and message edits.
 
 ## Shared REST methods
 
@@ -28,7 +39,7 @@ async fn main() -> Result<(), vaidcord::Error> {
     });
 
     Bot::builder()
-        .token(std::env::var("DISCORD_TOKEN").unwrap())
+        .token(std::env::var("DISCORD_BOT_TOKEN").unwrap())
         .intents(Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT)
         .router(router)
         .run()
@@ -95,7 +106,9 @@ Typed `User`, `Channel`, `Message`, `Guild`, `Role`, `Member`, `Embed`
 (with a fluent builder), `Interaction`, `Ready`. All deserializers ignore
 unknown fields.
 
-### Voice transport foundations
+### Voice calls and transport
+
+Use `voice-transport` for packet crypto, `voice` for DAVE calls and `proxy` for SOCKS and the native network helper.
 
 The `voice` module mirrors `vaidcord-py/src/vaidcord/voice/` and is verified
 wire-compatible (byte-for-byte known-answer tests generated from the Python
@@ -123,12 +136,12 @@ Use `session.send_opus(&udp, cipher.as_ref(), &packet).await?` for one packet
 or `session.play(&udp, cipher.as_ref(), &mut source).await?` to pace a whole
 source and append five silence packets. Set speaking on the voice gateway
 before playback and clear it afterwards. These helpers handle RTP transport.
-Channels that require DAVE still need an external MLS implementation.
+For DAVE calls use [join_voice](../docs/voice.md) with the `voice` feature. It manages the MLS session and wraps Opus before transport encryption.
 
 Opus encode/decode is optional:
 
 ```toml
-vaidcord = { version = "0.1", features = ["opus"] }  # needs system libopus
+vaidcord = { version = "0.3", features = ["opus"] }  # needs system libopus
 ```
 
 Without the `opus` feature the SDK is opus-passthrough: you feed pre-encoded
@@ -138,13 +151,23 @@ opus packets in and receive opus packets out.
 
 | Example | What it shows |
 |---|---|
-| `examples/basic.rs` | REST request parts + formatting helpers |
-| `examples/router.rs` | imperative router registration |
-| `examples/decorator_router.rs` | every `#[on_message]` filter form |
-| `examples/bot_middleware.rs` | middleware ordering, nesting, dispatcher |
-| `examples/voice_transport.rs` | no-network voice packet seal/open + IP discovery |
+| `examples/preview_rest_request.rs` | REST request parts + formatting helpers |
+| `examples/route_start_command.rs` | imperative router registration |
+| `examples/combine_command_filters.rs` | every `#[on_message]` filter form |
+| `examples/trace_middleware.rs` | middleware ordering, nesting, dispatcher |
+| `examples/inspect_voice_transport.rs` | no-network voice packet seal/open + IP discovery |
+| [build_message_card](examples/build_message_card.rs) | Format the same message as Python and Go |
+| [preview_embed](examples/preview_embed.rs) | Inspect an embed as JSON |
+| [replay_gateway_events](examples/replay_gateway_events.rs) | Voice state, soundboard effects and partial message edits |
+| [route_emoji_votes](examples/route_emoji_votes.rs) | Route normal, super and removed votes offline |
+| [edit_and_delete_message](examples/edit_and_delete_message.rs) | Post, edit, read and delete with the [MockCord server](../docs/local.md) |
+| [page_reaction_voters](examples/page_reaction_voters.rs) | Page through voters on the same mock |
+| [inspect_stage](examples/inspect_stage.rs) | Read a typed stage on the mock |
+| [encode_pcm_stream](examples/encode_pcm_stream.rs) | Convert short reads to 20 ms frames with `--features opus` |
+| [check_voice_roundtrip](examples/check_voice_roundtrip.rs) | Test two notes with `--features voice`. Live playback requires `-- --live` |
+| [simulate_voice_call](examples/simulate_voice_call.rs) | Run both sides of a DAVE call with `--features voice-test` |
 
-Run with `cargo run --example bot_middleware` etc.
+Run `cargo run --example route_emoji_votes` or follow the [voice walkthrough](../docs/voice.md).
 
 ## Development
 

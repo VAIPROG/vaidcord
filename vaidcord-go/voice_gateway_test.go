@@ -1,3 +1,5 @@
+//go:build voice
+
 package vaidcord
 
 import (
@@ -292,6 +294,8 @@ func (f *fakeVoiceServer) serveWS(conn *websocket.Conn) {
 			}
 			keyJSON := secretKeyJSON()
 			send(fmt.Sprintf(`{"op":4,"seq":3,"d":{"mode":"aead_aes256_gcm_rtpsize","secret_key":%s}}`, keyJSON))
+		case VoiceOpResume:
+			send(`{"op":9,"seq":4,"d":{}}`)
 		case VoiceOpHeartbeat:
 			var beat struct {
 				SeqAck *int `json:"seq_ack"`
@@ -415,5 +419,105 @@ func TestPlayFileAlreadyCancelled(t *testing.T) {
 	cancel()
 	if err := new(VoiceConnection).PlayFile(ctx, "unused.wav"); err != context.Canceled {
 		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
+
+func TestVoiceReceiveAndResume(t *testing.T) {
+	f := newFakeVoiceServer(t)
+	v := NewVoiceConnection(VoiceServerInfo{GuildID: "guild-1", UserID: "1", SessionID: "sess", Token: "voice-token", Endpoint: "ws" + strings.TrimPrefix(f.server.URL, "http")}, VoiceGatewayConfig{HandshakeTimeout: 2 * time.Second})
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	if err := v.Connect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer v.Close()
+	if err := v.Listen(ctx, nil); err == nil {
+		t.Fatal("nil sink")
+	}
+	packet, err := v.SealOpusFrame(OpusSilenceFrame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := v.udp.LocalAddr().(*net.UDPAddr)
+	for _, data := range [][]byte{{0x80, 200, 0, 1, 0, 0, 0, 0}, {1, 2}, packet} {
+		if _, err := f.udp.WriteToUDP(data, address); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listen, stop := context.WithCancel(ctx)
+	defer stop()
+	hits := 0
+	err = v.Listen(listen, func(frame VoiceFrame) {
+		hits++
+		if frame.SSRC != 321 || string(frame.Opus) != string(OpusSilenceFrame) {
+			t.Error(frame)
+		}
+		stop()
+	})
+	if err != context.Canceled || hits != 1 {
+		t.Fatal(err, hits)
+	}
+	if err := v.PlayFile(ctx, "pipe:0", WithFFmpegExecutable("/missing/ffmpeg"), WithFFmpegStdin(strings.NewReader("")), WithFFmpegBitrate(64), WithFFmpegBeforeOptions("-nostdin"), WithFFmpegOptions("-vn")); err == nil {
+		t.Fatal("missing executable")
+	}
+	v.mu.Lock()
+	old := v.conn
+	v.mu.Unlock()
+	old.Close()
+	for {
+		v.mu.Lock()
+		resumed := v.resumed
+		v.mu.Unlock()
+		if resumed {
+			break
+		}
+		select {
+		case <-v.Done():
+			t.Fatal(v.Err())
+		case <-ctx.Done():
+			t.Fatal("resume timeout")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if err := v.sendHeartbeat(); err != nil {
+		t.Fatal(err)
+	}
+	for v.Latency() == 0 {
+		select {
+		case <-ctx.Done():
+			t.Fatal("ACK timeout")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if err := v.Close(); err != nil {
+		t.Fatal(err)
+	}
+	<-v.Done()
+}
+
+func TestVoiceHandshakeFailure(t *testing.T) {
+	for _, payload := range []string{"invalid", `{"op":2,"d":{"modes":["unknown"]}}`, `{"op":4,"d":{"mode":"unknown"}}`} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			up := websocket.Upgrader{}
+			c, e := up.Upgrade(w, r, nil)
+			if e != nil {
+				return
+			}
+			defer c.Close()
+			c.ReadMessage()
+			c.WriteMessage(websocket.TextMessage, []byte(payload))
+		}))
+		v := NewVoiceConnection(VoiceServerInfo{Endpoint: "ws" + strings.TrimPrefix(server.URL, "http")}, VoiceGatewayConfig{HandshakeTimeout: time.Second})
+		if err := v.Connect(t.Context()); err == nil {
+			t.Error(payload)
+		}
+		v.Close()
+		server.Close()
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	v := NewVoiceConnection(VoiceServerInfo{Endpoint: "ws://127.0.0.1:1"}, VoiceGatewayConfig{})
+	if err := v.Connect(ctx); err == nil {
+		t.Fatal("cancelled dial")
 	}
 }

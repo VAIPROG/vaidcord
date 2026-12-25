@@ -73,16 +73,18 @@ jobs:
 
       - name: Validate release tag
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
+            TAG="$INPUT_TAG"
           else
             TAG="${GITHUB_REF_NAME}"
           fi
-          case "$TAG" in
-            vaidcord-go/v*) ;;
-            *) echo "Tag ${TAG} must look like vaidcord-go/vX.Y.Z" >&2; exit 1 ;;
-          esac
+          if [[ ! "$TAG" =~ ^vaidcord-go/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid module tag" >&2
+            exit 1
+          fi
           VERSION="${TAG#vaidcord-go/v}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
@@ -145,12 +147,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
+          flags=()
+          if [[ "${{ steps.meta.outputs.version }}" == *-* ]]; then flags+=(--prerelease); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "VAIDCORD-GO ${{ steps.meta.outputs.version }}" --notes-file release-notes.md
+            gh release edit "$TAG" "${flags[@]}" --title "VAIDCORD-GO ${{ steps.meta.outputs.version }}" --notes-file release-notes.md
             gh release upload "$TAG" release-card.svg --clobber
           else
             # --target creates the tag when it does not exist yet (dispatch mode).
-            gh release create "$TAG" release-card.svg \
+            gh release create "$TAG" release-card.svg "${flags[@]}" \
               --title "VAIDCORD-GO ${{ steps.meta.outputs.version }}" \
               --notes-file release-notes.md --target "${GITHUB_SHA}"
           fi

@@ -286,6 +286,9 @@ impl VoiceReceiver {
             return Ok(None);
         }
         let (packet, opus): (RtpPacket, Vec<u8>) = self.voice_box.open_packet(datagram)?;
+        if opus.is_empty() {
+            return Ok(None);
+        }
         Ok(Some(ReceivedFrame {
             user_id: self.ssrc_to_user(packet.ssrc),
             ssrc: packet.ssrc,

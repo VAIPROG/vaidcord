@@ -43,6 +43,12 @@ jobs:
         with:
           workspaces: vaidcord-rust
 
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+      - name: Require a clean audit including all optional voice dependencies
+        run: cargo deny --all-features check
+
       - name: Tests (default + opus features)
         id: count
         run: |
@@ -87,13 +93,15 @@ jobs:
 
       - name: Validate release tag matches crate version
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           VERSION=$(cargo metadata --no-deps --format-version 1 \
             | python3 -c "import json,sys; d=json.load(sys.stdin); print(next(p['version'] for p in d['packages'] if p['name']=='vaidcord'))")
           MACROS_VERSION=$(cargo metadata --no-deps --format-version 1 --manifest-path macros/Cargo.toml \
             | python3 -c "import json,sys; d=json.load(sys.stdin); print(next(p['version'] for p in d['packages'] if p['name']=='vaidcord-macros'))")
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
+            TAG="$INPUT_TAG"
             [ -z "$TAG" ] && TAG="rust-v${VERSION}"
           else
             TAG="${GITHUB_REF_NAME}"
@@ -106,10 +114,23 @@ jobs:
           echo "macros-version=${MACROS_VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
+      - name: Publish the optional DAVE dependency
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          version=$(python3 -c 'import tomllib;print(tomllib.load(open("../vaidcord-dave/Cargo.toml","rb"))["package"]["version"])')
+          if ! curl -fsS https://index.crates.io/va/id/vaidcord-dave | jq -es --arg v "$version" 'any(.[]; .vers == $v)' >/dev/null; then
+            cargo publish --manifest-path ../vaidcord-dave/Cargo.toml
+          fi
+
       - name: Publish vaidcord-macros
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
+          if curl -fsS https://index.crates.io/va/id/vaidcord-macros | grep -F '"vers":"${{ steps.meta.outputs.macros-version }}"' >/dev/null; then
+            echo "Macro version already indexed"
+            exit 0
+          fi
           set +e
           OUTPUT=$(cargo publish --manifest-path macros/Cargo.toml 2>&1)
           STATUS=$?
@@ -224,12 +245,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
+          flags=()
+          if [[ "${{ steps.meta.outputs.version }}" == *-* ]]; then flags+=(--prerelease); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "VAIDCORD-RUST ${{ steps.meta.outputs.version }}" --notes-file release-notes.md
+            gh release edit "$TAG" "${flags[@]}" --title "VAIDCORD-RUST ${{ steps.meta.outputs.version }}" --notes-file release-notes.md
             gh release upload "$TAG" release-card.svg --clobber
           else
             # --target creates the tag when it does not exist yet (dispatch mode).
-            gh release create "$TAG" release-card.svg \
+            gh release create "$TAG" release-card.svg "${flags[@]}" \
               --title "VAIDCORD-RUST ${{ steps.meta.outputs.version }}" \
               --notes-file release-notes.md --target "${GITHUB_SHA}"
           fi

@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](../../docs/assets/routegen.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # Python driver architecture
 
 VaidCord keeps the Python side intentionally small in surface area and rich in composition. The runtime pipeline is:
@@ -281,14 +285,14 @@ The dispatcher exposes three startup modes:
 - Make privileged intents opt-in through config or environment variables, especially `GUILD_MEMBERS` and `GUILD_PRESENCES`.
 - Use `StatesGroup`, `State`, and injected `FSMContext` for multi-step conversations.
 - Use event-specific shortcuts instead of raw `on_event(EventType.X)` when a documented Discord receive event exists.
-- Use `MockBot` and `MockDiscordServer` to test event flow without Discord.
+- Use `MockCord` or `MockCordClient` to test event flow without Discord.
 
 ## Example map
 
-- [examples/hello_echo_bot.py](../examples/hello_echo_bot.py) - smallest end-to-end bot.
-- [examples/intents_permissions_bot.py](../examples/intents_permissions_bot.py) - explicit intents plus permission checklist.
-- [examples/advanced_router_di.py](../examples/advanced_router_di.py) - nested routers, DI, middleware, poll helpers, and gateway-event shortcuts.
-- [examples/fsm_conversation.py](../examples/fsm_conversation.py) - a stateful conversation flow.
-- [examples/mock_testing.py](../examples/mock_testing.py) - deterministic testing with the mock layer.
-- [examples/mock_server_ui.py](../examples/mock_server_ui.py) - local mock server with browser UI.
-- [examples/oauth2_workflow.py](../examples/oauth2_workflow.py) - richer OAuth2 URL and token helpers.
+- [examples/Your_First_ECHO_bot.py](../examples/Your_First_ECHO_bot.py) - smallest end-to-end bot.
+- [examples/check_bot_permissions.py](../examples/check_bot_permissions.py) - explicit intents plus permission checklist.
+- [examples/inject_command_services.py](../examples/inject_command_services.py) - nested routers, DI, middleware, poll helpers, and gateway-event shortcuts.
+- [examples/signup_conversation.py](../examples/signup_conversation.py) - a stateful conversation flow.
+- [examples/Two_Bots_One_Room.py](../examples/Two_Bots_One_Room.py) - deterministic testing with the mock layer.
+- [examples/signup_in_mockcord.py](../examples/signup_in_mockcord.py) - pass `--serve` to keep the browser UI open.
+- [examples/oauth_token_walkthrough.py](../examples/oauth_token_walkthrough.py) - richer OAuth2 URL and token helpers.

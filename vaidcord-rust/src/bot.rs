@@ -65,8 +65,8 @@ impl BotBuilder {
     }
 
     /// Set the gateway intents sent in IDENTIFY.
-    pub fn intents(mut self, intents: Intents) -> Self {
-        self.intents = intents;
+    pub fn intents(mut self, intents: impl Into<Intents>) -> Self {
+        self.intents = intents.into();
         self
     }
 
@@ -182,8 +182,9 @@ impl Bot {
 
     /// Connect to the gateway and return a handle plus a background dispatch
     /// task, for programs that need to keep control of the main task.
-    pub async fn spawn(self) -> Result<(GatewayHandle, tokio::task::JoinHandle<Result<(), Error>>), Error>
-    {
+    pub async fn spawn(
+        self,
+    ) -> Result<(GatewayHandle, tokio::task::JoinHandle<Result<(), Error>>), Error> {
         let gateway = GatewayClient::new(self.client.clone());
         let connection = gateway.connect(self.intents).await?;
         let handle = connection.handle();

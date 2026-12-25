@@ -89,6 +89,26 @@ class Formatter:
     )
 
     @staticmethod
+    def heading(text: str) -> str:
+        return f"# {text}"
+
+    @staticmethod
+    def subheading(text: str) -> str:
+        return f"## {text}"
+
+    @staticmethod
+    def subtext(text: str) -> str:
+        return f"-# {text}"
+
+    @staticmethod
+    def bullets(*items: str) -> str:
+        return "\n".join(f"- {item}" for item in items)
+
+    @staticmethod
+    def numbered(*items: str) -> str:
+        return "\n".join(f"{i}. {item}" for i, item in enumerate(items, 1))
+
+    @staticmethod
     def bold(text: str) -> str:
         """Make text bold."""
         return f"**{text}**"
@@ -179,6 +199,22 @@ class Formatter:
     def mention_channel(channel_id: int) -> str:
         """Create a channel mention."""
         return f"<#{channel_id}>"
+
+    @staticmethod
+    def relative_time(seconds: int) -> str:
+        return Formatter.timestamp(timestamp=seconds, style=TimestampStyle.RELATIVE)
+
+    @staticmethod
+    def message_link(guild: int | str, channel: int | str, message: int | str) -> str:
+        """Pass @me for a direct message."""
+        return f"https://discord.com/channels/{guild}/{channel}/{message}"
+
+    @staticmethod
+    def snowflake_time_ms(snowflake: int) -> int:
+        """Return Unix milliseconds, including Discord's epoch offset."""
+        if not 0 <= snowflake < 1 << 64:
+            raise ValueError("Expected an unsigned 64-bit snowflake")
+        return (snowflake >> 22) + 1420070400000
 
     @staticmethod
     def timestamp(

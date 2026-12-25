@@ -44,6 +44,7 @@ from vaidcord.types.resources import (
 
 if TYPE_CHECKING:
     from vaidcord.bot import Bot
+    from vaidcord.voice.models import VoiceState
 
 __all__ = [
     "SKU",
@@ -77,6 +78,7 @@ __all__ = [
     "Reaction",
     "Ready",
     "Resume",
+    "GatewayRateLimit",
     "Role",
     "SoundboardSound",
     "StageInstance",
@@ -486,10 +488,12 @@ class Message:
             raise RuntimeError("Message is not bound to a bot instance")
         return await self.bot.unpin_message(self.channel_id, self.id)
 
-    async def add_reaction(self, emoji: str) -> dict[str, Any]:
+    async def add_reaction(self, emoji: str, *, burst: bool = False) -> dict[str, Any]:
         """React to this message."""
         if self.bot is None:
             raise RuntimeError("Message is not bound to a bot instance")
+        if burst:
+            return await self.bot.add_reaction(self.channel_id, self.id, emoji, burst=True)
         return await self.bot.add_reaction(self.channel_id, self.id, emoji)
 
 
@@ -505,6 +509,15 @@ class Ready:
     shard: tuple[int, int] | None = None
     application: dict[str, Any] | None = None
     raw_data: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass(frozen=True, slots=True)
+class GatewayRateLimit:
+    """A Gateway command limit, with retry_after in seconds."""
+
+    opcode: int
+    retry_after: float
+    meta: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -624,6 +637,7 @@ class Event:
     payload: Any | None = None
     ready: Ready | None = None
     resume: Resume | None = None
+    rate_limit: GatewayRateLimit | None = None
     deleted_message: DeletedMessage | None = None
     deleted_messages: BulkDeletedMessages | None = None
     reaction: Reaction | None = None
@@ -631,6 +645,8 @@ class Event:
     poll_vote: PollVote | None = None
     raw_data: dict[str, Any] = field(default_factory=dict)
     bot: Bot | None = field(default=None, repr=False, compare=False)
+
+    voice_state: VoiceState | None = None
 
     @property
     def is_message_event(self) -> bool:
