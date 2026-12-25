@@ -67,9 +67,9 @@ pub use filters::{
     command_with_prefixes, not, or,
 };
 pub use formatter::{
-    bold, code_block, escape_markdown, inline_code, italic, mention_channel, mention_role,
-    mention_user, message_link, quote, relative_time, snowflake_time_ms, spoiler, strikethrough,
-    underline,
+    bold, bullets, code_block, escape_markdown, heading, inline_code, italic, mention_channel,
+    mention_role, mention_user, message_link, numbered, quote, relative_time, snowflake_time_ms,
+    spoiler, strikethrough, subheading, subtext, underline,
 };
 pub use gateway::{
     GatewayClient, GatewayCloseAction, GatewayConnection, GatewayDispatch, GatewayEvent,

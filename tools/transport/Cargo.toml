@@ -1,6 +1,6 @@
 [package]
 name = "vaidcord-transport"
-version = "1.0.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 license = "MIT"
 description = "VaidCord local REST transport for Shadowsocks and scoped DNS"

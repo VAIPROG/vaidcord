@@ -61,3 +61,31 @@ func MessageLink(guild, channel, message string) string {
 
 // SnowflakeTimeMS returns Unix milliseconds, not Discord timestamp seconds.
 func SnowflakeTimeMS(id uint64) int64 { return int64(id>>22) + 1420070400000 }
+
+func Heading(text string) string {
+	return "# " + text
+}
+
+func Subheading(text string) string {
+	return "## " + text
+}
+
+func Subtext(text string) string {
+	return "-# " + text
+}
+
+func Bullets(items ...string) string {
+	lines := make([]string, len(items))
+	for i, item := range items {
+		lines[i] = "- " + item
+	}
+	return strings.Join(lines, "\n")
+}
+
+func Numbered(items ...string) string {
+	lines := make([]string, len(items))
+	for i, item := range items {
+		lines[i] = strconv.Itoa(i+1) + ". " + item
+	}
+	return strings.Join(lines, "\n")
+}
