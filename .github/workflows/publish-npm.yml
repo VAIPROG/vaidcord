@@ -1,0 +1,90 @@
+name: Publish Bun SDK to npm
+on:
+  push:
+    tags: ['ts-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag matching package.json, for example ts-v1.0.0'
+        required: true
+        type: string
+      stage_only:
+        description: "Stage for manual approval with npm 2FA"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-vaidcord-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    defaults:
+      run:
+        working-directory: vaidcord-ts
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Validate version and release commit
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test "$TAG" = "ts-v$version"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "ARCHIVE=vaidcord-$version.tgz" >> "$GITHUB_ENV"
+          if [[ "$version" == *-* ]]; then
+            echo "DIST_TAG=next" >> "$GITHUB_ENV"
+          else
+            echo "DIST_TAG=latest" >> "$GITHUB_ENV"
+          fi
+      - name: Install npm with staging support
+        run: npm install --global npm@11.19.1 --ignore-scripts
+      - run: bun install --frozen-lockfile
+      - run: bun test conversation.test.ts rest.test.ts
+      - run: bash ../.github/scripts/pack-bun.sh
+      - name: Publish the tested archive using OIDC or a bootstrap token
+        env:
+          STAGE_ONLY: ${{ github.event_name == 'push' || inputs.stage_only }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -n "$NODE_AUTH_TOKEN" ]]; then
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
+            echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          fi
+          if [[ "$STAGE_ONLY" == true ]]; then
+            npm stage publish "./$ARCHIVE" --ignore-scripts --access public --provenance --tag "$DIST_TAG"
+            echo 'Awaiting 2FA approval in npm Staged Packages. Do not rerun publish.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            npm publish "$ARCHIVE" --ignore-scripts --access public --provenance --tag "$DIST_TAG"
+          fi
+      - name: Attach npm archive to GitHub release
+        if: github.event_name == 'workflow_dispatch' && inputs.stage_only != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$DIST_TAG" == next ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "$ARCHIVE" --target "$GITHUB_SHA" --generate-notes "${flags[@]}"

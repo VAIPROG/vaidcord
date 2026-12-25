@@ -1,6 +1,9 @@
 package vaidcord
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 var markdownEscaper = strings.NewReplacer(
 	"\\", "\\\\",
@@ -46,3 +49,15 @@ func MentionChannel(channelID string) string {
 func MentionRole(roleID string) string {
 	return "<@&" + roleID + ">"
 }
+
+func Underline(text string) string      { return "__" + text + "__" }
+func Strikethrough(text string) string  { return "~~" + text + "~~" }
+func Spoiler(text string) string        { return "||" + text + "||" }
+func Quote(text string) string          { return "> " + strings.ReplaceAll(text, "\n", "\n> ") }
+func RelativeTime(seconds int64) string { return "<t:" + strconv.FormatInt(seconds, 10) + ":R>" }
+func MessageLink(guild, channel, message string) string {
+	return "https://discord.com/channels/" + guild + "/" + channel + "/" + message
+}
+
+// SnowflakeTimeMS returns Unix milliseconds, not Discord timestamp seconds.
+func SnowflakeTimeMS(id uint64) int64 { return int64(id>>22) + 1420070400000 }

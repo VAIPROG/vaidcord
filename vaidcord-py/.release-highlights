@@ -1,5 +1,4 @@
-Play audio in DAVE calls and record selected speakers to separate WAV files
-Handle normal and super reactions with emoji filters
-Read typed REST responses and iterate through entitlement pages
-Test reactions, stickers and response overrides on a local mock server
-Diagnose UDP failures and inspect voice packet drops by reason
+Filter bot messages and channels with MessageGuard
+Collect answers, rewind forms and finish conversations
+Test replies and incoming webhooks in MockCord
+Select Gateway intents by name and manage invite targets

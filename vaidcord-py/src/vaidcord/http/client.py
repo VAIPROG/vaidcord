@@ -83,6 +83,12 @@ class HTTPClient:
         await self._transport.close()
 
     async def request(self, method: str, endpoint: str, **kwargs: Any) -> dict[str, Any]:
+        return cast(dict[str, Any], await self._response(method, endpoint, **kwargs))
+
+    async def get_bytes(self, endpoint: str, **kwargs: Any) -> bytes:
+        return cast(bytes, await self._response("GET", endpoint, binary=True, **kwargs))
+
+    async def _response(self, method: str, endpoint: str, *, binary: bool = False, **kwargs: Any) -> Any:
         await self._rate_limits.wait_for_global()
 
         request_id = str(uuid.uuid4())
@@ -99,6 +105,8 @@ class HTTPClient:
                 **kwargs,
             )
 
+        if 300 <= response.status < 400:
+            raise create_discord_error(response.status, {"message": "Unexpected REST redirect"})
         if response.status >= 400:
             try:
                 error_data = json.loads(response.body.decode("utf-8"))
@@ -112,7 +120,7 @@ class HTTPClient:
                 "http.request.error",
                 request_id,
                 method=method,
-                route=endpoint,
+                route=_log_route(endpoint),
                 status=response.status,
                 attempt=1,
                 code=discord_error.code,
@@ -121,6 +129,8 @@ class HTTPClient:
             )
             raise discord_error
 
+        if binary:
+            return response.body
         if response.status == 204:
             return {}
         if not response.body:
@@ -257,6 +267,10 @@ class HTTPClient:
         sanitized_payload: Any = None,
         **kwargs: Any,
     ) -> HTTPResponseData:
+        route = _log_route(endpoint)
+        is_webhook = endpoint.startswith("/webhooks/") and endpoint.count("/") >= 3
+        multipart_factory = kwargs.pop("multipart_factory", None)
+        target_csv = kwargs.pop("target_csv", None)
         last_exception: Exception | None = None
         request_headers = sanitize_headers(kwargs.get("headers"))
         has_params = kwargs.get("params") is not None
@@ -267,7 +281,7 @@ class HTTPClient:
                 "http.request.start",
                 request_id,
                 method=method,
-                route=endpoint,
+                route=_log_route(endpoint),
                 attempt=attempt + 1,
                 has_json=has_json,
                 has_params=has_params,
@@ -275,11 +289,21 @@ class HTTPClient:
                 payload=sanitized_payload,
             )
             try:
-                session = await self._transport.get_session()
+                if multipart_factory is not None:
+                    kwargs["data"] = multipart_factory()
+                if target_csv is not None:
+                    form = aiohttp.FormData()
+                    form.add_field("target_users_file", target_csv, filename="users.csv", content_type="text/csv")
+                    kwargs["data"] = form
+                if is_webhook:
+                    session = await self._transport.webhook_session()
+                else:
+                    session = await self._transport.get_session()
                 url = f"{self.config.base_url}/v{self.config.api_version}{endpoint}"
-                proxy = self.config.proxy
+                proxy = None if self._transport.socks else self.config.proxy
                 proxy_auth = self.config.proxy_auth
 
+                kwargs["allow_redirects"] = False
                 async with session.request(
                     method,
                     url,
@@ -287,7 +311,7 @@ class HTTPClient:
                     proxy_auth=proxy_auth,
                     **kwargs,
                 ) as response:
-                    await self._check_rate_limit(endpoint, response, request_id)
+                    await self._check_rate_limit(route, response, request_id)
 
                     if response.status >= 500 and self._retry.should_retry(
                         attempt=attempt + 1, status=response.status
@@ -297,7 +321,7 @@ class HTTPClient:
                             "http.request.retry",
                             request_id,
                             method=method,
-                            route=endpoint,
+                            route=_log_route(endpoint),
                             attempt=attempt + 1,
                             delay_s=delay,
                             reason="server_error",
@@ -312,7 +336,7 @@ class HTTPClient:
                         "http.request.done",
                         request_id,
                         method=method,
-                        route=endpoint,
+                        route=_log_route(endpoint),
                         attempt=attempt + 1,
                         status=response.status,
                         duration_ms=duration_ms,
@@ -334,11 +358,11 @@ class HTTPClient:
                         "http.request.retry",
                         request_id,
                         method=method,
-                        route=endpoint,
+                        route=_log_route(endpoint),
                         attempt=attempt + 1,
                         delay_s=delay,
                         reason=type(e).__name__,
-                        error=str(e),
+                        error=type(e).__name__ if is_webhook else str(e),
                         duration_ms=duration_ms,
                     )
                     await asyncio.sleep(delay)
@@ -347,10 +371,10 @@ class HTTPClient:
                         "http.request.error",
                         request_id,
                         method=method,
-                        route=endpoint,
+                        route=_log_route(endpoint),
                         attempt=attempt + 1,
                         reason=type(e).__name__,
-                        message=str(e),
+                        message=type(e).__name__ if is_webhook else str(e),
                         duration_ms=duration_ms,
                     )
                     raise
@@ -361,3 +385,10 @@ class HTTPClient:
 
 
 __all__ = ["HTTPClient"]
+
+
+def _log_route(endpoint: str) -> str:
+    parts = endpoint.split("/")
+    if len(parts) >= 4 and parts[1] == "webhooks":
+        parts[3] = ":token"
+    return "/".join(parts)

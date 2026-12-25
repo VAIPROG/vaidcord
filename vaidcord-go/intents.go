@@ -63,3 +63,14 @@ const IntentsAll = IntentsAllUnprivileged |
 func (i Intents) Has(other Intents) bool {
 	return i&other == other
 }
+
+// SelectIntents combines named flags. Repeating a flag has no effect.
+func SelectIntents(flags ...Intents) Intents {
+	var bits Intents
+	for _, f := range flags {
+		bits |= f
+	}
+	return bits
+}
+
+const IntentsTextCommands = IntentGuilds | IntentGuildMessages | IntentMessageContent

@@ -1,0 +1,32 @@
+list_global_commands GET /applications/{application_id}/commands - list with_localizations:bool
+bulk_overwrite_global_commands PUT /applications/{application_id}/commands body list
+list_guild_commands GET /applications/{application_id}/guilds/{guild_id}/commands - list with_localizations:bool
+bulk_overwrite_guild_commands PUT /applications/{application_id}/guilds/{guild_id}/commands body list
+delete_channel DELETE /channels/{channel_id} - object
+fetch_channel GET /channels/{channel_id} - object
+modify_channel PATCH /channels/{channel_id} body object
+list_messages GET /channels/{channel_id}/messages - list around:id before:id after:id limit:uint
+send_message POST /channels/{channel_id}/messages body object
+delete_message DELETE /channels/{channel_id}/messages/{message_id} - empty
+fetch_message GET /channels/{channel_id}/messages/{message_id} - object
+edit_message PATCH /channels/{channel_id}/messages/{message_id} body object
+clear_reactions DELETE /channels/{channel_id}/messages/{message_id}/reactions - empty
+clear_reaction DELETE /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code} - empty
+list_reactions GET /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code} - list after:id limit:uint type:uint
+delete_own_reaction DELETE /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code}/@me - empty
+add_reaction PUT /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code}/@me - empty burst:bool
+delete_user_reaction DELETE /channels/{channel_id}/messages/{message_id}/reactions/{emoji_code}/{user_id} - empty
+start_thread_from_message POST /channels/{channel_id}/messages/{message_id}/threads body object
+leave_thread DELETE /channels/{channel_id}/thread-members/@me - empty
+join_thread PUT /channels/{channel_id}/thread-members/@me - empty
+start_thread_without_message POST /channels/{channel_id}/threads body object
+fetch_guild GET /guilds/{guild_id} - object with_counts:bool
+list_guild_channels GET /guilds/{guild_id}/channels - list
+modify_guild_channel_positions PATCH /guilds/{guild_id}/channels body empty
+list_guild_members GET /guilds/{guild_id}/members - list limit:uint after:id
+get_guild_member GET /guilds/{guild_id}/members/{user_id} - object
+add_guild_member PUT /guilds/{guild_id}/members/{user_id} body object
+list_guild_roles GET /guilds/{guild_id}/roles - list
+modify_guild_role_positions PATCH /guilds/{guild_id}/roles body list
+get_current_user GET /users/@me - object
+get_bot_application_info GET /oauth2/applications/@me - object

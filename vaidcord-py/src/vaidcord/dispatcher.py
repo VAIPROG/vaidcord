@@ -54,10 +54,10 @@ class Dispatcher(Router):
     async def feed_event(self, event: Event) -> EventHandlerResult:
         return await self.propagate_event(event)
 
-    def include_router(self, router: Router) -> None:
+    def _validate_child(self, router: Router) -> None:
         if isinstance(router, Dispatcher):
             raise ValueError("Dispatcher cannot include another Dispatcher")
-        super().include_router(router)
+        super()._validate_child(router)
 
     async def start_polling(
         self,

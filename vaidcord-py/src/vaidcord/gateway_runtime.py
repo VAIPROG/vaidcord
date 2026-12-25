@@ -75,6 +75,7 @@ class GatewayRuntime:
         else:
             self._inflator = None
         self._ws = await session.ws_connect(f"{ws_url}{query}")
+        self._heartbeat_ack_received = True
         logger.info(
             {"event": "gateway.connected", "resume": self._resume_on_hello},
             extra=self._bot._log_extra(),
@@ -257,8 +258,22 @@ class GatewayRuntime:
         return False
 
     async def run(self) -> None:
+        while self._ws is not None:
+            previous = self._ws
+            if not await self._read_connection() or not self._bot._running:
+                return
+            if self._ws is not previous:
+                # A reconnect opcode already replaced the socket.
+                continue
+            if previous.close_code != aiohttp.WSCloseCode.ABNORMAL_CLOSURE:
+                return
+            await asyncio.sleep(0.5)
+            if self._bot._running and self._ws is previous:
+                await self.reconnect(resume=self._bot._session_id is not None)
+
+    async def _read_connection(self) -> bool:
         if not self._ws:
-            return
+            return False
         # Preserve handler order while the reader accepts heartbeats and voice
         # replies. Bound the backlog if handlers cannot keep up with dispatches.
         events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=1024)
@@ -288,9 +303,10 @@ class GatewayRuntime:
                     elif await self._handle_gateway_payload(data):
                         break
                 await events.put(None)
+            return True
         except asyncio.CancelledError:
             logger.debug("Gateway runtime cancelled")
-            return
+            return False
         finally:
             self._log_close_code()
 

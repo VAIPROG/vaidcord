@@ -336,3 +336,33 @@ async def test_play_files_counts_only_completed_tracks():
     with pytest.raises(FileNotFoundError):
         await VoiceConnection.play_files(connection, "missing", "never")
     assert connection.play_file.await_args_list == [call("a"), call("b"), call("missing")]
+
+
+async def test_audio_decorator_and_mute():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from vaidcord.voice.connection import VoiceConnection
+
+    send = AsyncMock()
+    call = SimpleNamespace(
+        is_connected=True, guild_id=10, listen=Mock(),
+        state=SimpleNamespace(channel_id=20, raw_data={"self_deaf": True}),
+        bot=SimpleNamespace(runtime=SimpleNamespace(send_payload=send)),
+    )
+    for muted in (True, False):
+        await VoiceConnection.set_muted(call, muted)
+        send.assert_awaited_with({"op": 4, "d": {
+            "guild_id": "10", "channel_id": "20", "self_mute": muted, "self_deaf": True,
+        }})
+
+    received = []
+
+    @VoiceConnection.on_audio(call, 31)
+    def audio(frame):
+        received.append(frame.user_id)
+
+    sink = call.listen.call_args.args[0]
+    for user in (None, 30, 31):
+        sink.write(SimpleNamespace(user_id=user))
+    assert received == [31]

@@ -24,13 +24,24 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Validate coordinated versions
+        run: python3 .github/scripts/check-release.py
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+      - name: Audit optional voice dependencies before dispatching any package
+        working-directory: vaidcord-rust
+        run: cargo deny --all-features check
+
       - name: Fan out per-package release workflows
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ ! -f .release-cut ]; then
-            echo "No .release-cut manifest on this branch; nothing to do."
-            exit 0
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$main" != "$GITHUB_SHA" ]]; then
+            echo "::error::Create the cut branch at the tested main commit."
+            exit 1
           fi
           while read -r workflow tag; do
             [ -z "$workflow" ] && continue

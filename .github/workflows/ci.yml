@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
@@ -29,9 +29,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - run: python3 ../../.github/scripts/check-release.py
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - run: cargo test --locked --example doc_diff
       - run: cargo run --locked -- --check
 
   python:
@@ -47,10 +49,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Install media libraries (ffmpeg, libopus)
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build MockCord for Python integration tests
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends ffmpeg libopus0
+          cargo build --locked --manifest-path ../mockcord/Cargo.toml
+          echo "MOCKCORD_BIN=$GITHUB_WORKSPACE/mockcord/target/debug/mockcord" >> "$GITHUB_ENV"
+
+      - name: Install media libraries (ffmpeg, libopus)
+        timeout-minutes: 5
+        run: |
+          if command -v ffmpeg && dpkg -s libopus0 | grep -q 'Status: install ok installed'; then
+            exit 0
+          fi
+          opts=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+          sudo apt-get "${opts[@]}" update -q
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends ffmpeg libopus0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
@@ -60,11 +73,24 @@ jobs:
       - name: Sync dependencies
         run: uv sync --extra dev --extra voice
 
+      - name: Run offline Python examples
+        run: |
+          uv run --no-sync python examples/build_message_card.py | diff -u ../tools/message-card.txt -
+          uv run --no-sync python examples/two_bot_vote.py
+          for demo in build_install_links oauth_token_walkthrough simulate_dave_session check_voice_roundtrip; do
+            uv run --no-sync python "examples/$demo.py"
+          done
+
       - name: Lint (ruff)
-        run: uv run --no-sync ruff check src tests
+        run: uv run --no-sync ruff check src tests examples
 
       - name: Tests (pytest)
-        run: uv run --no-sync python -m pytest -q --cov=vaidcord --cov-precision=2 --cov-fail-under=90
+        run: uv run --no-sync python -m pytest -q --cov=vaidcord --cov-precision=2 --cov-fail-under=92.5 --cov-report=term --cov-report=xml:coverage.xml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-python-${{ matrix.python }}
+          path: vaidcord-py/coverage.xml
+          if-no-files-found: error
 
   rust:
     name: Rust (cargo test + clippy)
@@ -99,6 +125,16 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo clippy --all-targets --features opus -- -D warnings
 
+      - name: Verify voice and shared formatting without Discord
+        run: |
+          cargo test --locked --features voice --lib voice::input
+          cargo test --locked --features voice --bin vaidcord-radio
+          cargo clippy --locked --all-features --all-targets -- -D warnings
+          cargo run --locked --example replay_gateway_events
+          cargo run --locked --features voice-test --example simulate_voice_call
+          cargo run --locked --features opus --example encode_pcm_stream
+          cargo run --locked --example build_message_card | diff -u ../tools/message-card.txt -
+
       - name: Build examples
         run: cargo build --examples
 
@@ -128,8 +164,131 @@ jobs:
             echo "Files need gofmt:"; echo "$UNFORMATTED"; exit 1
           fi
 
+      - name: Compare Go formatting with the other SDKs
+        run: go run ./examples/build-message-card | diff -u ../tools/message-card.txt -
+
       - name: go vet
         run: go vet ./...
 
       - name: Tests (race detector)
-        run: go test -race ./...
+        run: |
+          go test -race ./...
+          go test -race -tags voice -coverprofile=go.cover ./...
+          go tool cover -func=go.cover | tail -1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-go
+          path: vaidcord-go/go.cover
+          if-no-files-found: error
+
+  mockcord:
+    name: MockCord and Bun 1.4.4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vaidcord-go/go.mod
+          cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - working-directory: vaidcord-ts
+        run: bun install --frozen-lockfile
+      - working-directory: tools/transport
+        run: |
+          cargo fmt --check
+          cargo build --locked --bins --examples
+      - working-directory: mockcord
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --locked
+      - name: Check the radio worker from Rust, Go and Bun
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libopus-dev ffmpeg
+          cargo build --locked --manifest-path vaidcord-rust/Cargo.toml --features voice --bin vaidcord-radio
+          bash .github/scripts/test-radio.sh
+      - run: bash .github/scripts/test-managed.sh
+      - working-directory: vaidcord-py
+        run: |
+          uv sync --extra dev --extra examples
+          export MOCKCORD_BIN="$GITHUB_WORKSPACE/mockcord/target/debug/mockcord"
+          for file in Your_First_ECHO_bot Two_Bots_One_Room Byte_Bistro Slug_Shop Emoji_Translator; do
+            uv run --no-sync python "examples/$file.py"
+          done
+          for bot in typo_detective pizza_party pocket_arcade quiet_library tiny_todos moon_base meetup_rsvp; do
+            uv run --no-sync python -m "examples.$bot"
+          done
+          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync pytest -q tests/test_mockcord.py tests/test_search.py
+          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python examples/signup_in_mockcord.py
+          MOCKCORD_BIN=../mockcord/target/debug/mockcord uv run --no-sync python ../mockcord/tests/cli.py
+          export VAIDCORD_GO_COVER="$RUNNER_TEMP/go-scenarios"
+          mkdir -p "$VAIDCORD_GO_COVER"
+          python3 ../mockcord/tests/denied.py go
+          (cd ../vaidcord-go && MOCKCORD_MANAGED_BIN=../mockcord/target/debug/mockcord go test -count=1 -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/base.cover" .)
+          uv run --no-sync python ../mockcord/tests/webhooks.py
+          uv run --no-sync python ../mockcord/tests/extended.py
+          uv run --no-sync python ../mockcord/tests/socks.py
+          uv run --no-sync python ../mockcord/tests/network.py
+          bun test ../mockcord/tests/runner.test.js
+      - working-directory: vaidcord-ts
+        run: |
+          ../mockcord/target/debug/mockcord &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18081/health
+          bun test --coverage --coverage-reporter=text --coverage-reporter=lcov
+          python3 ../.github/scripts/coverage-floor.py coverage/lcov.info
+          bun examples/status_board.ts
+          (cd ../vaidcord-go && go run ./examples/status-board)
+          (cd ../vaidcord-py && uv run --no-sync python examples/status_board.py)
+          bun examples/mod_desk/main.ts
+          bun examples/bot_club/main.ts
+          (cd ../vaidcord-py && uv run --no-sync python -m examples.mod_desk)
+          (cd ../vaidcord-go && go run ./examples/mod-desk && go run ./examples/bot-club)
+          bun examples/two_bots_one_room.ts
+          bun examples/inspect_stage.ts
+          (cd ../vaidcord-py && uv run --no-sync python examples/inspect_stage.py)
+          (cd ../vaidcord-go && go run ./examples/launch-a-room && go run ./examples/inspect-stage)
+          (cd ../vaidcord-rust && for demo in status_board mod_desk bot_club preview_rest_request host_a_party edit_and_delete_message inspect_stage page_reaction_voters; do cargo run --locked --example "$demo"; done)
+          export VAIDCORD_GO_COVER="$RUNNER_TEMP/go-scenarios"
+          (cd ../vaidcord-go && MOCKCORD_TEST=1 go test -count=1 -tags voice -covermode=atomic -coverprofile="$VAIDCORD_GO_COVER/local.cover" -run '^TestMock' .)
+          (cd ../vaidcord-go && go test -count=1 -tags voice -p 1 -covermode=atomic -coverpkg=github.com/VAIPROG/vaidcord/vaidcord-go -coverprofile="$VAIDCORD_GO_COVER/examples.cover" ./examples/{status-board,mod-desk,bot-club,launch-a-room,inspect-stage})
+          python3 ../.github/scripts/coverage-floor.py "$VAIDCORD_GO_COVER"
+          (cd ../vaidcord-rust && MOCKCORD_TEST=1 cargo test --locked --test identity --test scenario)
+          python3 ../mockcord/tests/fixtures.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-go-integrations
+          path: ${{ runner.temp }}/go-scenarios/combined.cover
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-bun
+          path: vaidcord-ts/coverage/lcov.info
+          if-no-files-found: error
+
+  npm-package:
+    name: Install npm archive on Bun 1.4.4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - working-directory: vaidcord-ts
+        run: |
+          bash ../.github/scripts/pack-bun.sh
+          npm install --global npm@11.19.1 --ignore-scripts
+          npm stage publish ./vaidcord-*.tgz --ignore-scripts --access public --tag next --dry-run

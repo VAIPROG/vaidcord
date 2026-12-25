@@ -1,0 +1,152 @@
+[
+  {
+    "color": "0366D6",
+    "description": "Related to public or internal API behavior.",
+    "name": "API"
+  },
+  {
+    "color": "0B7285",
+    "description": "Related to bot runtime or bot-facing behavior.",
+    "name": "BOT"
+  },
+  {
+    "color": "d73a4a",
+    "description": "Something isn't working",
+    "name": "bug"
+  },
+  {
+    "name": "CI",
+    "color": "475569",
+    "description": "Tests, release tooling and automation"
+  },
+  {
+    "color": "ededed",
+    "description": "Work involving Codex",
+    "name": "codex"
+  },
+  {
+    "color": "F9D0C4",
+    "description": "Documentation, examples, or developer guidance only.",
+    "name": "DOCS"
+  },
+  {
+    "color": "cfd3d7",
+    "description": "This issue or pull request already exists",
+    "name": "duplicate"
+  },
+  {
+    "color": "1D76DB",
+    "description": "New functionality or capability.",
+    "name": "FEATURE"
+  },
+  {
+    "color": "D4C5F9",
+    "description": "Related to Discord Gateway and websocket flow.",
+    "name": "GATEWAY"
+  },
+  {
+    "name": "GO",
+    "color": "087e98",
+    "description": "Go SDK or examples"
+  },
+  {
+    "color": "7057ff",
+    "description": "Good for newcomers",
+    "name": "good first issue"
+  },
+  {
+    "color": "006B75",
+    "description": "Related to guild/server resources and behavior.",
+    "name": "GUILD"
+  },
+  {
+    "color": "008672",
+    "description": "Extra attention is needed",
+    "name": "help wanted"
+  },
+  {
+    "color": "5319E7",
+    "description": "Needs product or maintainer decision.",
+    "name": "HUMAN NEEDED"
+  },
+  {
+    "color": "C5DEF5",
+    "description": "Related to slash commands, components, and interaction responses.",
+    "name": "INTERACTIONS"
+  },
+  {
+    "color": "e4e669",
+    "description": "This doesn't seem right",
+    "name": "INVALID"
+  },
+  {
+    "color": "0052CC",
+    "description": "Related to mocks, fake services, or test environments.",
+    "name": "MOCK"
+  },
+  {
+    "color": "6F42C1",
+    "description": "Related to OAuth2 auth and token flows.",
+    "name": "OAUTH2"
+  },
+  {
+    "color": "B60205",
+    "description": "Critical issue, fix first.",
+    "name": "P0"
+  },
+  {
+    "color": "D93F0B",
+    "description": "High priority, should be handled soon.",
+    "name": "P1"
+  },
+  {
+    "color": "FBCA04",
+    "description": "Medium priority, important but not urgent.",
+    "name": "P2"
+  },
+  {
+    "color": "0E8A16",
+    "description": "Low priority, can wait.",
+    "name": "P3"
+  },
+  {
+    "name": "PYTHON",
+    "color": "3775a9",
+    "description": "Python SDK or examples"
+  },
+  {
+    "color": "d876e3",
+    "description": "Further information is requested",
+    "name": "question"
+  },
+  {
+    "name": "ROUTEGEN",
+    "color": "5d6385",
+    "description": "Shared schemas, code generation and SDK parity"
+  },
+  {
+    "name": "RUST",
+    "color": "b7410e",
+    "description": "Rust SDK or examples"
+  },
+  {
+    "color": "C2E0C6",
+    "description": "Syntax, typing, or code-shape issue.",
+    "name": "SYNTAX"
+  },
+  {
+    "name": "VOICE",
+    "color": "7154be",
+    "description": "Calls, playback, receive, Opus and DAVE"
+  },
+  {
+    "color": "BFDADC",
+    "description": "Related to webhook APIs or webhook events.",
+    "name": "WEBHOOK"
+  },
+  {
+    "color": "ffffff",
+    "description": "This will not be worked on",
+    "name": "wontfix"
+  }
+]

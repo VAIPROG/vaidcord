@@ -1,5 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
+/// Provider account identifiers are opaque strings, even when named *_id.
+pub fn text_segment(id: &str) -> bool {
+    id.ends_with("_code") || matches!(id, "provider_type" | "provider_issued_user_id")
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Shape {
     Object,
@@ -10,6 +15,8 @@ pub enum Shape {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Id,
+    Ids,
+    Strings,
     Uint,
     Bool,
     Text,
@@ -87,8 +94,11 @@ fn parse_row(row: &str) -> Result<Route, String> {
         .split('/')
     {
         if let Some(id) = part.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-            if !identifier(id) || !id.ends_with("_id") || !names.insert(camel(id)) {
-                return Err(format!("invalid or repeated path ID {id}"));
+            if !identifier(id)
+                || !(id.ends_with("_id") || text_segment(id))
+                || !names.insert(camel(id))
+            {
+                return Err(format!("invalid or repeated path parameter {id}"));
             }
             ids.push(id.to_owned());
         } else if part.is_empty()
@@ -105,11 +115,15 @@ fn parse_row(row: &str) -> Result<Route, String> {
         let (field, ty) = spec
             .split_once(':')
             .ok_or_else(|| format!("expected field:type, got {spec}"))?;
-        if !identifier(field) || !names.insert(camel(field)) {
+        if !(identifier(field) || (field == "type" && path.ends_with("/reactions/{emoji_code}")))
+            || !names.insert(camel(field))
+        {
             return Err(format!("invalid or repeated parameter {field}"));
         }
         let kind = match ty.strip_suffix('!').unwrap_or(ty) {
             "id" => Kind::Id,
+            "ids" => Kind::Ids,
+            "strings" => Kind::Strings,
             "uint" => Kind::Uint,
             "bool" => Kind::Bool,
             "str" => Kind::Text,

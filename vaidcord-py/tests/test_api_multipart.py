@@ -163,7 +163,7 @@ async def test_create_guild_sticker_builds_multipart_form(client_calls: Any) -> 
     method, endpoint, kwargs = calls[0]
     assert (method, endpoint) == ("POST", "/guilds/9/stickers")
     assert kwargs["headers"] == {"X-Audit-Log-Reason": "new sticker"}
-    fields = form_fields(kwargs["data"])
+    fields = form_fields(kwargs["multipart_factory"]())
     assert [(opts["name"], value) for opts, value in fields[:3]] == [
         ("name", "boing"),
         ("description", "a boing"),

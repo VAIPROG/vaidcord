@@ -74,7 +74,8 @@ pub fn parse(text: &str, routes: &[Route]) -> Result<Models, String> {
                 return Err(format!("{name}: duplicate or unsupported route {op}"));
             }
             for (field, id) in bindings {
-                if !r.ids.contains(id)
+                if !id.ends_with("_id")
+                    || !r.ids.contains(id)
                     || !matches!(m.fields.get(field).map(String::as_str), Some("id" | "id?"))
                 {
                     return Err(format!("{op}: invalid binding {field} = {id}"));
@@ -192,7 +193,16 @@ pub fn python(models: &Models, routes: &[Route]) -> String {
         let mut args = r
             .ids
             .iter()
-            .map(|id| format!(", {id}: int"))
+            .map(|id| {
+                format!(
+                    ", {id}: {}",
+                    if crate::schema::text_segment(id) {
+                        "str"
+                    } else {
+                        "int"
+                    }
+                )
+            })
             .collect::<String>();
         let mut params = r.ids.clone();
         let mut setup = String::new();
@@ -203,6 +213,8 @@ pub fn python(models: &Models, routes: &[Route]) -> String {
                 let key = &field.name;
                 let ty = match field.kind {
                     Kind::Id | Kind::Uint => "int",
+                    Kind::Ids => "list[int | str]",
+                    Kind::Strings => "list[str]",
                     Kind::Text => "str",
                     Kind::Bool => "bool",
                 };
@@ -251,22 +263,23 @@ pub fn python(models: &Models, routes: &[Route]) -> String {
 
 pub fn docs(models: &Models, routes: &[Route]) -> String {
     let mut out = String::from(
-        "# Typed REST responses\n\nGenerated from [models.json](models.json) and [routes.txt](routes.txt). Each example shows one item. List endpoints return an array of these items. A question mark means the field can be absent or null. Discord sends snowflakes as strings. Python converts them to integers.\n",
+        "![The VaidCord heroine and robot trace three API routes](../docs/assets/routegen.webp)\n\n[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Reactions](../docs/reactions.md)\n\n# REST response models\n\nGenerated from [models.json](models.json) and [routes.txt](routes.txt). Each example shows one item. List endpoints return an array of these items. A question mark means the field can be absent or null. Discord sends snowflakes as strings. Python converts them to integers. TypeScript returns JSON and has no typed model adapter yet.\n",
     );
     for (name, m) in models {
         writeln!(
             out,
-            "\n## {name}\n\n| GET | Python | Go | Rust |\n| --- | --- | --- | --- |"
+            "\n## {name}\n\n| GET | Python | Go | Rust | TypeScript (JSON) |\n| --- | --- | --- | --- | --- |"
         )
         .unwrap();
         for r in routes.iter().filter(|r| m.routes.contains_key(&r.name)) {
             writeln!(
                 out,
-                "| `{}` | `typed.{}` | `{}Typed` | `{}_typed` |",
+                "| `{}` | `typed.{}` | `{}Typed` | `{}_typed` | `rest.{}` |",
                 r.path,
                 r.name,
                 camel(&r.name),
-                r.name
+                r.name,
+                crate::typescript::name(&r.name)
             )
             .unwrap();
         }

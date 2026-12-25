@@ -23,7 +23,8 @@ async fn resource_contracts() {
             let mut id = 101;
             while let Some(open) = path.find('{') {
                 let end = path.find('}').unwrap();
-                path.replace_range(open..=end, &id.to_string());
+                let sample=if path[open..end].ends_with("_code") || matches!(&path[open+1..end], "provider_type" | "provider_issued_user_id") { "a%2Fb%20%3F%23%25%E7%8C%AB".to_string() }else{id.to_string()};
+                path.replace_range(open..=end, &sample);
                 id += 1;
             }
             if fields.len() > 5 {
@@ -31,6 +32,14 @@ async fn resource_contracts() {
                 for spec in &fields[5..] {
                     let (name, kind) = spec.split_once(':').unwrap();
                     let value = match kind.trim_end_matches('!') {
+                        "ids" => {
+                            params.push(format!("{name}=42"));
+                            "43"
+                        }
+                        "strings" => {
+                            params.push(format!("{name}=a%2Bb"));
+                            "cat"
+                        }
                         "id" => "42",
                         "bool" => "false",
                         "uint" => "7",

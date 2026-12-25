@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # Voice and slash commands
 
 ## Play a sound
@@ -29,7 +33,7 @@ the five silence packets that follow each track.
 Run this from `vaidcord-py` with FFmpeg and libopus installed.
 
 ```bash
-uv run --locked --extra voice python examples/voice_check.py
+uv run --locked --extra voice python examples/check_voice_roundtrip.py
 ```
 
 The default run stays offline even if a bot token is present. It creates
@@ -60,7 +64,7 @@ Set these environment variables in the process running the check.
 Only the following command contacts Discord.
 
 ```bash
-uv run --locked --extra voice python examples/voice_check.py --live
+uv run --locked --extra voice python examples/check_voice_roundtrip.py --live
 ```
 
 The script repeats the offline check first. It disables command sync, requests
@@ -86,7 +90,7 @@ Use a private channel where everyone has agreed to the check. Run this
 instead of the playback-only command.
 
 ```bash
-uv run --locked --extra voice python examples/voice_check.py --live --receive
+uv run --locked --extra voice python examples/check_voice_roundtrip.py --live --receive
 ```
 
 The bot joins with self-deafen off. After the chime, make a short sound
@@ -104,7 +108,7 @@ The channel ID and bot ID will not select your microphone.
 
 ```bash
 read -rp "Discord user ID: " SPEAKER
-uv run --no-sync python -u examples/voice_check.py --live \
+uv run --no-sync python -u examples/check_voice_roundtrip.py --live \
   --record "$HOME/vaidcord-recordings" --speaker "$SPEAKER" --seconds 10
 ```
 
@@ -259,7 +263,7 @@ status.raise_for_playback()
 print(status)
 ```
 
-For lower-level streaming examples, see [voice_showcase.py](../examples/voice_showcase.py).
+For lower-level streaming examples, see [stream_voice_audio.py](../examples/stream_voice_audio.py).
 When you manage a connection yourself, use `await connection.disconnect()` to
 leave the channel and close the transports.
 
@@ -297,7 +301,7 @@ async def echo(ctx) -> None:
 
 See runnable example:
 
-- [examples/slash_commands.py](../examples/slash_commands.py)
+- [examples/register_guild_commands.py](../examples/register_guild_commands.py)
 
 ## Slash commands vs `on_message`
 

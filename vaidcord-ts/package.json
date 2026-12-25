@@ -1,0 +1,52 @@
+{
+  "name": "vaidcord",
+  "version": "1.0.0",
+  "description": "Discord REST and Gateway SDK for Bun with middleware, forms and MockCord helpers",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VAIPROG/vaidcord.git",
+    "directory": "vaidcord-ts"
+  },
+  "type": "module",
+  "exports": "./index.ts",
+  "types": "./index.ts",
+  "engines": {
+    "bun": ">=1.4.4"
+  },
+  "files": [
+    "index.ts",
+    "conversation.ts",
+    "gateway.ts",
+    "dispatch.ts",
+    "intents.ts",
+    "resources.gen.ts",
+    "rest.ts",
+    "radio.ts",
+    "router.ts",
+    "shards.ts",
+    "socks.ts",
+    "network.ts",
+    "webhooks.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "socks": "^2.8.7",
+    "undici": "^7"
+  },
+  "peerDependenciesMeta": {
+    "socks": {
+      "optional": true
+    },
+    "undici": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "fast-check": "^4",
+    "socks": "^2.8.7",
+    "undici": "^7"
+  }
+}

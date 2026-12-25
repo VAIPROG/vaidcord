@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -17,9 +18,33 @@ import (
 // with exponential backoff on 5xx/network failures. All methods accept a
 // context and honour its cancellation.
 type Client struct {
-	config  Config
-	http    *http.Client
-	limiter *rateLimiter
+	config     Config
+	http       *http.Client
+	limiter    *rateLimiter
+	proxyError error
+}
+
+func validProxy(endpoint *url.URL) bool {
+	if endpoint.Hostname() == "" || endpoint.RawQuery != "" || endpoint.Fragment != "" ||
+		(endpoint.Path != "" && endpoint.Path != "/") {
+		return false
+	}
+	if endpoint.Port() != "" {
+		port, err := strconv.ParseUint(endpoint.Port(), 10, 16)
+		if err != nil || port == 0 {
+			return false
+		}
+	}
+	switch endpoint.Scheme {
+	case "http", "https":
+		return true
+	case "socks4", "socks4a":
+		return endpoint.Port() != "" && endpoint.User == nil
+	case "socks5", "socks5h":
+		return endpoint.Port() != ""
+	default:
+		return false
+	}
 }
 
 func NewClient(config Config, httpClient *http.Client) *Client {
@@ -28,12 +53,24 @@ func NewClient(config Config, httpClient *http.Client) *Client {
 		httpClient = http.DefaultClient
 		if config.ProxyURL != "" {
 			proxyURL, err := url.Parse(config.ProxyURL)
-			if err == nil {
-				httpClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+			if err != nil || !validProxy(proxyURL) {
+				return &Client{config: config, proxyError: errors.New("invalid or unsupported REST proxy")}
 			}
+			transport := &http.Transport{Proxy: http.ProxyURL(proxyURL)}
+			if strings.HasPrefix(proxyURL.Scheme, "socks4") {
+				transport.Proxy = nil
+				transport.DialContext = socks4Dialer(proxyURL.Host, proxyURL.Scheme == "socks4a")
+			}
+			httpClient = &http.Client{Transport: transport}
 		}
 	}
-	return &Client{config: config, http: httpClient, limiter: newRateLimiter()}
+	// Preserve the caller's transport, cookie jar and timeout without mutating
+	// a shared client or replaying credentials and bodies on redirects.
+	restClient := &http.Client{
+		Transport: httpClient.Transport, Jar: httpClient.Jar, Timeout: httpClient.Timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	return &Client{config: config, http: restClient, limiter: newRateLimiter()}
 }
 
 func (c *Client) Endpoint(path string) string {
@@ -43,6 +80,9 @@ func (c *Client) Endpoint(path string) string {
 
 func (c *Client) NewRequest(ctx context.Context, method string, path string, body any) (*http.Request, error) {
 	var reader io.Reader
+	if c.proxyError != nil {
+		return nil, c.proxyError
+	}
 	var payload []byte
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -72,8 +112,18 @@ func (c *Client) setHeaders(req *http.Request, hasBody bool) {
 // DoJSON performs a JSON request/response cycle against a Discord route with
 // rate limiting and retries. out may be nil for endpoints without a body.
 func (c *Client) DoJSON(ctx context.Context, method string, path string, body any, out any) error {
+	return c.requestData(ctx, method, path, body, out, "")
+}
+
+func (c *Client) requestData(ctx context.Context, method string, path string, body any, out any, bearer string) error {
+	if c.proxyError != nil {
+		return c.proxyError
+	}
 	var payload []byte
-	if body != nil {
+	wire, custom := body.(wireBody)
+	if custom {
+		payload = wire.data
+	} else if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
 			return err
@@ -99,6 +149,24 @@ func (c *Client) DoJSON(ctx context.Context, method string, path string, body an
 			return err
 		}
 		c.setHeaders(req, payload != nil)
+		if strings.HasPrefix(path, "/webhooks/") && strings.Contains(strings.TrimPrefix(path, "/webhooks/"), "/") {
+			req.Header.Del("Authorization")
+		}
+		if custom {
+			req.Header.Set("Content-Type", wire.contentType)
+			if wire.event != "" {
+				req.Header.Set("X-GitHub-Event", wire.event)
+			}
+		}
+		if _, ok := out.(*csvTargets); ok {
+			req.Header.Set("Accept", "text/csv")
+		}
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		if _, ok := out.(*widgetPNG); ok {
+			req.Header.Set("Accept", "image/png")
+		}
 
 		resp, err := c.http.Do(req)
 		if err != nil {
@@ -135,6 +203,14 @@ func (c *Client) DoJSON(ctx context.Context, method string, path string, body an
 			}
 			if readErr != nil {
 				return readErr
+			}
+			if data, ok := out.(*csvTargets); ok {
+				*data = respBody
+				return nil
+			}
+			if data, ok := out.(*widgetPNG); ok {
+				*data = respBody
+				return nil
 			}
 			return json.Unmarshal(respBody, out)
 		default:
@@ -232,6 +308,11 @@ func (c *Client) CreateReaction(ctx context.Context, channelID, messageID, emoji
 	return c.DoJSON(ctx, http.MethodPut, reactionPath(channelID, messageID, emoji)+"/@me", nil, nil)
 }
 
+// CreateSuperReaction uses Discord's undocumented burst flag.
+func (c *Client) CreateSuperReaction(ctx context.Context, channelID, messageID, emoji string) error {
+	return c.DoJSON(ctx, http.MethodPut, reactionPath(channelID, messageID, emoji)+"/@me?burst=true", nil, nil)
+}
+
 func (c *Client) DeleteOwnReaction(ctx context.Context, channelID, messageID, emoji string) error {
 	return c.DoJSON(ctx, http.MethodDelete, reactionPath(channelID, messageID, emoji)+"/@me", nil, nil)
 }
@@ -245,7 +326,7 @@ func (c *Client) DeleteAllReactions(ctx context.Context, channelID, messageID st
 }
 
 func reactionPath(channelID, messageID, emoji string) string {
-	return "/channels/" + channelID + "/messages/" + messageID + "/reactions/" + url.PathEscape(emoji)
+	return "/channels/" + channelID + "/messages/" + messageID + "/reactions/" + strings.ReplaceAll(url.PathEscape(emoji), ":", "%3A")
 }
 
 // --------------------------------------------------------------------- //
@@ -306,18 +387,18 @@ func (c *Client) CreateInteractionResponse(ctx context.Context, interactionID, t
 
 func (c *Client) CreateFollowupMessage(ctx context.Context, applicationID, token string, message MessagePayload) (Message, error) {
 	var payload Message
-	err := c.DoJSON(ctx, http.MethodPost, "/webhooks/"+applicationID+"/"+token, message, &payload)
+	err := c.DoJSON(ctx, http.MethodPost, "/webhooks/"+applicationID+"/"+url.PathEscape(token), message, &payload)
 	return payload, err
 }
 
 func (c *Client) EditOriginalInteractionResponse(ctx context.Context, applicationID, token string, message MessagePayload) (Message, error) {
 	var payload Message
-	err := c.DoJSON(ctx, http.MethodPatch, "/webhooks/"+applicationID+"/"+token+"/messages/@original", message, &payload)
+	err := c.DoJSON(ctx, http.MethodPatch, "/webhooks/"+applicationID+"/"+url.PathEscape(token)+"/messages/@original", message, &payload)
 	return payload, err
 }
 
 func (c *Client) DeleteOriginalInteractionResponse(ctx context.Context, applicationID, token string) error {
-	return c.DoJSON(ctx, http.MethodDelete, "/webhooks/"+applicationID+"/"+token+"/messages/@original", nil, nil)
+	return c.DoJSON(ctx, http.MethodDelete, "/webhooks/"+applicationID+"/"+url.PathEscape(token)+"/messages/@original", nil, nil)
 }
 
 // --------------------------------------------------------------------- //
@@ -327,7 +408,7 @@ func (c *Client) DeleteOriginalInteractionResponse(ctx context.Context, applicat
 // ExecuteWebhook posts through a webhook. With wait=true Discord returns the
 // created message; otherwise the returned Message is zero.
 func (c *Client) ExecuteWebhook(ctx context.Context, webhookID, token string, message MessagePayload, wait bool) (Message, error) {
-	path := "/webhooks/" + webhookID + "/" + token
+	path := "/webhooks/" + webhookID + "/" + url.PathEscape(token)
 	var payload Message
 	if wait {
 		err := c.DoJSON(ctx, http.MethodPost, path+"?wait=true", message, &payload)
@@ -404,4 +485,81 @@ func (c *Client) BulkOverwriteGuildCommands(
 	var payload []map[string]any
 	err := c.DoJSON(ctx, http.MethodPut, "/applications/"+applicationID+"/guilds/"+guildID+"/commands", commands, &payload)
 	return payload, err
+}
+
+// ReactionQuery selects one page. A zero limit uses Discord's default of 25.
+type ReactionQuery struct {
+	Limit     int
+	After     uint64
+	SuperOnly bool
+}
+
+func (c *Client) ListReactions(ctx context.Context, channelID, messageID, emoji string, q ReactionQuery) ([]User, error) {
+	if q.Limit < 0 || q.Limit > 100 {
+		return nil, errors.New("reaction limit must be 1..100 or zero for default")
+	}
+	params := url.Values{"type": {"0"}}
+	if q.SuperOnly {
+		params.Set("type", "1")
+	}
+	if q.After != 0 {
+		params.Set("after", strconv.FormatUint(q.After, 10))
+	}
+	if q.Limit != 0 {
+		params.Set("limit", strconv.Itoa(q.Limit))
+	}
+	var users []User
+	err := c.DoJSON(ctx, http.MethodGet, reactionPath(channelID, messageID, emoji)+"?"+params.Encode(), nil, &users)
+	return users, err
+}
+
+// ClearEmoji removes all votes for one emoji. Requires Manage Messages.
+func (c *Client) ClearEmoji(ctx context.Context, channelID, messageID, emoji string) error {
+	return c.DoJSON(ctx, http.MethodDelete, reactionPath(channelID, messageID, emoji), nil, nil)
+}
+
+// GetMessages uses the same name as the Python and Rust history helpers.
+func (c *Client) GetMessages(ctx context.Context, channelID string, limit int) ([]Message, error) {
+	return c.GetChannelMessages(ctx, channelID, limit)
+}
+
+type widgetPNG []byte
+
+func (c *Client) bearerGet(ctx context.Context, path, token string) (map[string]any, error) {
+	if token == "" || strings.ContainsAny(token, " \t\n\r") {
+		return nil, errors.New("expected an OAuth2 access token")
+	}
+	var data map[string]any
+	err := c.requestData(ctx, "GET", path, nil, &data, token)
+	return data, err
+}
+
+func (c *Client) GetCurrentAuthorization(ctx context.Context, token string) (map[string]any, error) {
+	return c.bearerGet(ctx, "/oauth2/@me", token)
+}
+func (c *Client) GetUserInfo(ctx context.Context, token string) (map[string]any, error) {
+	return c.bearerGet(ctx, "/oauth2/userinfo", token)
+}
+func (c *Client) GetBotApplicationInfo(ctx context.Context) (map[string]any, error) {
+	var data map[string]any
+	err := c.DoJSON(ctx, "GET", "/oauth2/applications/@me", nil, &data)
+	return data, err
+}
+func (c *Client) GetGuildWidgetPNG(ctx context.Context, guildID, style string) ([]byte, error) {
+	if _, err := strconv.ParseUint(guildID, 10, 64); err != nil {
+		return nil, err
+	}
+	switch style {
+	case "shield", "banner1", "banner2", "banner3", "banner4":
+	default:
+		return nil, errors.New("unknown widget style")
+	}
+	var data widgetPNG
+	if err := c.requestData(ctx, "GET", "/guilds/"+guildID+"/widget.png?style="+style, nil, &data, ""); err != nil {
+		return nil, err
+	}
+	if !bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
+		return nil, errors.New("expected a PNG widget")
+	}
+	return data, nil
 }

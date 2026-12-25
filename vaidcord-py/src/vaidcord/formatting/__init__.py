@@ -181,6 +181,22 @@ class Formatter:
         return f"<#{channel_id}>"
 
     @staticmethod
+    def relative_time(seconds: int) -> str:
+        return Formatter.timestamp(timestamp=seconds, style=TimestampStyle.RELATIVE)
+
+    @staticmethod
+    def message_link(guild: int | str, channel: int | str, message: int | str) -> str:
+        """Pass @me for a direct message."""
+        return f"https://discord.com/channels/{guild}/{channel}/{message}"
+
+    @staticmethod
+    def snowflake_time_ms(snowflake: int) -> int:
+        """Return Unix milliseconds, including Discord's epoch offset."""
+        if not 0 <= snowflake < 1 << 64:
+            raise ValueError("Expected an unsigned 64-bit snowflake")
+        return (snowflake >> 22) + 1420070400000
+
+    @staticmethod
     def timestamp(
         dt: datetime | None = None,
         timestamp: int | None = None,

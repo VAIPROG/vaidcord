@@ -1,7 +1,9 @@
+mod coverage;
 mod emit;
 mod models;
 mod openapi;
 mod schema;
+mod typescript;
 
 use std::env;
 use std::fs;
@@ -9,7 +11,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-const HELP: &str = "vaidcord-routegen [--check | --validate | --openapi | --list | --compare FILE] [--target go|rust|python|all] [--root DIR] [--schema FILE]
+const HELP: &str = "vaidcord-routegen [--check | --validate | --openapi | --list | --compare FILE] [--target go|rust|python|typescript|all] [--root DIR] [--schema FILE]
 Default: generate all SDK files. --check reports stale files without writing.
 --validate checks only the schema. --openapi writes OpenAPI 3.1 JSON to stdout.
 --compare FILE rejects removed or changed routes relative to a previous schema.
@@ -109,7 +111,10 @@ fn run() -> Result<(), String> {
         }
         mode = option;
     }
-    if !matches!(target.as_str(), "go" | "rust" | "python" | "all") {
+    if !matches!(
+        target.as_str(),
+        "go" | "rust" | "python" | "typescript" | "all"
+    ) {
         return Err(format!("unknown target {target}"));
     }
     let source = schema_file.unwrap_or_else(|| root.join("tools/routes.txt"));
@@ -173,6 +178,14 @@ fn run() -> Result<(), String> {
     }
     // Finish every formatter before replacing any tracked file.
     let mut outputs = Vec::new();
+    let client = root.join("vaidcord-py/src/vaidcord/api_client.py");
+    if matches!(target.as_str(), "python" | "all") && client.exists() {
+        let source = fs::read_to_string(&client).map_err(|e| e.to_string())?;
+        outputs.push((
+            "vaidcord-py/src/vaidcord/routes_gen.py",
+            emit::python_routes(&routes, &source),
+        ));
+    }
     if !models.is_empty() && matches!(target.as_str(), "python" | "all") {
         outputs.push((
             "vaidcord-py/src/vaidcord/resources_gen.py",
@@ -182,10 +195,27 @@ fn run() -> Result<(), String> {
     if target == "all" && !models.is_empty() {
         outputs.push(("tools/RESOURCES.md", models::docs(&models, &routes)));
     }
+    let standard = source == root.join("tools/routes.txt");
+    let extend = |base: &str, path: &str| -> Result<String, String> {
+        if !standard || !root.join(path).exists() {
+            return Ok(base.to_owned());
+        }
+        let extra = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        Ok(format!("{}\n{extra}", base.trim_end()))
+    };
+    let go_text = extend(&text, "tools/go-extra.txt")?;
+    let go_routes = schema::parse(&go_text)?;
+    let ts_routes = schema::parse(&extend(&go_text, "tools/typescript-extra.txt")?)?;
+    if target == "typescript" || (target == "all" && root.join("vaidcord-ts").exists()) {
+        outputs.push((
+            "vaidcord-ts/resources.gen.ts",
+            typescript::generate(&ts_routes),
+        ));
+    }
     if matches!(target.as_str(), "go" | "all") {
         outputs.push((
             "vaidcord-go/resources_gen.go",
-            format_source("gofmt", &[], emit::go(&routes, &models))?,
+            format_source("gofmt", &[], emit::go(&go_routes, &models))?,
         ));
     }
     if matches!(target.as_str(), "rust" | "all") {
@@ -200,6 +230,15 @@ fn run() -> Result<(), String> {
         outputs.push((
             "vaidcord-rust/src/resource_calls.in",
             emit::rust_tests(&routes),
+        ));
+    }
+    if target == "all"
+        && source == root.join("tools/routes.txt")
+        && root.join("tools/discord-v10.txt").exists()
+    {
+        outputs.push((
+            "tools/COVERAGE.md",
+            coverage::report(&root, &routes, &go_routes, &ts_routes)?,
         ));
     }
     let mut changed = Vec::new();

@@ -19,9 +19,9 @@ pub fn build_ip_discovery_packet(ssrc: u32) -> [u8; IP_DISCOVERY_PACKET_SIZE] {
 
 /// Parse a 74-byte voice IP discovery response into `(address, port)`.
 pub fn parse_ip_discovery_response(packet: &[u8]) -> Result<(String, u16), Error> {
-    if packet.len() < IP_DISCOVERY_PACKET_SIZE {
+    if packet.len() != IP_DISCOVERY_PACKET_SIZE {
         return Err(Error::Voice(
-            "voice IP discovery response must be at least 74 bytes".to_string(),
+            "voice IP discovery response must be exactly 74 bytes".to_string(),
         ));
     }
     let response_type = u16::from_be_bytes([packet[0], packet[1]]);
@@ -40,6 +40,11 @@ pub fn parse_ip_discovery_response(packet: &[u8]) -> Result<(String, u16), Error
         .map_err(|_| Error::Voice("non-ASCII address in IP discovery response".to_string()))?
         .to_string();
     let port = u16::from_be_bytes([packet[72], packet[73]]);
+    if port == 0 || address.parse::<std::net::IpAddr>().is_err() {
+        return Err(Error::Voice(
+            "invalid voice discovery address or port".into(),
+        ));
+    }
     Ok((address, port))
 }
 
@@ -52,13 +57,17 @@ pub struct VoiceUdpSocket {
 impl VoiceUdpSocket {
     /// Bind an ephemeral local port and connect it to the voice server.
     pub async fn connect(ip: &str, port: u16) -> Result<Self, Error> {
-        let socket = UdpSocket::bind("0.0.0.0:0")
+        let bind = if ip.parse::<std::net::Ipv6Addr>().is_ok() {
+            "[::]:0"
+        } else {
+            "0.0.0.0:0"
+        };
+        let socket = UdpSocket::bind(bind)
             .await
             .map_err(|error| Error::Voice(format!("failed to bind voice UDP socket: {error}")))?;
-        socket
-            .connect((ip, port))
-            .await
-            .map_err(|error| Error::Voice(format!("failed to connect voice UDP socket: {error}")))?;
+        socket.connect((ip, port)).await.map_err(|error| {
+            Error::Voice(format!("failed to connect voice UDP socket: {error}"))
+        })?;
         Ok(Self { socket })
     }
 
@@ -86,11 +95,38 @@ impl VoiceUdpSocket {
     /// Run IP discovery: send the 74-byte probe, await the echo carrying our
     /// external address and port.
     pub async fn discover_ip(&self, ssrc: u32, timeout: Duration) -> Result<(String, u16), Error> {
-        self.send(&build_ip_discovery_packet(ssrc)).await?;
-        let response = tokio::time::timeout(timeout, self.recv())
-            .await
-            .map_err(|_| Error::Voice("timed out waiting for IP discovery response".to_string()))??;
-        parse_ip_discovery_response(&response)
+        // A lost probe should not consume the entire join budget. Ignore late
+        // packets from other sessions without extending the original deadline.
+        let probe = build_ip_discovery_packet(ssrc);
+        let start = tokio::time::Instant::now();
+        let mut packet = [0; IP_DISCOVERY_PACKET_SIZE + 1];
+        for attempt in 1..=3 {
+            let deadline = start + timeout.mul_f64(f64::from(attempt) / 3.0);
+            self.send(&probe)
+                .await
+                .map_err(|e| Error::Voice(format!("UDP discovery send failed: {e}")))?;
+            while tokio::time::Instant::now() < deadline {
+                let Ok(result) =
+                    tokio::time::timeout_at(deadline, self.socket.recv(&mut packet)).await
+                else {
+                    break;
+                };
+                let n = result.map_err(|e| {
+                    Error::Voice(format!(
+                        "UDP discovery failed before audio negotiation: {e}"
+                    ))
+                })?;
+                if n == IP_DISCOVERY_PACKET_SIZE
+                    && packet[4..8] == probe[4..8]
+                    && let Ok(endpoint) = parse_ip_discovery_response(&packet[..n])
+                {
+                    return Ok(endpoint);
+                }
+            }
+        }
+        Err(Error::Voice(
+            "no valid UDP discovery response after 3 probes".into(),
+        ))
     }
 }
 
@@ -116,11 +152,11 @@ mod tests {
         response[0..2].copy_from_slice(&2u16.to_be_bytes());
         response[2..4].copy_from_slice(&70u16.to_be_bytes());
         response[4..8].copy_from_slice(&7u32.to_be_bytes());
-        response[8..8 + 9].copy_from_slice(b"203.0.113");
+        response[8..8 + 11].copy_from_slice(b"203.0.113.7");
         response[72..74].copy_from_slice(&50004u16.to_be_bytes());
 
         let (address, port) = parse_ip_discovery_response(&response).unwrap();
-        assert_eq!(address, "203.0.113");
+        assert_eq!(address, "203.0.113.7");
         assert_eq!(port, 50004);
     }
 
@@ -131,6 +167,33 @@ mod tests {
         response[0..2].copy_from_slice(&1u16.to_be_bytes()); // wrong type
         response[2..4].copy_from_slice(&70u16.to_be_bytes());
         assert!(parse_ip_discovery_response(&response).is_err());
+    }
+
+    #[tokio::test]
+    async fn discovery_retries_after_loss_and_ignores_wrong_ssrc() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let socket = VoiceUdpSocket::connect("127.0.0.1", server.local_addr().unwrap().port())
+            .await
+            .unwrap();
+        let peer = tokio::spawn(async move {
+            let mut packet = [0; 74];
+            server.recv_from(&mut packet).await.unwrap();
+            let (_, addr) = server.recv_from(&mut packet).await.unwrap();
+            packet[1] = 2;
+            packet[8..11].copy_from_slice(b"::1");
+            packet[72..].copy_from_slice(&1234u16.to_be_bytes());
+            packet[7] = 9;
+            server.send_to(&packet, addr).await.unwrap();
+            packet[7] = 7;
+            packet[72..].copy_from_slice(&4321u16.to_be_bytes());
+            server.send_to(&packet, addr).await.unwrap();
+        });
+        let result = socket
+            .discover_ip(7, Duration::from_millis(900))
+            .await
+            .unwrap();
+        assert_eq!(result, ("::1".into(), 4321));
+        peer.await.unwrap();
     }
 
     #[tokio::test]

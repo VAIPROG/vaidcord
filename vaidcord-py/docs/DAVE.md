@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # DAVE and MLS in voice calls
 
 Install `vaidcord[voice]` to use [davey](https://github.com/Snazzah/davey).
@@ -68,7 +72,7 @@ plain  = backend.decrypt_frame(ssrc=42, frame=cipher)
 assert plain == b"hello"
 ```
 
-The example at `examples/voice_dave_reference.py` runs the full opcode
+The example at `examples/simulate_dave_session.py` runs the full opcode
 flow end-to-end with annotated output.
 
 ## Writing a custom backend

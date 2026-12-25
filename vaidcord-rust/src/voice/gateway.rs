@@ -154,6 +154,7 @@ pub enum VoiceGatewayNotice {
     ClientDisconnect { user_id: u64 },
     /// A DAVE opcode (21..=31) arrived; payload preserved for a DAVE backend.
     Dave { op: u8, data: Value },
+    DaveBinary { op: u8, data: Vec<u8> },
 }
 
 /// Synchronous voice-gateway protocol state: sequence tracking (`seq_ack`),
@@ -286,6 +287,7 @@ impl VoiceGatewayState {
                     && audio_ssrc != 0
                 {
                     self.ssrc_to_user.insert(audio_ssrc as u32, user_id);
+                    return Some(VoiceGatewayNotice::Speaking { user_id, ssrc: audio_ssrc as u32, flags: 0 });
                 }
                 None
             }
@@ -334,7 +336,7 @@ pub enum VoiceGatewayEvent {
 /// select-protocol / speaking payloads and [`VoiceGatewayClient::next_event`]
 /// to consume notices.
 pub struct VoiceGatewayClient {
-    outbound: mpsc::Sender<Value>,
+    outbound: mpsc::Sender<WsMessage>,
     events: mpsc::Receiver<VoiceGatewayEvent>,
 }
 
@@ -347,7 +349,7 @@ impl VoiceGatewayClient {
         resume_seq_ack: Option<i64>,
     ) -> Result<Self, Error> {
         let url = normalize_voice_endpoint(endpoint);
-        let (stream, _) = tokio_tungstenite::connect_async(url).await?;
+        let stream = crate::socket::connect(url).await?;
         let (outbound_tx, outbound_rx) = mpsc::channel(64);
         let (events_tx, events_rx) = mpsc::channel(256);
         tokio::spawn(run_voice_socket(
@@ -367,7 +369,7 @@ impl VoiceGatewayClient {
     /// Send a raw payload (select protocol, speaking, DAVE, ...).
     pub async fn send(&self, payload: Value) -> Result<(), Error> {
         self.outbound
-            .send(payload)
+            .send(WsMessage::Text(payload.to_string()))
             .await
             .map_err(|_| Error::Voice("voice gateway connection is closed".to_string()))
     }
@@ -385,6 +387,12 @@ impl VoiceGatewayClient {
         mode: &str,
     ) -> Result<(), Error> {
         self.send(select_protocol_payload(address, port, mode)).await
+    }
+
+    #[cfg(feature = "voice")]
+    pub(super) async fn binary(&self, payload: Vec<u8>) -> Result<(), Error> {
+        self.outbound.send(WsMessage::Binary(payload)).await
+            .map_err(|_| Error::Voice("voice gateway closed".into()))
     }
 
     /// Next protocol notice / lifecycle event (`None` once disconnected).
@@ -408,8 +416,8 @@ async fn run_voice_socket(
     >,
     identify: VoiceIdentify,
     resume_seq_ack: Option<i64>,
-    outbound_tx: mpsc::Sender<Value>,
-    mut outbound_rx: mpsc::Receiver<Value>,
+    outbound_tx: mpsc::Sender<WsMessage>,
+    mut outbound_rx: mpsc::Receiver<WsMessage>,
     events: mpsc::Sender<VoiceGatewayEvent>,
 ) {
     let (mut sink, mut stream) = stream.split();
@@ -444,6 +452,7 @@ async fn run_voice_socket(
 
     loop {
         tokio::select! {
+            _ = events.closed() => break,
             incoming = stream.next() => {
                 let message = match incoming {
                     None => break,
@@ -456,6 +465,18 @@ async fn run_voice_socket(
                 match message {
                     WsMessage::Close(frame) => {
                         close_code = frame.map(|frame| u16::from(frame.code));
+                        break;
+                    }
+                    WsMessage::Binary(bytes) if bytes.len() >= 3 => {
+                        let seq = u16::from_be_bytes([bytes[0], bytes[1]]);
+                        state.last_sequence = i64::from(seq);
+                        seq_tx.send_replace(state.seq_ack());
+                        let notice = VoiceGatewayNotice::DaveBinary {
+                            op: bytes[2], data: bytes[3..].to_vec(),
+                        };
+                        if events.send(VoiceGatewayEvent::Notice(notice)).await.is_err() {
+                            break;
+                        }
                     }
                     WsMessage::Text(text) => {
                         let payload: Value = match serde_json::from_str(&text) {
@@ -466,7 +487,7 @@ async fn run_voice_socket(
                             }
                         };
                         let notice = state.handle_payload(&payload);
-                        let _ = seq_tx.send(state.seq_ack());
+                        seq_tx.send_replace(state.seq_ack());
                         if let Some(notice) = notice {
                             if let VoiceGatewayNotice::Hello { heartbeat_interval } = &notice {
                                 if let Some(task) = heartbeat_task.take() {
@@ -488,7 +509,7 @@ async fn run_voice_socket(
             }
             payload = outbound_rx.recv() => match payload {
                 Some(payload) => {
-                    if sink.send(WsMessage::Text(payload.to_string())).await.is_err() {
+                    if sink.send(payload).await.is_err() {
                         break;
                     }
                 }
@@ -510,7 +531,7 @@ async fn run_voice_socket(
 /// millisecond timestamp nonce and the latest `seq_ack`).
 async fn voice_heartbeat_loop(
     interval: Duration,
-    outbound: mpsc::Sender<Value>,
+    outbound: mpsc::Sender<WsMessage>,
     seq_ack: tokio::sync::watch::Receiver<i64>,
 ) {
     let mut ticker = tokio::time::interval(interval.max(Duration::from_millis(1)));
@@ -522,7 +543,7 @@ async fn voice_heartbeat_loop(
             .map(|duration| duration.as_millis())
             .unwrap_or(0);
         let payload = voice_heartbeat_payload(timestamp_ms, *seq_ack.borrow());
-        if outbound.send(payload).await.is_err() {
+        if outbound.send(WsMessage::Text(payload.to_string())).await.is_err() {
             return;
         }
     }

@@ -1,3 +1,7 @@
+![The VaidCord heroine and robot trace three API routes](../../docs/assets/routegen.webp)
+
+[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+
 # Application API resources
 
 VaidCord exposes Discord application resources as lightweight models so you can work with structured data instead of raw payload dictionaries.

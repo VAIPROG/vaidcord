@@ -83,14 +83,7 @@ from vaidcord.fsm import (
 from vaidcord.http import DiscordError, HTTPClient, HTTPConfig
 from vaidcord.logging import LogConfig, LogFileConfig, configure_logging, get_logger
 from vaidcord.middleware import BaseMiddleware
-from vaidcord.mock import (
-    MockBot,
-    MockGateway,
-    MockHTTPClient,
-    MockSettings,
-    create_mock_event,
-    create_mock_message,
-)
+from vaidcord.mock import MockCord, MockCordClient
 from vaidcord.oauth2 import (
     IntegrationType,
     OAuth2Client,

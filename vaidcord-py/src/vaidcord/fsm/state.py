@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from keyword import iskeyword
 from typing import ClassVar, Self
 
 
@@ -50,6 +51,32 @@ class StatesGroup:
         cls.__states__ = tuple(
             value for value in cls.__dict__.values() if isinstance(value, State)
         )
+
+    @classmethod
+    def create(cls, name: str, *steps: str) -> type[Self]:
+        """Build an ordered state group with stable Group:step storage keys."""
+        if not name.isidentifier() or iskeyword(name) or not steps:
+            raise ValueError("Expected a group name and at least one step")
+        fields: dict[str, State] = {}
+        for step in steps:
+            if (not step.isidentifier() or iskeyword(step) or step.startswith("_")
+                    or hasattr(cls, step) or step in fields):
+                raise ValueError(f"Invalid, reserved or duplicate step: {step!r}")
+            fields[step] = State()
+        return type(name, (cls,), fields)
+
+    @classmethod
+    def adjacent(cls, current: str | State | None, *, backwards: bool = False) -> State | None:
+        """Find a neighbor without wrapping around or silently switching groups."""
+        states = cls.states()
+        if current is None:
+            return states[0] if states and not backwards else None
+        try:
+            index = states.index(current)
+        except ValueError as exc:
+            raise ValueError(f"{current} does not belong to {cls.__name__}") from exc
+        target = index - 1 if backwards else index + 1
+        return states[target] if 0 <= target < len(states) else None
 
     @classmethod
     def states(cls) -> tuple[State, ...]:

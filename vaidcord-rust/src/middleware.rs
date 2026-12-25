@@ -40,6 +40,11 @@ impl Next<'_> {
     }
 }
 
+/// Stateful layer. Keep per-dispatch data in the bag and shared state in self.
+pub trait BaseMiddleware: Send + Sync + 'static {
+    fn handle(&self, next: Next<'_>, event: &Event, data: &ExtractBag) -> HandlerResult;
+}
+
 /// A shareable middleware: `(event, bag, next) -> result`.
 pub type Middleware =
     Arc<dyn for<'a> Fn(&Event, &ExtractBag, Next<'a>) -> HandlerResult + Send + Sync>;
@@ -50,6 +55,19 @@ where
     F: for<'a> Fn(&Event, &ExtractBag, Next<'a>) -> HandlerResult + Send + Sync + 'static,
 {
     Arc::new(function)
+}
+
+/// Resolve a named dependency for the downstream chain only.
+pub fn provide<T, F>(name: &'static str, resolve: F) -> impl Fn(&Event, &ExtractBag, Next<'_>) -> HandlerResult + Send + Sync
+where
+    T: Send + Sync + 'static,
+    F: Fn(&Event, &ExtractBag) -> T + Send + Sync + 'static,
+{
+    move |event, bag, next| {
+        let mut scoped = bag.clone();
+        scoped.insert_named(name, resolve(event, bag));
+        next.run(event, &scoped)
+    }
 }
 
 /// The fully-composed handler chain stored on a prepared route.
@@ -82,6 +100,19 @@ mod tests {
             name: "TEST".to_string(),
             data: serde_json::Value::Null,
         }
+    }
+
+    #[test]
+    fn provider_shadows_only_downstream() {
+        let mut bag = ExtractBag::new();
+        bag.insert_named("score", 1u32);
+        let handler: ChainFn = Arc::new(|_, data| {
+            assert_eq!(*data.get_named::<u32>("score").unwrap(), 2);
+            Ok(())
+        });
+        let layer = provide("score", |_, data| *data.get_named::<u32>("score").unwrap() + 1);
+        compose(handler, &[middleware(layer)])(&probe_event(), &bag).unwrap();
+        assert_eq!(*bag.get_named::<u32>("score").unwrap(), 1);
     }
 
     #[test]

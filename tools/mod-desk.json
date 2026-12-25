@@ -1,0 +1,13 @@
+[
+  ["42", "!report", "Use !report spam or !report abuse"],
+  ["42", "!report spam", "Opened #1 (spam)"],
+  ["42", "!report abuse", "Already open #1"],
+  ["43", "!report abuse", "Opened #2 (abuse)"],
+  ["42", "!close 1", "Staff only"],
+  ["42", "!queue", "Staff only"],
+  ["77", "!queue", "Open: 2"],
+  ["77", "!close 1", "Closed #1"],
+  ["77", "!close 1", "No such open case"],
+  ["77", "!queue", "Open: 1"],
+  ["42", "!report abuse", "Opened #3 (abuse)"]
+]

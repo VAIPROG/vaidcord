@@ -1,19 +1,24 @@
 from __future__ import annotations
 
+import asyncio
+import csv
+import io
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 from aiohttp import ClientSession
 
 from vaidcord.http import HTTPClient, HTTPConfig
 from vaidcord.resources_gen import TypedResources
+from vaidcord.routes_gen import GeneratedRoutes, encode_code
 from vaidcord.types.resources import AttachmentFile, Entitlement
+from vaidcord.webhooks import WebhookClient, segment, snowflake
 
 
-class APIClient:
+class APIClient(GeneratedRoutes):
     """Discord REST API facade with endpoint helpers on top of HTTPClient."""
 
     def __init__(
@@ -22,15 +27,131 @@ class APIClient:
         *,
         base_url: str = "https://discord.com/api",
         api_version: str = "10",
+        proxy: str | None = None,
+        max_attempts: int = 3,
         session_provider: Callable[[], Awaitable[ClientSession]] | None = None,
         session_closer: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least one")
+        if proxy is not None:
+            try:
+                url = urlsplit(proxy)
+                valid = (
+                    url.scheme in {"http", "https", "socks4", "socks4a", "socks5", "socks5h"}
+                    and url.hostname and url.port != 0
+                    and url.path in {"", "/"} and not url.query and not url.fragment
+                    and (not url.scheme.startswith("socks") or url.port is not None)
+                    and (url.scheme not in {"socks4", "socks4a"} or url.username is None)
+                )
+            except ValueError:
+                valid = False
+            if not valid:
+                raise ValueError("Invalid or unsupported REST proxy")
         self.typed = TypedResources(self)
         self._http = HTTPClient(
-            HTTPConfig(token=token, base_url=base_url, api_version=api_version),
+            HTTPConfig(
+                token=token,
+                base_url=base_url,
+                api_version=api_version,
+                proxy=proxy,
+                max_retries=max_attempts,
+            ),
             session_provider=session_provider,
             session_closer=session_closer,
         )
+
+    @staticmethod
+    def _user_auth(access_token: str | None) -> dict[str, Any]:
+        if access_token is None:
+            return {}
+        if not access_token or any(c.isspace() for c in access_token):
+            raise ValueError("Expected an OAuth2 access token")
+        return {
+            "headers": {"Authorization": f"Bearer {access_token}"},
+            "allow_redirects": False,
+        }
+
+    async def upload_application_attachment(
+        self, application_id: int, file: AttachmentFile
+    ) -> dict[str, Any]:
+        return await self.post(
+            f"/applications/{application_id}/attachment",
+            multipart_factory=self._file_form(file),
+        )
+
+    @staticmethod
+    def _file_form(
+        file: AttachmentFile, **fields: str
+    ) -> Callable[[], aiohttp.FormData]:
+        # aiohttp consumes the multipart writer. Buffer the input only once,
+        # then create a fresh writer, including its boundary, on every attempt.
+        data = file.read_bytes()
+        filename, content_type = file.upload_filename, file.content_type
+
+        def build() -> aiohttp.FormData:
+            form = aiohttp.FormData()
+            for key, value in fields.items():
+                form.add_field(key, value)
+            form.add_field("file", data, filename=filename, content_type=content_type)
+            return form
+
+        return build
+
+    async def update_user_message_external_moderation_metadata(
+        self, user_id_1: int, user_id_2: int, message_id: int, payload: dict[str, Any]
+    ) -> None:
+        await self.put(
+            f"/partner-sdk/dms/{user_id_1}/{user_id_2}/messages/{message_id}/moderation-metadata",
+            json=payload,
+        )
+
+    async def partner_sdk_unmerge_provisional_account(
+        self, payload: dict[str, Any]
+    ) -> None:
+        await self.post("/partner-sdk/provisional-accounts/unmerge", json=payload)
+
+    async def bot_partner_sdk_unmerge_provisional_account(
+        self, payload: dict[str, Any]
+    ) -> None:
+        await self.post("/partner-sdk/provisional-accounts/unmerge/bot", json=payload)
+
+    async def partner_sdk_token(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self.post("/partner-sdk/token", json=payload)
+
+    async def bot_partner_sdk_token(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self.post("/partner-sdk/token/bot", json=payload)
+
+    async def delete_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str
+    ) -> None:
+        await self.delete(
+            f"/users/@me/applications/{application_id}/role-connection",
+            **self._user_auth(access_token),
+        )
+
+    async def _bearer_get(self, path: str, access_token: str) -> dict[str, Any]:
+        return await self.get(path, **self._user_auth(access_token))
+
+    async def get_current_authorization(self, access_token: str) -> dict[str, Any]:
+        return await self._bearer_get("/oauth2/@me", access_token)
+
+    async def get_user_info(self, access_token: str) -> dict[str, Any]:
+        """Read OpenID Connect claims with an access token scoped for openid."""
+        return await self._bearer_get("/oauth2/userinfo", access_token)
+
+    async def get_bot_application_info(self) -> dict[str, Any]:
+        return await self.get("/oauth2/applications/@me")
+
+    async def get_guild_widget_png(self, guild_id: int, style: str = "shield") -> bytes:
+        if style not in {"shield", "banner1", "banner2", "banner3", "banner4"}:
+            raise ValueError("Unknown guild widget style")
+        data = await self._http.get_bytes(
+            f"/guilds/{int(guild_id)}/widget.png", params={"style": style}, headers={"Accept": "image/png"},
+        )
+        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Expected a PNG widget")
+        return data
 
     def set_bot_id(self, bot_id: str | int | None) -> None:
         """Attach bot identity to lower-level HTTP logs."""
@@ -147,6 +268,9 @@ class APIClient:
     async def fetch_message(self, channel_id: int, message_id: int) -> dict[str, Any]:
         return await self.get(f"/channels/{channel_id}/messages/{message_id}")
 
+    get_message = fetch_message
+    get_messages = list_messages
+
     async def edit_message(
         self,
         channel_id: int,
@@ -172,10 +296,13 @@ class APIClient:
     async def crosspost_message(self, channel_id: int, message_id: int) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/messages/{message_id}/crosspost")
 
-    async def add_reaction(self, channel_id: int, message_id: int, emoji: str) -> dict[str, Any]:
+    async def add_reaction(self, channel_id: int, message_id: int, emoji: str, *, burst: bool = False) -> dict[str, Any]:
+        suffix = "?burst=true" if burst else ""
         return await self.put(
-            f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(emoji, safe='')}/@me"
+            f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(emoji, safe='')}/@me{suffix}"
         )
+
+    create_reaction = add_reaction
 
     async def delete_own_reaction(
         self,
@@ -222,6 +349,9 @@ class APIClient:
         return await self.delete(
             f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(emoji, safe='')}"
         )
+
+    clear_emoji = clear_reaction
+    delete_all_reactions = clear_reactions
 
     async def bulk_delete_messages(self, channel_id: int, message_ids: list[int]) -> dict[str, Any]:
         return await self.post(
@@ -314,6 +444,26 @@ class APIClient:
     ) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/messages/{message_id}/threads", json=payload)
 
+    async def create_forum(
+        self, guild_id: int, name: str, *tags: str, gallery: bool = False
+    ) -> dict[str, Any]:
+        """Create a forum with named tags and a list or gallery layout."""
+        if len(tags) > 20 or any(not tag.strip() or len(tag) > 20 for tag in tags):
+            raise ValueError("Expected at most 20 tags of 1–20 characters")
+        return await self.create_guild_channel(guild_id, {
+            "name": name, "type": 15, "default_forum_layout": 2 if gallery else 1,
+            "available_tags": [{"name": tag} for tag in tags],
+        })
+
+    async def forum_post(self, channel_id: int, title: str, content: str, *tag_ids: int) -> dict[str, Any]:
+        """Start a forum thread without notifying mentions in the first message."""
+        if len(tag_ids) > 5 or any(tag <= 0 for tag in tag_ids):
+            raise ValueError("Expected at most five positive tag IDs")
+        return await self.start_thread_without_message(channel_id, {
+            "name": title, "applied_tags": [str(tag) for tag in tag_ids],
+            "message": {"content": content, "allowed_mentions": {"parse": []}},
+        })
+
     async def start_thread_without_message(self, channel_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/threads", json=payload)
 
@@ -340,6 +490,16 @@ class APIClient:
 
     async def fetch_guild(self, guild_id: int) -> dict[str, Any]:
         return await self.get(f"/guilds/{guild_id}")
+
+    async def get_guild_new_member_welcome(self, guild_id: int) -> dict[str, Any]:
+        """Read the guild welcome settings. An empty response means none are configured."""
+        return await self.get(f"/guilds/{guild_id}/new-member-welcome")
+
+    async def bulk_update_lobby_members(
+        self, lobby_id: int, members: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Send the member list as the JSON request body."""
+        return await self.post(f"/lobbies/{lobby_id}/members/bulk", json=members)
 
     async def fetch_guild_preview(self, guild_id: int) -> dict[str, Any]:
         return await self.get(f"/guilds/{guild_id}/preview")
@@ -431,8 +591,8 @@ class APIClient:
     async def get_current_user_guilds(self, **params: Any) -> list[dict[str, Any]]:
         return await self.get("/users/@me/guilds", params=params)  # type: ignore[return-value]
 
-    async def get_current_user_guild_member(self, guild_id: int) -> dict[str, Any]:
-        return await self.get(f"/users/@me/guilds/{guild_id}/member")
+    async def get_current_user_guild_member(self, guild_id: int, *, access_token: str | None = None) -> dict[str, Any]:
+        return await self.get(f"/users/@me/guilds/{guild_id}/member", **self._user_auth(access_token))
 
     async def leave_guild(self, guild_id: int) -> dict[str, Any]:
         return await self.delete(f"/users/@me/guilds/{guild_id}")
@@ -446,24 +606,39 @@ class APIClient:
             json={"access_tokens": access_tokens, "nicks": nicks},
         )
 
-    async def get_current_user_connections(self) -> list[dict[str, Any]]:
-        return await self.get("/users/@me/connections")  # type: ignore[return-value]
+    async def get_current_user_connections(
+        self, *, access_token: str | None = None
+    ) -> list[dict[str, Any]]:
+        return await self.get("/users/@me/connections", **self._user_auth(access_token))  # type: ignore[return-value]
 
-    async def get_current_user_application_role_connection(self, application_id: int) -> dict[str, Any]:
-        return await self.get(f"/users/@me/applications/{application_id}/role-connection")
+    async def get_current_user_application_role_connection(
+        self, application_id: int, *, access_token: str | None = None
+    ) -> dict[str, Any]:
+        return await self.get(
+            f"/users/@me/applications/{application_id}/role-connection",
+            **self._user_auth(access_token),
+        )
 
     async def update_current_user_application_role_connection(
         self,
         application_id: int,
         payload: dict[str, Any],
+        *,
+        access_token: str | None = None,
     ) -> dict[str, Any]:
-        return await self.put(f"/users/@me/applications/{application_id}/role-connection", json=payload)
+        return await self.put(
+            f"/users/@me/applications/{application_id}/role-connection",
+            json=payload,
+            **self._user_auth(access_token),
+        )
 
     async def fetch_invite(self, invite_code: str, **params: Any) -> dict[str, Any]:
-        return await self.get(f"/invites/{invite_code}", params=params or None)
+        return await self.get(
+            f"/invites/{encode_code(invite_code)}", params=params or None
+        )
 
     async def delete_invite(self, invite_code: str) -> dict[str, Any]:
-        return await self.delete(f"/invites/{invite_code}")
+        return await self.delete(f"/invites/{encode_code(invite_code)}")
 
     async def create_webhook(self, channel_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return await self.post(f"/channels/{channel_id}/webhooks", json=payload)
@@ -474,8 +649,39 @@ class APIClient:
     async def list_guild_webhooks(self, guild_id: int) -> list[dict[str, Any]]:
         return await self.get(f"/guilds/{guild_id}/webhooks")  # type: ignore[return-value]
 
+    def webhook(self, webhook_id: int, token: str) -> WebhookClient:
+        return WebhookClient(self, webhook_id, token)
+
+    async def execute_github_webhook(
+        self, webhook_id: int, token: str, event: str, payload: dict[str, Any], **params: Any,
+    ) -> dict[str, Any]:
+        return await self.post(
+            f"/webhooks/{webhook_id}/{segment(token)}/github", json=payload,
+            headers={"X-GitHub-Event": event}, params=params or None,
+        )
+
+    async def execute_slack_webhook(
+        self, webhook_id: int, token: str, payload: dict[str, Any], **params: Any,
+    ) -> dict[str, Any]:
+        return await self.post(f"/webhooks/{webhook_id}/{segment(token)}/slack", json=payload, params=params or None)
+
+    async def get_invite_target_users(self, invite_code: str) -> list[int]:
+        raw = await self._http.get_bytes(
+            f"/invites/{encode_code(invite_code)}/target-users", headers={"Accept": "text/csv"},
+        )
+        rows = csv.reader(io.StringIO(raw.decode("utf-8-sig")), strict=True)
+        if next(rows, None) != ["user_id"]:
+            raise ValueError("Expected user_id CSV header")
+        return [int(snowflake(value)) for (value,) in rows]
+
+    async def update_invite_target_users(self, invite_code: str, user_ids: Sequence[int | str]) -> None:
+        if isinstance(user_ids, (str, bytes)):
+            raise TypeError("Expected a list of IDs")
+        data = "user_id\r\n" + "".join(snowflake(uid) + "\r\n" for uid in user_ids)
+        await self.put(f"/invites/{encode_code(invite_code)}/target-users", target_csv=data.encode())
+
     async def fetch_webhook(self, webhook_id: int, token: str | None = None) -> dict[str, Any]:
-        suffix = f"/{token}" if token is not None else ""
+        suffix = f"/{segment(token)}" if token is not None else ""
         return await self.get(f"/webhooks/{webhook_id}{suffix}")
 
     async def modify_webhook(
@@ -484,11 +690,11 @@ class APIClient:
         payload: dict[str, Any],
         token: str | None = None,
     ) -> dict[str, Any]:
-        suffix = f"/{token}" if token is not None else ""
+        suffix = f"/{segment(token)}" if token is not None else ""
         return await self.patch(f"/webhooks/{webhook_id}{suffix}", json=payload)
 
     async def delete_webhook_resource(self, webhook_id: int, token: str | None = None) -> dict[str, Any]:
-        suffix = f"/{token}" if token is not None else ""
+        suffix = f"/{segment(token)}" if token is not None else ""
         return await self.delete(f"/webhooks/{webhook_id}{suffix}")
 
     async def execute_webhook(
@@ -503,14 +709,14 @@ class APIClient:
         """Execute a webhook. Route: POST /webhooks/{webhook_id}/{webhook_token}."""
         if files:
             return await self.post(
-                f"/webhooks/{webhook_id}/{token}",
+                f"/webhooks/{webhook_id}/{segment(token)}",
                 data=self._build_attachment_form(payload, files),
                 params=params or None,
             )
-        return await self.post(f"/webhooks/{webhook_id}/{token}", json=payload, params=params or None)
+        return await self.post(f"/webhooks/{webhook_id}/{segment(token)}", json=payload, params=params or None)
 
     async def fetch_webhook_message(self, webhook_id: int, token: str, message_id: int) -> dict[str, Any]:
-        return await self.get(f"/webhooks/{webhook_id}/{token}/messages/{message_id}")
+        return await self.get(f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}")
 
     async def edit_webhook_message(
         self,
@@ -524,13 +730,13 @@ class APIClient:
         """Edit a webhook message. Route: PATCH /webhooks/{id}/{token}/messages/{message_id}."""
         if files:
             return await self.patch(
-                f"/webhooks/{webhook_id}/{token}/messages/{message_id}",
+                f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.patch(f"/webhooks/{webhook_id}/{token}/messages/{message_id}", json=payload)
+        return await self.patch(f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}", json=payload)
 
     async def delete_webhook_message(self, webhook_id: int, token: str, message_id: int) -> dict[str, Any]:
-        return await self.delete(f"/webhooks/{webhook_id}/{token}/messages/{message_id}")
+        return await self.delete(f"/webhooks/{webhook_id}/{segment(token)}/messages/{message_id}")
 
     async def list_global_commands(self, application_id: int, **params: Any) -> list[dict[str, Any]]:
         return await self.get(f"/applications/{application_id}/commands", params=params or None)  # type: ignore[return-value]
@@ -602,7 +808,7 @@ class APIClient:
         application_id: int,
         interaction_token: str,
     ) -> dict[str, Any]:
-        return await self.get(f"/webhooks/{application_id}/{interaction_token}/messages/@original")
+        return await self.get(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original")
 
     async def edit_original_interaction_response(
         self,
@@ -618,17 +824,17 @@ class APIClient:
         """
         if files:
             return await self.patch(
-                f"/webhooks/{application_id}/{interaction_token}/messages/@original",
+                f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.patch(f"/webhooks/{application_id}/{interaction_token}/messages/@original", json=payload)
+        return await self.patch(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original", json=payload)
 
     async def delete_original_interaction_response(
         self,
         application_id: int,
         interaction_token: str,
     ) -> dict[str, Any]:
-        return await self.delete(f"/webhooks/{application_id}/{interaction_token}/messages/@original")
+        return await self.delete(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/@original")
 
     async def create_followup_message(
         self,
@@ -641,10 +847,10 @@ class APIClient:
         """Create a followup message. Route: POST /webhooks/{application_id}/{token}."""
         if files:
             return await self.post(
-                f"/webhooks/{application_id}/{interaction_token}",
+                f"/webhooks/{application_id}/{segment(interaction_token)}",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.post(f"/webhooks/{application_id}/{interaction_token}", json=payload)
+        return await self.post(f"/webhooks/{application_id}/{segment(interaction_token)}", json=payload)
 
     async def edit_followup_message(
         self,
@@ -658,10 +864,10 @@ class APIClient:
         """Edit a followup message. Route: PATCH /webhooks/{app_id}/{token}/messages/{message_id}."""
         if files:
             return await self.patch(
-                f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}",
+                f"/webhooks/{application_id}/{segment(interaction_token)}/messages/{message_id}",
                 data=self._build_attachment_form(payload, files),
             )
-        return await self.patch(f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}", json=payload)
+        return await self.patch(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/{message_id}", json=payload)
 
     async def delete_followup_message(
         self,
@@ -669,7 +875,7 @@ class APIClient:
         interaction_token: str,
         message_id: int,
     ) -> dict[str, Any]:
-        return await self.delete(f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}")
+        return await self.delete(f"/webhooks/{application_id}/{segment(interaction_token)}/messages/{message_id}")
 
     # ------------------------------------------------------------------ #
     # Emojis                                                             #
@@ -782,17 +988,11 @@ class APIClient:
         reason: str | None = None,
     ) -> dict[str, Any]:
         """Create a guild sticker (multipart). Route: POST /guilds/{guild_id}/stickers."""
-        form = aiohttp.FormData(quote_fields=False)
-        form.add_field("name", name)
-        form.add_field("description", description)
-        form.add_field("tags", tags)
-        form.add_field(
-            "file",
-            file.read_bytes(),
-            filename=file.upload_filename,
-            content_type=file.content_type,
+        return await self.post(
+            f"/guilds/{guild_id}/stickers",
+            multipart_factory=self._file_form(file, name=name, description=description, tags=tags),
+            **self._audit_kwargs(reason),
         )
-        return await self.post(f"/guilds/{guild_id}/stickers", data=form, **self._audit_kwargs(reason))
 
     async def modify_guild_sticker(
         self,
@@ -1261,8 +1461,56 @@ class APIClient:
         return await self.post(f"/guilds/{guild_id}/bulk-ban", json=payload, **self._audit_kwargs(reason))
 
     # ------------------------------------------------------------------ #
-    # Members & roles                                                    #
+    # Search, members and roles                                           #
     # ------------------------------------------------------------------ #
+
+    @staticmethod
+    async def _wait_for_index(fetch: Callable[[], Awaitable[dict[str, Any]]]) -> dict[str, Any]:
+        remaining = 10
+        for attempt in range(4):
+            page = await fetch()
+            if "retry_after" not in page or "documents_indexed" not in page:
+                return page
+            delay = page["retry_after"]
+            if type(delay) is not int or delay < 0:
+                raise ValueError("Invalid search retry_after")
+            if attempt == 3 or delay > remaining:
+                break
+            remaining -= delay
+            await asyncio.sleep(delay)
+        raise TimeoutError("Discord search index is still pending")
+
+    async def search_guild_messages_ready(self, guild_id: int | str, **query: Any) -> dict[str, Any]:
+        """Wait for indexing with up to three retries and ten seconds of sleep."""
+        return await self._wait_for_index(lambda: self.search_guild_messages(guild_id, **query))
+
+    async def search_threads_ready(self, channel_id: int | str, **query: Any) -> dict[str, Any]:
+        return await self._wait_for_index(lambda: self.search_threads(channel_id, **query))
+
+    async def iter_search_hits(
+        self, guild_id: int | str, *, limit: int = 100, offset: int = 0, **query: Any
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Yield only matching messages, excluding context and repeated IDs."""
+        if limit < 0 or not 0 <= offset <= 9975:
+            raise ValueError("Expected a nonnegative limit and offset in 0..9975")
+        seen: set[str] = set()
+        while len(seen) < limit and offset <= 9975:
+            page = await self.search_guild_messages_ready(
+                guild_id, limit=min(25, limit - len(seen)), offset=offset, **query
+            )
+            groups = page["messages"]
+            if not groups:
+                return
+            for group in groups:
+                for message in group:
+                    if message.get("hit") and message["id"] not in seen:
+                        seen.add(message["id"])
+                        yield message
+                        if len(seen) >= limit:
+                            return
+            offset += len(groups)
+            if offset >= page["total_results"]:
+                return
 
     async def search_guild_members(
         self,
@@ -1387,6 +1635,8 @@ class APIClient:
         guild_id: int | str,
         command_id: int | str,
         permissions: list[dict[str, Any]],
+        *,
+        access_token: str | None = None,
     ) -> dict[str, Any]:
         """Edit permissions for one command.
 
@@ -1395,6 +1645,7 @@ class APIClient:
         return await self.put(
             f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions",
             json={"permissions": permissions},
+            **self._user_auth(access_token),
         )
 
     async def batch_edit_application_command_permissions(

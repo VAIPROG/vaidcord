@@ -24,7 +24,7 @@ pub fn command_with_prefixes(name: impl Into<String>, prefixes: &[&str]) -> Mess
         if text.is_empty() {
             return Ok(FilterOutcome::Reject);
         }
-        let token = text.split_once(' ').map_or(text, |(head, _)| head);
+        let token = text.split_whitespace().next().unwrap_or_default();
         let Some(matched_prefix) = prefixes
             .iter()
             .find(|prefix| token.starts_with(prefix.as_str()))

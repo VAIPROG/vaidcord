@@ -22,7 +22,7 @@ async def oauth():
             if request.method == "POST"
             else dict(request.query)
         )
-        calls.append((path, data, request.headers["Authorization"]))
+        calls.append((path, data, request.headers.get("Authorization")))
         if path in failures:
             return web.json_response({"code": 123, "message": "denied"}, status=403)
         if path == "/oauth2/token":
@@ -91,6 +91,7 @@ async def test_refresh_is_serialized_and_revocation_clears_cache(oauth):
     ("method", "path"),
     [
         ("get_current_authorization", "/oauth2/@me"),
+        ("get_user_info", "/oauth2/userinfo"),
         ("get_bot_application_info", "/oauth2/applications/@me"),
         ("get_user_connections", "/users/@me/connections"),
         ("get_user_guilds", "/users/@me/guilds"),
@@ -104,7 +105,8 @@ async def test_oauth_reads(oauth, method, path):
     assert result == (
         [{"id": "12"}] if path.endswith(("guilds", "connections")) else {"id": "42"}
     )
-    assert calls[-1][0] == path and calls[-1][2] == "Bearer local"
+    assert calls[-1][0] == path
+    assert calls[-1][2] == ("Bot local" if method == "get_bot_application_info" else "Bearer local")
     if method == "get_user_guilds":
         await fetch("local", limit=10, before="1")
         assert calls[-1][1] == {"limit": "10", "before": "1"}
@@ -147,3 +149,9 @@ async def test_expired_non_refreshable_token(oauth):
     token.expires_at = datetime.now() - timedelta(seconds=1)
     assert await client.ensure_valid_token() is None
     assert client.current_token is None and len(calls) == 1
+
+@pytest.mark.asyncio
+async def test_public_oauth_keys_need_no_authorization(oauth):
+    client, calls, _ = oauth
+    await client.get_public_keys()
+    assert calls[-1] == ("/oauth2/keys", {}, None)

@@ -756,21 +756,37 @@ class Router:
         Args:
             router: Router to include
         """
+        self.include_routers(router)
+
+    def _validate_child(self, router: Router) -> None:
+        if not isinstance(router, Router):
+            raise TypeError("Expected a Router instance")
         if router is self:
             raise ValueError("Cannot include router into itself")
+        parent = self._parent
+        while parent is not None:
+            if router is parent:
+                raise ValueError("Cannot include an ancestor router")
+            parent = parent._parent
         if router._parent is not None:
-            raise ValueError(
-                f"Router '{router.name}' is already included in another router"
-            )
-
-        router._parent = self
-        self._routers.append(router)
-        self._invalidate_resolution_caches()
+            raise ValueError(f"Router '{router.name}' is already included in another router")
 
     def include_routers(self, *routers: Router) -> None:
-        """Aiogram-like helper to include multiple routers in one call."""
+        """Validate the whole group before attaching any children."""
+        seen: set[int] = set()
         for router in routers:
-            self.include_router(router)
+            self._validate_child(router)
+            if id(router) in seen:
+                raise ValueError(f"Duplicate router '{router.name}'")
+            seen.add(id(router))
+        for router in routers:
+            router._parent = self
+            router._invalidate_resolution_caches()
+        self._routers.extend(routers)
+
+    def include_modules(self, *factories: Callable[[], Router]) -> None:
+        """Build fresh feature routers for this app in registration order."""
+        self.include_routers(*(factory() for factory in factories))
 
     def message(
         self,
@@ -1093,8 +1109,15 @@ class Router:
         next_handler: NextHandler,
     ) -> EventHandlerResult:
         if isinstance(middleware, BaseMiddleware):
-            async def aiogram_handler(inner_event: Event, _data: dict[str, Any]) -> EventHandlerResult:
-                return await next_handler(inner_event)
+            async def aiogram_handler(inner_event: Event, data: dict[str, Any]) -> EventHandlerResult:
+                if data is inner_event.context:
+                    return await next_handler(inner_event)
+                previous = inner_event.context
+                inner_event.context = data
+                try:
+                    return await next_handler(inner_event)
+                finally:
+                    inner_event.context = previous
 
             return await middleware(aiogram_handler, event, event.context)
 

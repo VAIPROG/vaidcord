@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"unicode"
 )
 
 type EventType string
@@ -22,12 +23,83 @@ const (
 )
 
 type Event struct {
-	Type        EventType
-	Ready       *ReadyEvent
-	Message     *Message
-	Deleted     *DeletedMessage
-	Guild       *Guild
-	Interaction *Interaction
+	Resumed                             *ResumedDispatch
+	RateLimited                         *RateLimitedDispatch
+	ApplicationCommandPermissionsUpdate *ApplicationCommandPermissionsUpdateDispatch
+	AutoModerationRuleCreate            *AutoModerationRuleCreateDispatch
+	AutoModerationRuleUpdate            *AutoModerationRuleUpdateDispatch
+	AutoModerationRuleDelete            *AutoModerationRuleDeleteDispatch
+	AutoModerationActionExecution       *AutoModerationActionExecutionDispatch
+	ChannelCreate                       *ChannelCreateDispatch
+	ChannelUpdate                       *ChannelUpdateDispatch
+	ChannelDelete                       *ChannelDeleteDispatch
+	ChannelInfo                         *ChannelInfoDispatch
+	ChannelPinsUpdate                   *ChannelPinsUpdateDispatch
+	ThreadCreate                        *ThreadCreateDispatch
+	ThreadUpdate                        *ThreadUpdateDispatch
+	ThreadDelete                        *ThreadDeleteDispatch
+	ThreadListSync                      *ThreadListSyncDispatch
+	ThreadMemberUpdate                  *ThreadMemberUpdateDispatch
+	ThreadMembersUpdate                 *ThreadMembersUpdateDispatch
+	EntitlementCreate                   *EntitlementCreateDispatch
+	EntitlementUpdate                   *EntitlementUpdateDispatch
+	EntitlementDelete                   *EntitlementDeleteDispatch
+	GuildUpdate                         *GuildUpdateDispatch
+	GuildDelete                         *GuildDeleteDispatch
+	GuildAuditLogEntryCreate            *GuildAuditLogEntryCreateDispatch
+	GuildBanAdd                         *GuildBanAddDispatch
+	GuildBanRemove                      *GuildBanRemoveDispatch
+	GuildEmojisUpdate                   *GuildEmojisUpdateDispatch
+	GuildStickersUpdate                 *GuildStickersUpdateDispatch
+	GuildIntegrationsUpdate             *GuildIntegrationsUpdateDispatch
+	GuildMemberAdd                      *GuildMemberAddDispatch
+	GuildMemberRemove                   *GuildMemberRemoveDispatch
+	GuildMemberUpdate                   *GuildMemberUpdateDispatch
+	GuildMembersChunk                   *GuildMembersChunkDispatch
+	GuildRoleCreate                     *GuildRoleCreateDispatch
+	GuildRoleUpdate                     *GuildRoleUpdateDispatch
+	GuildRoleDelete                     *GuildRoleDeleteDispatch
+	GuildScheduledEventCreate           *GuildScheduledEventCreateDispatch
+	GuildScheduledEventUpdate           *GuildScheduledEventUpdateDispatch
+	GuildScheduledEventDelete           *GuildScheduledEventDeleteDispatch
+	GuildScheduledEventUserAdd          *GuildScheduledEventUserAddDispatch
+	GuildScheduledEventUserRemove       *GuildScheduledEventUserRemoveDispatch
+	GuildSoundboardSoundCreate          *GuildSoundboardSoundCreateDispatch
+	GuildSoundboardSoundUpdate          *GuildSoundboardSoundUpdateDispatch
+	GuildSoundboardSoundDelete          *GuildSoundboardSoundDeleteDispatch
+	GuildSoundboardSoundsUpdate         *GuildSoundboardSoundsUpdateDispatch
+	SoundboardSounds                    *SoundboardSoundsDispatch
+	IntegrationCreate                   *IntegrationCreateDispatch
+	IntegrationUpdate                   *IntegrationUpdateDispatch
+	IntegrationDelete                   *IntegrationDeleteDispatch
+	InviteCreate                        *InviteCreateDispatch
+	InviteDelete                        *InviteDeleteDispatch
+	PresenceUpdate                      *PresenceUpdateDispatch
+	StageInstanceCreate                 *StageInstanceCreateDispatch
+	StageInstanceUpdate                 *StageInstanceUpdateDispatch
+	StageInstanceDelete                 *StageInstanceDeleteDispatch
+	SubscriptionCreate                  *SubscriptionCreateDispatch
+	SubscriptionUpdate                  *SubscriptionUpdateDispatch
+	SubscriptionDelete                  *SubscriptionDeleteDispatch
+	UserUpdate                          *UserUpdateDispatch
+	VoiceChannelStartTimeUpdate         *VoiceChannelStartTimeUpdateDispatch
+	VoiceChannelStatusUpdate            *VoiceChannelStatusUpdateDispatch
+	WebhooksUpdate                      *WebhooksUpdateDispatch
+
+	Reaction      *Reaction
+	ReactionClear *ReactionClear
+	PollVote      *PollVote
+	VoiceState    *VoiceStateUpdate
+	VoiceServer   *VoiceServerUpdate
+	VoiceEffect   *VoiceChannelEffect
+	Typing        *TypingStart
+	BulkDeleted   *BulkDeletedMessages
+	Type          EventType
+	Ready         *ReadyEvent
+	Message       *Message
+	Deleted       *DeletedMessage
+	Guild         *Guild
+	Interaction   *Interaction
 	// Raw is the untouched dispatch payload — the escape hatch for events
 	// without a typed model (Raw is populated for every event).
 	Raw json.RawMessage
@@ -48,6 +120,16 @@ type EventMeta struct {
 
 type Handler func(context.Context, Event) error
 type Middleware func(context.Context, Event, Handler) error
+
+// BaseMiddleware wraps the next handler. Use context for per-event values.
+type BaseMiddleware interface {
+	Handle(next Handler, event Event, ctx context.Context) error
+}
+
+func (r *Router) UseLayer(layer BaseMiddleware) {
+	r.Use(func(ctx context.Context, e Event, next Handler) error { return layer.Handle(next, e, ctx) })
+}
+
 type Filter func(Event) bool
 
 type MessageHandler func(context.Context, Message) error
@@ -112,6 +194,11 @@ func (r *Router) Use(middlewares ...Middleware) {
 
 func (r *Router) OnReady(filters ...Filter) *ReadyRouteBuilder {
 	return &ReadyRouteBuilder{route: &RouteBuilder{router: r, event: EventReady, filters: filters}}
+}
+
+// OnCommand registers a text command with optional additional filters.
+func (r *Router) OnCommand(name string, filters ...MessageFilter) *MessageRouteBuilder {
+	return r.OnMessageCreate(Command(name)).Use(filters...)
 }
 
 func (r *Router) OnMessageCreate(filters ...MessageFilter) *MessageRouteBuilder {
@@ -212,9 +299,8 @@ func (b *RouteBuilder) Handle(handler Handler) {
 			Route:  routeName(b.name, handler),
 			Type:   b.event,
 		},
-		filters:     b.filters,
-		middlewares: append([]Middleware(nil), b.router.middlewares...),
-		handler:     handler,
+		filters: b.filters,
+		handler: handler,
 	})
 }
 
@@ -341,7 +427,7 @@ func CommandWithPrefixes(name string, prefixes ...string) MessageFilter {
 			return false
 		}
 		token := text
-		if index := strings.IndexByte(text, ' '); index >= 0 {
+		if index := strings.IndexFunc(text, unicode.IsSpace); index >= 0 {
 			token = text[:index]
 		}
 		for _, prefix := range resolvedPrefixes {

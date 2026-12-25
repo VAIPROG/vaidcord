@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -15,11 +15,11 @@ from vaidcord.metadata import build_user_agent
 class HTTPConfig:
     """Configuration for the HTTP client."""
 
-    token: str
+    token: str = field(repr=False)
     api_version: str = "10"
     base_url: str = "https://discord.com/api"
-    proxy: str | None = None
-    proxy_auth: aiohttp.BasicAuth | None = None
+    proxy: str | None = field(default=None, repr=False)
+    proxy_auth: aiohttp.BasicAuth | None = field(default=None, repr=False)
     timeout: float = 30.0
     max_retries: int = 3
     retry_delay: float = 1.0

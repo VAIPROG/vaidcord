@@ -36,22 +36,68 @@ pub struct RequestParts {
 #[derive(Debug, Clone)]
 pub struct Client {
     config: Config,
-    http: reqwest::Client,
+    http: Result<reqwest::Client, &'static str>,
     rate_limiter: Arc<RateLimiter>,
 }
 
 impl Client {
     pub fn new(config: Config) -> Self {
         let http = build_http_client(&config);
-        Self::with_http_client(config, http)
-    }
-
-    pub fn with_http_client(config: Config, http: reqwest::Client) -> Self {
         Self {
             config,
             http,
             rate_limiter: Arc::new(RateLimiter::new()),
         }
+    }
+
+    /// Custom clients own redirect handling. Use reqwest::redirect::Policy::none()
+    /// to prevent automatic replay of requests to a different destination.
+    pub fn with_http_client(config: Config, http: reqwest::Client) -> Self {
+        Self {
+            config,
+            http: Ok(http),
+            rate_limiter: Arc::new(RateLimiter::new()),
+        }
+    }
+
+    async fn bearer_get(&self, path: &str, token: &str) -> Result<Value, Error> {
+        if token.is_empty() || token.contains(char::is_whitespace) {
+            return Err(Error::Other("Expected an OAuth2 access token".into()));
+        }
+        let data = self
+            .request_bytes::<Value>(reqwest::Method::GET, path, None, Some(token))
+            .await?;
+        Ok(serde_json::from_slice(&data)?)
+    }
+    pub async fn get_current_authorization(&self, token: &str) -> Result<Value, Error> {
+        self.bearer_get("/oauth2/@me", token).await
+    }
+    pub async fn get_user_info(&self, token: &str) -> Result<Value, Error> {
+        self.bearer_get("/oauth2/userinfo", token).await
+    }
+    pub async fn get_bot_application_info(&self) -> Result<Value, Error> {
+        self.request_json::<Value, Value>(reqwest::Method::GET, "/oauth2/applications/@me", None)
+            .await
+    }
+    pub async fn get_guild_widget_png(&self, guild_id: u64, style: &str) -> Result<Vec<u8>, Error> {
+        if !matches!(
+            style,
+            "shield" | "banner1" | "banner2" | "banner3" | "banner4"
+        ) {
+            return Err(Error::Other("Unknown widget style".into()));
+        }
+        let data = self
+            .request_bytes::<Value>(
+                reqwest::Method::GET,
+                &format!("/guilds/{guild_id}/widget.png?style={style}"),
+                None,
+                None,
+            )
+            .await?;
+        if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return Err(Error::Other("Expected a PNG widget".into()));
+        }
+        Ok(data)
     }
 
     pub fn config(&self) -> &Config {
@@ -82,29 +128,68 @@ impl Client {
         }
     }
 
-    fn request_builder(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
-        self.http
-            .request(method, self.endpoint(path))
-            .header(
-                reqwest::header::AUTHORIZATION,
-                format!("Bot {}", self.config.token),
-            )
+    fn request_builder(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        bearer: Option<&str>,
+    ) -> Result<reqwest::RequestBuilder, Error> {
+        let http = self
+            .http
+            .as_ref()
+            .map_err(|msg| Error::Other((*msg).into()))?;
+        let mut request = http.request(method, self.endpoint(path));
+        if !token_webhook(path) {
+            request = match bearer {
+                Some(token) => request.bearer_auth(token),
+                None => request.header(
+                    reqwest::header::AUTHORIZATION,
+                    format!("Bot {}", self.config.token),
+                ),
+            };
+        }
+        Ok(request
             .header(reqwest::header::USER_AGENT, USER_AGENT)
-            .header(reqwest::header::ACCEPT, "application/json")
+            .header(
+                reqwest::header::ACCEPT,
+                if path.contains("/widget.png?") {
+                    "image/png"
+                } else {
+                    "application/json"
+                },
+            ))
     }
 
     /// Perform a request and return the raw response body on success.
     ///
     /// Handles rate limiting (bucket wait, 429 sleep-and-retry via
     /// `retry_after`) and retries 5xx/transport errors with backoff.
-    async fn request_text<B>(
+    pub(crate) async fn request_bytes<B>(
         &self,
         method: reqwest::Method,
         path: &str,
         body: Option<&B>,
-    ) -> Result<String, Error>
+        bearer: Option<&str>,
+    ) -> Result<Vec<u8>, Error>
     where
         B: Serialize + ?Sized,
+    {
+        self.request_with(method, path, bearer, |request| match body {
+            Some(value) => request.json(value),
+            None => request,
+        })
+        .await
+    }
+
+    pub(crate) async fn request_with<F>(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        bearer: Option<&str>,
+        build: F,
+    ) -> Result<Vec<u8>, Error>
+    where
+        F: Fn(reqwest::RequestBuilder) -> reqwest::RequestBuilder,
     {
         let bucket_key = route_bucket_key(method.as_str(), path);
         let mut backoff = Duration::from_millis(500);
@@ -113,15 +198,12 @@ impl Client {
         for attempt in 0..MAX_ATTEMPTS {
             self.rate_limiter.acquire(&bucket_key).await;
 
-            let mut request = self.request_builder(method.clone(), path);
-            if let Some(body) = body {
-                request = request.json(body);
-            }
+            let request = build(self.request_builder(method.clone(), path, bearer)?);
 
             let response = match request.send().await {
                 Ok(response) => response,
                 Err(error) => {
-                    last_error = Some(Error::Http(error));
+                    last_error = Some(Error::Http(error.without_url()));
                     if attempt + 1 < MAX_ATTEMPTS {
                         tokio::time::sleep(backoff).await;
                         backoff *= 2;
@@ -134,7 +216,11 @@ impl Client {
             let status = response.status();
             let rate_info = parse_rate_limit_headers(response.headers());
             self.rate_limiter.update(&bucket_key, &rate_info).await;
-            let text = response.text().await.unwrap_or_default();
+            let bytes = response.bytes().await?;
+            if status.is_success() {
+                return Ok(bytes.to_vec());
+            }
+            let text = String::from_utf8_lossy(&bytes).into_owned();
 
             if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
                 let retry_after = rate_info
@@ -149,7 +235,7 @@ impl Client {
                     .penalize(&bucket_key, retry_after, rate_info.is_global)
                     .await;
                 last_error = Some(Error::Other(format!(
-                    "rate limited on {bucket_key} (retry_after {retry_after}s)"
+                    "rate limited (retry_after {retry_after}s)"
                 )));
                 continue;
             }
@@ -166,7 +252,7 @@ impl Client {
                 continue;
             }
 
-            if !status.is_success() {
+            {
                 let decoded = serde_json::from_str::<DiscordApiErrorBody>(&text).ok();
                 return Err(Error::Api {
                     status,
@@ -175,7 +261,6 @@ impl Client {
                     body: text,
                 });
             }
-            return Ok(text);
         }
         Err(last_error.unwrap_or_else(|| Error::Other("request retries exhausted".to_string())))
     }
@@ -191,8 +276,8 @@ impl Client {
         T: DeserializeOwned,
         B: Serialize + ?Sized,
     {
-        let text = self.request_text(method, path, body).await?;
-        Ok(serde_json::from_str(&text)?)
+        let text = self.request_bytes(method, path, body, None).await?;
+        Ok(serde_json::from_slice(&text)?)
     }
 
     /// Perform a request whose success response has no useful body (204s).
@@ -205,7 +290,9 @@ impl Client {
     where
         B: Serialize + ?Sized,
     {
-        self.request_text(method, path, body).await.map(|_| ())
+        self.request_bytes(method, path, body, None)
+            .await
+            .map(|_| ())
     }
 
     // ------------------------------------------------------------------ //
@@ -330,6 +417,46 @@ impl Client {
         .await
     }
 
+    /// List one page of reactors. Pass Unicode or an unescaped name:id.
+    pub async fn list_reactions(
+        &self,
+        channel_id: impl std::fmt::Display,
+        message_id: impl std::fmt::Display,
+        emoji: &str,
+        query: crate::ReactionQuery,
+    ) -> Result<Vec<User>, Error> {
+        let limit = query.limit.unwrap_or(25);
+        if !(1..=100).contains(&limit) {
+            return Err(Error::Other("reaction limit must be 1..=100".into()));
+        }
+        let emoji = encode_path_segment(emoji);
+        let kind = u8::from(query.super_only);
+        let mut path = format!(
+            "/channels/{channel_id}/messages/{message_id}/reactions/{emoji}?type={kind}&limit={limit}"
+        );
+        if let Some(after) = query.after {
+            path.push_str(&format!("&after={after}"));
+        }
+        self.request_json(reqwest::Method::GET, &path, None::<&Value>)
+            .await
+    }
+
+    /// Remove everyone's reactions for one emoji. Requires Manage Messages.
+    pub async fn clear_emoji(
+        &self,
+        channel_id: impl std::fmt::Display,
+        message_id: impl std::fmt::Display,
+        emoji: &str,
+    ) -> Result<(), Error> {
+        let emoji = encode_path_segment(emoji);
+        self.request_empty::<Value>(
+            reqwest::Method::DELETE,
+            &format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}"),
+            None,
+        )
+        .await
+    }
+
     /// `PUT /channels/{c}/messages/{m}/reactions/{emoji}/@me`
     pub async fn create_reaction(
         &self,
@@ -344,6 +471,18 @@ impl Client {
             None,
         )
         .await
+    }
+
+    /// Use Discord's undocumented burst flag to create a super reaction.
+    pub async fn create_super_reaction(
+        &self,
+        channel_id: impl std::fmt::Display,
+        message_id: impl std::fmt::Display,
+        emoji: &str,
+    ) -> Result<(), Error> {
+        let emoji = encode_path_segment(emoji);
+        let path = format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me?burst=true");
+        self.request_empty::<Value>(reqwest::Method::PUT, &path, None).await
     }
 
     /// `DELETE /channels/{c}/messages/{m}/reactions/{emoji}/@me`
@@ -605,7 +744,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json::<Message, Value>(
             reqwest::Method::GET,
-            &format!("/webhooks/{application_id}/{interaction_token}/messages/@original"),
+            &format!(
+                "/webhooks/{application_id}/{}/messages/@original",
+                crate::webhooks::segment(interaction_token)?
+            ),
             None,
         )
         .await
@@ -620,7 +762,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json(
             reqwest::Method::PATCH,
-            &format!("/webhooks/{application_id}/{interaction_token}/messages/@original"),
+            &format!(
+                "/webhooks/{application_id}/{}/messages/@original",
+                crate::webhooks::segment(interaction_token)?
+            ),
             Some(payload),
         )
         .await
@@ -635,7 +780,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json(
             reqwest::Method::POST,
-            &format!("/webhooks/{application_id}/{interaction_token}"),
+            &format!(
+                "/webhooks/{application_id}/{}",
+                crate::webhooks::segment(interaction_token)?
+            ),
             Some(payload),
         )
         .await
@@ -650,7 +798,10 @@ impl Client {
     ) -> Result<Message, Error> {
         self.request_json(
             reqwest::Method::POST,
-            &format!("/webhooks/{webhook_id}/{webhook_token}?wait=true"),
+            &format!(
+                "/webhooks/{webhook_id}/{}?wait=true",
+                crate::webhooks::segment(webhook_token)?
+            ),
             Some(payload),
         )
         .await
@@ -659,6 +810,61 @@ impl Client {
     // ------------------------------------------------------------------ //
     // Threads                                                             //
     // ------------------------------------------------------------------ //
+
+    /// Create a forum with named tags and a list or gallery layout.
+    pub async fn create_forum(
+        &self,
+        guild_id: u64,
+        name: &str,
+        tags: &[&str],
+        gallery: bool,
+    ) -> Result<Value, Error> {
+        use serde_json::json;
+        if tags.len() > 20
+            || tags
+                .iter()
+                .any(|tag| tag.trim().is_empty() || tag.chars().count() > 20)
+        {
+            return Err(Error::Other(
+                "Expected at most 20 tags of 1–20 characters".into(),
+            ));
+        }
+        let tags: Vec<_> = tags.iter().map(|tag| json!({"name":tag})).collect();
+        self.create_guild_channel(
+            guild_id,
+            &json!({
+                "name":name,"type":15,"default_forum_layout":if gallery { 2 } else { 1 },
+                "available_tags":tags
+            }),
+        )
+        .await
+    }
+
+    /// Start a forum thread with mentions disabled in its opening message.
+    pub async fn forum_post(
+        &self,
+        channel_id: u64,
+        title: &str,
+        content: &str,
+        tag_ids: &[u64],
+    ) -> Result<Value, Error> {
+        if tag_ids.len() > 5 || tag_ids.contains(&0) {
+            return Err(Error::Other(
+                "Expected at most five positive tag IDs".into(),
+            ));
+        }
+        let ids: Vec<_> = tag_ids.iter().map(u64::to_string).collect();
+        let body = serde_json::json!({
+            "name":title,"applied_tags":ids,
+            "message":{"content":content,"allowed_mentions":{"parse":[]}}
+        });
+        self.request_json(
+            reqwest::Method::POST,
+            &format!("/channels/{channel_id}/threads"),
+            Some(&body),
+        )
+        .await
+    }
 
     /// `POST /channels/{c}/messages/{m}/threads`
     pub async fn start_thread_from_message(
@@ -774,11 +980,11 @@ impl Client {
 }
 
 /// Percent-encode a path segment (used for reaction emoji).
-fn encode_path_segment(segment: &str) -> String {
+pub(crate) fn encode_path_segment(segment: &str) -> String {
     let mut out = String::with_capacity(segment.len() * 3);
     for byte in segment.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b':' => {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
                 out.push(byte as char);
             }
             _ => {
@@ -790,14 +996,41 @@ fn encode_path_segment(segment: &str) -> String {
     out
 }
 
-fn build_http_client(config: &Config) -> reqwest::Client {
-    let mut builder = reqwest::Client::builder();
-    if let Some(proxy_url) = &config.proxy_url
-        && let Ok(proxy) = reqwest::Proxy::all(proxy_url)
-    {
-        builder = builder.proxy(proxy);
+fn build_http_client(config: &Config) -> Result<reqwest::Client, &'static str> {
+    let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
+    if let Some(raw) = &config.proxy_url {
+        let invalid = "Invalid or unsupported REST proxy";
+        let mut url = reqwest::Url::parse(raw).map_err(|_| invalid)?;
+        if !cfg!(feature = "proxy") && url.scheme().starts_with("socks") {
+            return Err("SOCKS requires the proxy feature");
+        }
+        if url.scheme() == "socks5" {
+            url.set_scheme("socks5h").map_err(|_| invalid)?;
+        }
+        if !matches!(
+            url.scheme(),
+            "http" | "https" | "socks4" | "socks4a" | "socks5h"
+        ) || (matches!(url.scheme(), "socks4" | "socks4a")
+            && (!url.username().is_empty() || url.password().is_some()))
+            || (url.scheme().starts_with("socks") && url.port().is_none())
+            || !url.has_host()
+            || url.port() == Some(0)
+            || !matches!(url.path(), "" | "/")
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return Err(invalid);
+        }
+        builder = builder.proxy(reqwest::Proxy::all(url).map_err(|_| invalid)?);
     }
-    builder.build().unwrap_or_else(|_| reqwest::Client::new())
+    builder
+        .build()
+        .map_err(|_| "REST transport initialization failed")
+}
+
+fn token_webhook(path: &str) -> bool {
+    path.strip_prefix("/webhooks/")
+        .is_some_and(|tail| tail.split('?').next().unwrap_or_default().contains('/'))
 }
 
 #[cfg(test)]
@@ -824,6 +1057,17 @@ mod tests {
         let request = client.request_parts("POST", "/channels/1/messages", true);
 
         assert_eq!(request.content_type.as_deref(), Some("application/json"));
+    }
+
+    #[test]
+    fn rejects_unsupported_proxy() {
+        for url in ["socks6://localhost:9000", "ss://private", "bad"] {
+            assert!(
+                Client::new(Config::new("local").with_proxy_url(url))
+                    .http
+                    .is_err()
+            );
+        }
     }
 
     #[test]
@@ -856,7 +1100,7 @@ mod tests {
         assert_eq!(encode_path_segment("👍"), "%F0%9F%91%8D");
         assert_eq!(
             encode_path_segment("custom_emoji:123456789012345678"),
-            "custom_emoji:123456789012345678"
+            "custom_emoji%3A123456789012345678"
         );
     }
 }
