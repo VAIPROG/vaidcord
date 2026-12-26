@@ -46,6 +46,7 @@ func WithBotErrorHandler(handler ErrorHandler) BotOption {
 //	bot.Include(router)
 //	if err := bot.Run(ctx); err != nil { ... }
 type Bot struct {
+	logger       *Logger
 	config       BotConfig
 	httpClient   *http.Client
 	errorHandler ErrorHandler
@@ -73,7 +74,7 @@ func NewBot(config BotConfig, options ...BotOption) *Bot {
 		bot.dispatcher.errorHandler = bot.errorHandler
 	}
 	bot.client = NewClient(config.Config, bot.httpClient)
-	gatewayOptions := []GatewayOption{}
+	gatewayOptions := []GatewayOption{WithGatewayLogger(bot.logger)}
 	if config.Presence != nil {
 		gatewayOptions = append(gatewayOptions, WithGatewayPresence(*config.Presence))
 	}

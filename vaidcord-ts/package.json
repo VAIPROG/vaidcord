@@ -16,6 +16,7 @@
   },
   "files": [
     "index.ts",
+    "logging.ts",
     "conversation.ts",
     "gateway.ts",
     "dispatch.ts",

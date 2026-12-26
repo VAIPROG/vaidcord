@@ -29,6 +29,8 @@ pub mod extract;
 pub mod filters;
 pub mod formatter;
 pub mod gateway;
+pub mod logging;
+pub use logging::{LogEvent, LogLevel, Logger};
 pub mod http;
 pub mod middleware;
 pub mod conversation;

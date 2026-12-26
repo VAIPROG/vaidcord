@@ -381,6 +381,8 @@ impl GatewayHandle {
 #[derive(Debug)]
 pub struct GatewayConnection {
     #[cfg(feature = "voice")]
+    pub(crate) logger: Option<crate::Logger>,
+    #[cfg(feature = "voice")]
     pub(crate) pending: std::collections::VecDeque<GatewayEvent>,
     pub(crate) events: mpsc::Receiver<GatewayEvent>,
     handle: GatewayHandle,
@@ -424,12 +426,18 @@ struct GatewayBotInfo {
 /// Gateway client: owns the REST [`Client`] used for `/gateway/bot` lookup
 /// and spawns resilient websocket connections.
 pub struct GatewayClient {
+    logger: Option<crate::Logger>,
     client: Client,
 }
 
 impl GatewayClient {
     pub fn new(client: Client) -> Self {
-        Self { client }
+        Self { client, logger: None }
+    }
+
+    pub fn with_logger(mut self, logger: crate::Logger) -> Self {
+        self.logger = Some(logger);
+        self
     }
 
     /// Open a resilient gateway connection (auto heartbeat, RESUME,
@@ -438,6 +446,7 @@ impl GatewayClient {
         let (events_tx, events_rx) = mpsc::channel(256);
         let (commands_tx, commands_rx) = mpsc::channel(32);
         let runner = GatewayRunner {
+            logger: self.logger.clone(),
             client: self.client.clone(),
             intents,
             events: events_tx,
@@ -446,6 +455,8 @@ impl GatewayClient {
         };
         tokio::spawn(runner.run());
         Ok(GatewayConnection {
+            #[cfg(feature = "voice")]
+            logger: self.logger.clone(),
             #[cfg(feature = "voice")]
             pending: Default::default(),
             events: events_rx,
@@ -502,6 +513,7 @@ enum OutboundMessage {
 }
 
 struct GatewayRunner {
+    logger: Option<crate::Logger>,
     client: Client,
     intents: Intents,
     events: mpsc::Sender<GatewayEvent>,
@@ -516,7 +528,13 @@ impl GatewayRunner {
         loop {
             let started = Instant::now();
             match self.run_connection(resume).await {
-                Ok(ConnectionEnd::Shutdown) | Ok(ConnectionEnd::Fatal) => return,
+                Ok(ConnectionEnd::Shutdown) => return,
+                Ok(ConnectionEnd::Fatal) => {
+                    if let Some(log) = &self.logger {
+                        log.failed("Gateway rejected session");
+                    }
+                    return;
+                }
                 Ok(ConnectionEnd::Reconnect {
                     resume: next_resume,
                 }) => {
@@ -532,6 +550,9 @@ impl GatewayRunner {
                     }
                     resume = true;
                 }
+            }
+            if let Some(log) = &self.logger {
+                log.retrying("Gateway reconnect");
             }
             tokio::time::sleep(backoff).await;
             backoff = (backoff * 2).min(Duration::from_secs(64));
@@ -631,6 +652,7 @@ impl GatewayRunner {
                                 0 => {
                                     match payload.t.as_deref() {
                                         Some("READY") => {
+                                            if let Some(log) = &self.logger { log.success("READY"); }
                                             self.session.session_id = payload
                                                 .d
                                                 .get("session_id")
@@ -647,6 +669,7 @@ impl GatewayRunner {
                                                 .await;
                                         }
                                         Some("RESUMED") => {
+                                            if let Some(log) = &self.logger { log.success("RESUMED"); }
                                             let _ = self
                                                 .events
                                                 .send(GatewayEvent::Connected { resumed: true })

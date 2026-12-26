@@ -1,0 +1,111 @@
+[Guides](README.md) · [Gateway](updates.md) · [Voice](voice.md)
+
+# Follow a bot across reconnects
+
+A bot can lose its WebSocket and resume without losing a Discord session.
+Watch the module and the level to tell a retry from a failed login.
+
+```text
+[SUCCESS] [gateway] READY
+[RETRYING] [gateway] Gateway reconnect
+[SUCCESS] [gateway] RESUMED
+```
+
+The examples below use the same palette. Index 15 is white and 196 is bright red
+in the xterm 256-color palette. Each style takes the foreground first.
+Console logs use standard error by default. Redirecting it to a file, setting
+`TERM=dumb` or setting a nonempty `NO_COLOR` disables automatic colors.
+Colors reset after the badge.
+
+## Python
+
+```python
+from vaidcord import LogConfig, LogStyle, configure_logging, get_logger
+
+configure_logging(LogConfig(
+    compact=True,
+    styles={"ERR": LogStyle(fg=15, bg=196)},
+))
+log = get_logger("vaidcord.voice")
+log.success("Connected")
+log.err("Microphone unavailable")
+```
+
+Use the `vaidcord.` prefix to inherit SDK handlers. Leave out `compact=True`
+to retain bot, event and request IDs. Standard `warning`, `error` and `critical`
+map to WARN, ERR and CRASH in compact output. Set `file=LogFileConfig()`
+to keep a separate plain log. Configure once at startup.
+
+## Rust
+
+```rust
+use vaidcord::{Bot, Logger, LogLevel};
+
+let log = Logger::new("gateway").with_style(LogLevel::Err, 15, 196);
+log.err("Microphone unavailable");
+let builder = Bot::builder().logger(log);
+```
+
+Use `GatewayClient::new(client).with_logger(log)` for a standalone connection.
+With the voice feature, the connection also reports the outcome of voice joins.
+
+## Go
+
+```go
+import vc "github.com/VAIPROG/vaidcord/vaidcord-go"
+
+func bot(config vc.BotConfig) *vc.Bot {
+    log := vc.NewLogger("gateway", vc.LogConfig{
+        Styles: map[vc.LogLevel]vc.LogStyle{vc.LogErr: {FG: 15, BG: 196}},
+    })
+    log.Err("Microphone unavailable")
+    return vc.NewBot(config, vc.WithBotLogger(log))
+}
+```
+
+For a standalone Gateway pass `vc.WithGatewayLogger(log)`.
+Use `Radio.Logger` for worker events. `Radio.Log` still receives worker output.
+
+## TypeScript on Bun
+
+```ts
+import { Gateway, Logger } from "vaidcord";
+
+const logger = new Logger("gateway", {
+  styles: { ERR: { fg: 15, bg: 196 } },
+});
+logger.err("Microphone unavailable");
+const gateway = new Gateway({ intents: ["guilds"], logger });
+```
+
+The same option works with `client.gateway`, `client.shards`, `playRadio`
+and `listenRadio`. The published RC1 predates these examples. Use this checkout.
+
+## Handle events in your application
+
+The default threshold is INFO. A threshold includes every level in its row
+and every row below it. CRASH labels an event without terminating the bot.
+
+| Threshold | Meaning |
+|---|---|
+| DEBUG | Details for diagnosis |
+| INFO | Normal activity |
+| SUCCESS | Operation completed |
+| WARN, RETRYING | A warning or another attempt |
+| ERR, FAILED | An error or a failed operation |
+| CRASH | A critical failure |
+
+A sink replaces console output and receives the level, module and message
+before styling. Keep it fast, avoid raising errors and enqueue slow work.
+Go and Rust sinks may run concurrently. Never include credentials in messages.
+
+| SDK | Receive errors and critical events |
+|---|---|
+| Python | `configure_logging(LogConfig(level="ERR", sink=events.append))` |
+| Rust | `Logger::new("voice").with_level(LogLevel::Err).with_sink(\|e\| eprintln!("{} {}", e.module, e.message))` |
+| Go | `vc.NewLogger("voice", vc.LogConfig{Level: vc.LogErr, Sink: handleEvent})` |
+| TypeScript | `new Logger("voice", { level: "ERR", sink: event => events.push(event) })` |
+
+Use an event handler for bot behavior. A log sink only observes diagnostics.
+The Debian test script prints its own checklist. CLI examples and native radio
+workers also print status lines independently of SDK log settings.

@@ -50,6 +50,7 @@ Open [MockCord](http://127.0.0.1:18081), then run one example in another termina
 ![MockCord local chat with channels and bot profiles](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord.png)
 
 ## Documentation
+- [Logging](https://github.com/VAIPROG/vaidcord/blob/main/docs/logging.md) covers terminal colors, log levels and custom handlers for all four SDKs.
 
 - [First run and troubleshooting](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md) walks through a button interaction in all four SDKs.
 - [SDK cookbook](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md) compares method names across languages.

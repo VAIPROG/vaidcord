@@ -39,17 +39,25 @@ pub struct BotBuilder {
     intents: Intents,
     routers: Vec<Router>,
     on_error: ErrorHook,
+    logger: Option<crate::Logger>,
 }
 
 impl BotBuilder {
     fn new() -> Self {
         Self {
+            logger: None,
             token: None,
             config: None,
             intents: Intents::none(),
             routers: Vec::new(),
             on_error: Arc::new(|error| eprintln!("vaidcord handler error: {error}")),
         }
+    }
+
+    /// Attach an optional logger to the gateway for both run and spawn.
+    pub fn logger(mut self, logger: crate::Logger) -> Self {
+        self.logger = Some(logger);
+        self
     }
 
     /// Set the bot token (required unless a full [`Config`] is provided).
@@ -106,6 +114,7 @@ impl BotBuilder {
             dispatcher,
             intents: self.intents,
             on_error: self.on_error,
+            logger: self.logger,
         })
     }
 
@@ -122,9 +131,18 @@ pub struct Bot {
     dispatcher: Dispatcher,
     intents: Intents,
     on_error: ErrorHook,
+    logger: Option<crate::Logger>,
 }
 
 impl Bot {
+    fn gateway_client(&self) -> GatewayClient {
+        let gateway = GatewayClient::new(self.client.clone());
+        match &self.logger {
+            Some(logger) => gateway.with_logger(logger.clone()),
+            None => gateway,
+        }
+    }
+
     /// Start building a bot.
     pub fn builder() -> BotBuilder {
         BotBuilder::new()
@@ -152,7 +170,7 @@ impl Bot {
     /// Handler errors do not stop the loop; they are routed to the
     /// [`BotBuilder::on_error`] hook.
     pub async fn run(self) -> Result<(), Error> {
-        let gateway = GatewayClient::new(self.client.clone());
+        let gateway = self.gateway_client();
         let mut connection = gateway.connect(self.intents).await?;
         while let Some(event) = connection.next_event().await {
             match event {
@@ -185,7 +203,7 @@ impl Bot {
     pub async fn spawn(
         self,
     ) -> Result<(GatewayHandle, tokio::task::JoinHandle<Result<(), Error>>), Error> {
-        let gateway = GatewayClient::new(self.client.clone());
+        let gateway = self.gateway_client();
         let connection = gateway.connect(self.intents).await?;
         let handle = connection.handle();
         let mut connection = connection;

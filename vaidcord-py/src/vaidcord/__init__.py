@@ -114,6 +114,8 @@ __lazy_imports__ = {
     # Logging
     "configure_logging": ".logging",
     "LogConfig": ".logging",
+    "LogEvent": ".logging",
+    "LogStyle": ".logging",
     "LogFileConfig": ".logging",
     "get_logger": ".logging",
     # Permissions
@@ -304,6 +306,8 @@ __all__ = [
     # Logging
     "configure_logging",
     "LogConfig",
+    "LogEvent",
+    "LogStyle",
     "LogFileConfig",
     "get_logger",
     # Permissions

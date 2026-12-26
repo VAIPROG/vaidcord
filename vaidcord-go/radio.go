@@ -16,6 +16,7 @@ type Radio struct {
 	Token   string
 	Targets map[string]string // guild ID -> voice channel ID
 	Log     io.Writer
+	Logger  *Logger // Optional structured events, separate from worker output.
 }
 
 // Play streams signed 16-bit little-endian PCM, 48 kHz stereo. Nil plays two notes.
@@ -65,5 +66,12 @@ func (r Radio) stream(ctx context.Context, pcm io.Reader, userID string, dst io.
 	}
 	cmd.Stderr = r.Log
 	cmd.Env = append(os.Environ(), "VAIDCORD_LISTEN_USER_ID="+userID, "DISCORD_BOT_TOKEN="+r.Token, "VAIDCORD_VOICE_TARGETS="+strings.Join(rooms, ","))
-	return cmd.Run()
+	r.Logger.Debug("Starting voice worker")
+	err := cmd.Run()
+	if err != nil {
+		r.Logger.Failed("Voice worker failed")
+	} else {
+		r.Logger.Success("Voice worker finished")
+	}
+	return err
 }
