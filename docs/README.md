@@ -1,6 +1,6 @@
 ![VaidCord local development](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/local.webp)
 
-[Project](https://github.com/VAIPROG/vaidcord/blob/main/README.md) · [REST lookup](https://github.com/VAIPROG/vaidcord/blob/main/tools/COVERAGE.md#rest-methods) · [REST tests](https://github.com/VAIPROG/vaidcord/blob/main/docs/rest-checks.md) · [SDK quality](https://github.com/VAIPROG/vaidcord/blob/main/docs/quality.md) · [MockCord](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md) · [Intents, webhooks and invites](https://github.com/VAIPROG/vaidcord/blob/main/docs/webhooks.md) · [Middleware and forms](https://github.com/VAIPROG/vaidcord/blob/main/docs/conversations.md) · [REST proxies](https://github.com/VAIPROG/vaidcord/blob/main/docs/proxies.md)
+[Project](https://github.com/VAIPROG/vaidcord/blob/main/README.md) · [REST lookup](https://github.com/VAIPROG/vaidcord/blob/main/tools/COVERAGE.md#rest-methods) · [REST tests](https://github.com/VAIPROG/vaidcord/blob/main/docs/rest-checks.md) · [Logging](https://github.com/VAIPROG/vaidcord/blob/main/docs/logging.md) · [SDK quality](https://github.com/VAIPROG/vaidcord/blob/main/docs/quality.md) · [MockCord](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md) · [Intents, webhooks and invites](https://github.com/VAIPROG/vaidcord/blob/main/docs/webhooks.md) · [Middleware and forms](https://github.com/VAIPROG/vaidcord/blob/main/docs/conversations.md) · [REST proxies](https://github.com/VAIPROG/vaidcord/blob/main/docs/proxies.md)
 
 # Build your first bot
 

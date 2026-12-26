@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
-import { Gateway, MockCord, Router, messageGuard, provide } from "./index";
+import { Logger, Gateway, MockCord, Router, messageGuard, provide } from "./index";
 
 test("Gateway resumes a dropped connection and routes member chunks and opcode 8 limits", async () => {
   const mock = new MockCord();
-  const gateway = new Gateway({ intents: 3 });
+  const levels: string[] = [];
+  const logger = new Logger("gateway", { sink: e => levels.push(e.level) });
+  const gateway = new Gateway({ intents: 3, logger });
   const seen: string[] = [];
   let first = 0;
   let result: unknown;
@@ -25,6 +27,7 @@ test("Gateway resumes a dropped connection and routes member chunks and opcode 8
     gateway.stop();
   });
   await gateway.start(AbortSignal.timeout(3500));
+  expect(levels).toEqual(["SUCCESS", "RETRYING", "SUCCESS"]);
   expect(seen).toEqual(["READY", "RESUMED", "first"]);
   expect(result).toMatchObject({ opcode: 8, meta: { guild_id: "999", nonce: "second" } });
   expect((result as {retry_after: number}).retry_after).toBeGreaterThan(0);

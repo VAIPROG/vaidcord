@@ -152,7 +152,7 @@ export class Client {
   }
 
   /** Discover the recommended shard count and share one IDENTIFY budget. */
-  async shards({ count, routers = [], ...options }: Pick<GatewayOptions, "intents" | "onError"> & {
+  async shards({ count, routers = [], ...options }: Pick<GatewayOptions, "intents" | "onError" | "logger"> & {
     count?: number; routers?: readonly Router[];
   }) {
     const info = await this.rest.getBotGateway();
@@ -643,3 +643,4 @@ export function bullets(...items: string[]): string {
 export function numbered(...items: string[]): string {
   return items.map((item, i) => (i + 1) + ". " + item).join("\n");
 }
+export * from "./logging";

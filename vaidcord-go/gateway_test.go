@@ -187,7 +187,9 @@ func TestGatewayIdentifyResumeFlow(t *testing.T) {
 		},
 	)
 
-	gateway := NewGateway(fake.client(), IntentsDefault|IntentMessageContent,
+	var logs []LogLevel
+	logger := NewLogger("gateway", LogConfig{Sink: func(e LogEvent) { logs = append(logs, e.Level) }})
+	gateway := NewGateway(fake.client(), IntentsDefault|IntentMessageContent, WithGatewayLogger(logger),
 		WithGatewayBackoff(time.Millisecond, 5*time.Millisecond))
 
 	var mu sync.Mutex
@@ -209,6 +211,9 @@ func TestGatewayIdentifyResumeFlow(t *testing.T) {
 	joined := strings.Join(events, ",")
 	if joined != "READY,MESSAGE_CREATE,RESUMED" {
 		t.Fatalf("unexpected dispatch order: %s", joined)
+	}
+	if len(logs) != 4 || logs[0] != LogSuccess || logs[1] != LogRetrying || logs[2] != LogSuccess || logs[3] != LogFailed {
+		t.Fatalf("gateway log levels: %v", logs)
 	}
 	if gateway.SessionID() != "sess-1" {
 		t.Fatalf("session id not tracked: %q", gateway.SessionID())

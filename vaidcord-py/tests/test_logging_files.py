@@ -82,3 +82,41 @@ def test_context_sources(log):
             'Event id="33"',
         )
     )
+
+
+def test_custom_levels_and_sink(log):
+    from vaidcord import LogEvent
+
+    events = []
+    configure_logging(LogConfig(sink=events.append, level="RETRYING"))
+    voice = get_logger("vaidcord.voice")
+    voice.success("quiet")
+    voice.retrying("retry %s", 1)
+    voice.warning("slow")
+    voice.err("lost")
+    voice.failed("join")
+    voice.crash("closed")
+    assert events[0] == LogEvent("RETRYING", "vaidcord.voice", "retry 1")
+    assert [e.level for e in events] == ["RETRYING", "WARN", "ERR", "FAILED", "CRASH"]
+
+
+def test_terminal_palette(log, monkeypatch, tmp_path):
+    from vaidcord import LogStyle
+
+    stream = io.StringIO()
+    monkeypatch.setattr(stream, "isatty", lambda: True)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm")
+    config = LogConfig(stream=stream, compact=True, styles={"ERR": LogStyle(15, 196)},
+                       file=LogFileConfig(directory=str(tmp_path)))
+    configure_logging(config)
+    get_logger("vaidcord.voice").err("lost")
+    assert "38;5;15;48;5;196m" in stream.getvalue()
+    plain = "[ERR] [vaidcord.voice] lost\n"
+    assert (tmp_path / "vaidcord.log").read_text() == plain
+    monkeypatch.setenv("NO_COLOR", "1")
+    configure_logging(LogConfig(stream=stream, compact=True))
+    get_logger("vaidcord.voice").error("lost")
+    assert stream.getvalue().endswith(plain)
+    with pytest.raises(ValueError):
+        LogStyle(-1, 0)

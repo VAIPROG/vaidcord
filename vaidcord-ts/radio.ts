@@ -1,8 +1,10 @@
+import type { Logger } from "./logging";
 import { snowflake } from "./webhooks";
 
 export interface RadioOptions {
   /** Executable path or an executable and fixed arguments, without shell parsing. */
   binary?: string | readonly [string, ...string[]];
+  logger?: Logger;
   token?: string;
   targets?: Readonly<Record<string, string>>;
   pcm?: ReadableStream<Uint8Array> | Uint8Array;
@@ -22,7 +24,7 @@ export async function listenRadio(options: Omit<RadioOptions,"pcm"> & {
   await streamRadio(options,{speaker:snowflake(options.userId),write:options.onAudio});
 }
 
-async function streamRadio({binary = "vaidcord-radio", token = "", targets = {}, pcm, signal}: RadioOptions, sink?: {speaker:string;write:(data:Uint8Array)=>void | Promise<void>}) {
+async function streamRadio({logger, binary = "vaidcord-radio", token = "", targets = {}, pcm, signal}: RadioOptions, sink?: {speaker:string;write:(data:Uint8Array)=>void | Promise<void>}) {
   signal?.throwIfAborted();
   const rooms = Object.entries(targets).map(([g, c]) => snowflake(g) + ":" + snowflake(c));
   if (Boolean(rooms.length) !== Boolean(token)) throw Error("Radio needs both a bot token and targets");
@@ -33,6 +35,7 @@ async function streamRadio({binary = "vaidcord-radio", token = "", targets = {},
     args.push("--listen");
   }
   if (pcm) args.push("--pcm");
+  logger?.debug("Starting voice worker");
   const child = Bun.spawn(args, {
     env: {...process.env, VAIDCORD_LISTEN_USER_ID: sink?.speaker ?? "", DISCORD_BOT_TOKEN: token, VAIDCORD_VOICE_TARGETS: rooms.join(",")},
     stdin: pcm ?? "ignore", stdout: "pipe", stderr: "inherit",
@@ -50,7 +53,11 @@ async function streamRadio({binary = "vaidcord-radio", token = "", targets = {},
     const status = await child.exited;
     signal?.throwIfAborted();
     if (status !== 0) throw Error("Voice worker failed with status " + status);
+    logger?.success("Voice worker finished");
     return output.trim();
+  } catch (error) {
+    logger?.failed("Voice worker failed");
+    throw error;
   } finally {
     signal?.removeEventListener("abort", stop);
     if (child.exitCode === null) stop();

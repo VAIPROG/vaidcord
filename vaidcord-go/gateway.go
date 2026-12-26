@@ -205,6 +205,7 @@ func WithGatewayBackoff(min, max time.Duration) GatewayOption {
 // goroutine, tracks heartbeat ACKs, resumes sessions after transient closes
 // and reconnects with exponential backoff according to the close-code policy.
 type Gateway struct {
+	logger           *Logger
 	client           *Client
 	intents          Intents
 	dialer           *websocket.Dialer
@@ -318,6 +319,7 @@ func (g *Gateway) Run(ctx context.Context, onDispatch DispatchFunc) error {
 		}
 		switch action {
 		case GatewayCloseFatal:
+			g.logger.Failed("Gateway rejected session")
 			return err
 		case GatewayCloseReidentify:
 			g.clearSession()
@@ -326,6 +328,7 @@ func (g *Gateway) Run(ctx context.Context, onDispatch DispatchFunc) error {
 			resume = g.canResume()
 		}
 
+		g.logger.Retrying("Gateway reconnect")
 		if err := sleepContext(ctx, jitter(backoff)); err != nil {
 			return err
 		}
@@ -459,6 +462,9 @@ func (g *Gateway) runOnce(ctx context.Context, onDispatch DispatchFunc, resume b
 
 		switch frame.Op {
 		case GatewayOpDispatch:
+			if frame.Type == "READY" || frame.Type == "RESUMED" {
+				g.logger.Success(frame.Type)
+			}
 			if frame.Type == "READY" {
 				var ready struct {
 					SessionID        string `json:"session_id"`

@@ -88,7 +88,7 @@ impl GatewayConnection {
             handle: Some(handle),
             guild,
         };
-        timeout(Duration::from_secs(20), async {
+        let result = timeout(Duration::from_secs(20), async {
             let mut session = None;
             let mut server = None;
             let gid = guild.to_string();
@@ -139,7 +139,15 @@ impl GatewayConnection {
             }
         })
         .await
-        .map_err(|_| error("voice join timed out"))?
+        .map_err(|_| error("voice join timed out"))
+        .and_then(|call| call);
+        if let Some(log) = &self.logger {
+            match &result {
+                Ok(_) => log.success("Voice connected"),
+                Err(_) => log.failed("Voice join failed"),
+            }
+        }
+        result
     }
 }
 

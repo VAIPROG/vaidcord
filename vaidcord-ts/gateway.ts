@@ -1,3 +1,4 @@
+import type { Logger } from "./logging";
 import type { IdentifyQueue } from "./shards";
 import type { Router } from "./router";
 import { runMessage, type MessageData, type MessageMiddleware } from "./conversation";
@@ -5,6 +6,7 @@ import { Intents, type IntentName } from "./intents";
 import type { DispatchMap, DispatchName } from "./dispatch";
 
 export interface GatewayOptions {
+  logger?: Logger;
   mode?: "MOCK" | "PROD";
   token?: string;
   localBotId?: string;
@@ -53,7 +55,7 @@ export class Gateway {
     if (shard && (shard.length !== 2 || !shard.every(Number.isSafeInteger) || shard[0] < 0 || shard[0] >= shard[1]))
       throw new RangeError("Invalid shard");
     if (mode !== "MOCK" && (mode !== "PROD" || !token?.trim())) throw new Error("Expected MOCK or PROD with a token");
-    this.#options = { intents, shard, queue: options.queue, onError: options.onError };
+    this.#options = { logger: options.logger, intents, shard, queue: options.queue, onError: options.onError };
     this.#base = mode === "MOCK" ? local : discord;
     const id = options.localBotId;
     if (id !== undefined && !/^[1-9][0-9]{0,19}$/.test(id)) throw new TypeError("Invalid local bot ID");
@@ -107,7 +109,11 @@ export class Gateway {
       while (!controller.signal.aborted && !signal?.aborted) {
         const code = await this.#connect();
         if (controller.signal.aborted) break;
-        if (fatal.has(code)) throw new Error("Gateway rejected session: " + code);
+        if (fatal.has(code)) {
+          this.#options.logger?.failed("Gateway rejected session: " + code);
+          throw new Error("Gateway rejected session: " + code);
+        }
+        this.#options.logger?.retrying("Gateway reconnect");
         if ([4003, 4005, 4007, 4009].includes(code)) this.#reset();
         const delay = Math.max(Math.min(30000, 250 * 2 ** this.#failures++),
           this.#base === discord && !this.#session ? this.#identified + 5000 - Date.now() : 0,
@@ -213,6 +219,7 @@ export class Gateway {
             }
             if (t === "READY" || t === "RESUMED") {
               this.#ready = true;
+              this.#options.logger?.success(t);
               clearTimeout(deadline);
               this.#failures = 0;
             }

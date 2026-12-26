@@ -212,6 +212,7 @@ class VoiceManager:
             )
             self._connections[guild_id] = connection
             await connection.connect(wait_timeout=wait_timeout)
+            logger.info("Voice connected", extra={"vc_level": "SUCCESS"})
         except BaseException:
             if connection is not None:
                 self._forget(guild_id, connection)
@@ -649,9 +650,8 @@ class VoiceConnection:
         if sent_frames == 0:
             raise AudioBackendError(f"Audio file produced no Opus frames: {path}")
         logger.info(
-            "Voice playback sent %d Opus frames from %s",
+            "Voice playback sent %d Opus frames",
             sent_frames,
-            path,
         )
         return sent_frames
 

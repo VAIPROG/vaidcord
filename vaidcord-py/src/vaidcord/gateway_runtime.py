@@ -142,7 +142,7 @@ class GatewayRuntime:
         self._bot._state = BotState.RECONNECTING
         logger.warning(
             {"event": "gateway.reconnecting", "resume": resume},
-            extra=self._bot._log_extra(),
+            extra={**self._bot._log_extra(), "vc_level": "RETRYING"},
         )
         if self._heartbeat_task:
             self._heartbeat_task.cancel()

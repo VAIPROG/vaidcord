@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 from typing import Any, Literal, TextIO
@@ -40,13 +42,33 @@ class LogFileConfig:
     utc: bool = False
 
 
+@dataclass(frozen=True)
+class LogEvent:
+    level: str
+    module: str
+    message: str
+
+
+@dataclass(frozen=True)
+class LogStyle:
+    fg: int
+    bg: int
+
+    def __post_init__(self) -> None:
+        if not all(isinstance(n, int) and 0 <= n <= 255 for n in (self.fg, self.bg)):
+            raise ValueError("ANSI palette index must be 0..255")
+
+
 @dataclass
 class LogConfig:
     level: str | int = "INFO"
     color: bool = True
     prefix: str = "VAIDCORD"
-    stream: TextIO = sys.stdout
+    stream: TextIO = sys.stderr
     file: LogFileConfig | None = None
+    compact: bool = False
+    styles: dict[str, LogStyle] = field(default_factory=dict)
+    sink: Callable[[LogEvent], None] | None = None
 
 
 class VaidcordContextFilter(logging.Filter):
@@ -73,14 +95,34 @@ def get_default_bot_id() -> str | None:
     return _DEFAULT_BOT_ID
 
 
+_LABELS = {"WARNING": "WARN", "ERROR": "ERR", "CRITICAL": "CRASH"}
+_THRESHOLDS = {"RETRYING": 30, "ERR": 40, "FAILED": 40, "CRASH": 50}
+
+
+def _label(record: logging.LogRecord) -> str:
+    return getattr(record, "vc_level", _LABELS.get(record.levelname, record.levelname))
+
+
+class _Sink(logging.Handler):
+    def __init__(self, callback: Callable[[LogEvent], None]) -> None:
+        super().__init__()
+        self.callback = callback
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.callback(LogEvent(_label(record), record.name, _format_log_message(record)))
+
+
 class VaidcordFormatter(logging.Formatter):
-    def __init__(self, *, use_color: bool, prefix: str) -> None:
+    def __init__(self, *, use_color: bool, prefix: str,
+                 compact: bool = False, styles: dict[str, LogStyle] | None = None) -> None:
         super().__init__()
         self._use_color = use_color
         self._prefix = prefix
+        self._compact = compact
+        self._styles = styles or {}
 
     def format(self, record: logging.LogRecord) -> str:
-        level = record.levelname
+        level = _label(record) if self._compact else getattr(record, "vc_level", record.levelname)
         category = getattr(record, "category", "GENERAL")
         bot_id = getattr(record, "bot_id", "-")
         event_id = getattr(record, "event_id", "-")
@@ -88,12 +130,18 @@ class VaidcordFormatter(logging.Formatter):
         message = _format_log_message(record)
 
         if self._use_color:
-            level = _badge(level, _background_for_level(record.levelname))
+            style = self._styles.get(_label(record))
+            ansi = _background_for_level(record.levelname)
+            if style:
+                ansi = f"\x1b[38;5;{style.fg};48;5;{style.bg}m"
+            level = _badge(level, ansi)
             category = _badge(str(category), _BG_CONTEXT)
             bot_id = _paint(str(bot_id), _FG_BOT)
             event_id = _paint(str(event_id), _FG_EVENT)
             request_id = _paint(str(request_id), _FG_REQUEST)
 
+        if self._compact:
+            return f"[{level}] [{record.name}] {message}"
         return (
             f"{self._prefix} | [{level}] | [{category}] | "
             f"Bot id=\"{bot_id}\" | Event id=\"{event_id}\" | "
@@ -165,22 +213,60 @@ def configure_logging(config: LogConfig | None = None) -> None:
     config = config or LogConfig()
 
     logger = logging.getLogger("vaidcord")
-    logger.handlers.clear()
-    logger.setLevel(config.level)
+    for previous in list(logger.handlers):
+        logger.removeHandler(previous)
+        if getattr(previous, "_vaidcord_owned", False):
+            previous.close()
+    logger.setLevel(_THRESHOLDS.get(str(config.level), config.level))
     logger.propagate = False
 
-    use_color = bool(config.color and getattr(config.stream, "isatty", lambda: False)())
-    formatter = VaidcordFormatter(use_color=use_color, prefix=config.prefix)
+    use_color = bool(
+        config.color and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
+        and getattr(config.stream, "isatty", lambda: False)()
+    )
+    formatter = VaidcordFormatter(use_color=use_color, prefix=config.prefix,
+                                  compact=config.compact, styles=config.styles)
     context_filter = VaidcordContextFilter()
 
-    stream_handler = logging.StreamHandler(config.stream)
+    stream_handler: logging.Handler = (
+        _Sink(config.sink) if config.sink else logging.StreamHandler(config.stream)
+    )
     stream_handler.setFormatter(formatter)
     stream_handler.addFilter(context_filter)
+    stream_handler._vaidcord_owned = True  # type: ignore[attr-defined]
     logger.addHandler(stream_handler)
 
     if config.file:
-        file_handler = _build_file_handler(config.file, formatter, context_filter)
+        file_handler = _build_file_handler(
+            config.file, VaidcordFormatter(use_color=False, prefix=config.prefix, compact=config.compact),
+            context_filter,
+        )
+        file_handler._vaidcord_owned = True  # type: ignore[attr-defined]
         logger.addHandler(file_handler)
+
+
+class Logger(logging.LoggerAdapter[logging.Logger]):
+    def _tag(self, label: str, level: int, msg: object, *args: object, **kwargs: Any) -> None:
+        extra = {**(self.extra or {}), **kwargs.pop("extra", {}), "vc_level": label}
+        self.logger.log(level, msg, *args, extra=extra, **kwargs)
+
+    def success(self, msg: object, *args: object, **kwargs: Any) -> None:
+        self._tag("SUCCESS", 25, msg, *args, **kwargs)
+
+    def retrying(self, msg: object, *args: object, **kwargs: Any) -> None:
+        self._tag("RETRYING", 30, msg, *args, **kwargs)
+
+    def warn(self, msg: object, *args: object, **kwargs: Any) -> None:
+        self.warning(msg, *args, **kwargs)
+
+    def err(self, msg: object, *args: object, **kwargs: Any) -> None:
+        self._tag("ERR", 40, msg, *args, **kwargs)
+
+    def failed(self, msg: object, *args: object, **kwargs: Any) -> None:
+        self._tag("FAILED", 40, msg, *args, **kwargs)
+
+    def crash(self, msg: object, *args: object, **kwargs: Any) -> None:
+        self._tag("CRASH", 50, msg, *args, **kwargs)
 
 
 def get_logger(
@@ -188,14 +274,14 @@ def get_logger(
     *,
     category: str | None = None,
     bot_id: str | int | None = None,
-) -> logging.LoggerAdapter[logging.Logger]:
+) -> Logger:
     """Return a logger adapter with optional category/bot id fields."""
     extra: dict[str, str] = {}
     if category is not None:
         extra["category"] = category
     if bot_id is not None:
         extra["bot_id"] = str(bot_id)
-    return logging.LoggerAdapter(logging.getLogger(name), extra)
+    return Logger(logging.getLogger(name), extra)
 
 
 def _build_file_handler(
