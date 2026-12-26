@@ -144,6 +144,8 @@ class VoiceReceiver:
         self.sink = sink
         self._task: asyncio.Task[None] | None = None
         self._decoders: dict[int, opus.Decoder] = {}
+        self.received_datagrams = 0
+        self.silence_packets = 0
         self.received_frames = 0
         self.dropped_packets = 0
         self.drop_reasons: Counter[str] = Counter()
@@ -202,6 +204,7 @@ class VoiceReceiver:
                 logger.exception("Error handling inbound voice packet")
 
     def _handle_datagram(self, data: bytes) -> None:
+        self.received_datagrams += 1
         if len(data) < 12 or is_rtcp_packet(data):
             return
         box = self.connection.voice_box
@@ -219,6 +222,7 @@ class VoiceReceiver:
         pcm: bytes | None = None
         if not self.sink.wants_opus():
             if payload == opus.SILENCE_FRAME:
+                self.silence_packets += 1
                 return
             decoder = self._decoders.get(packet.ssrc)
             if decoder is None:

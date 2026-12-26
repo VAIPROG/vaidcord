@@ -286,3 +286,22 @@ proxy URL without credentials for secure WebSockets. An HTTP proxy cannot
 carry Discord's UDP discovery packets. If UDP fails, run on a host with
 outbound UDP access. If keys time out, confirm another participant is
 present. The call requires DAVE v1 and rejects a downgrade.
+
+## Diagnose an empty Python receive window
+
+With everyone’s consent, run this from `vaidcord-py` after setting the bot token
+and voice target described above. Speak after the two notes. This check counts
+frames in memory and does not save a recording.
+
+```bash
+uv run --locked --extra voice python examples/check_voice_roundtrip.py --live --receive --seconds 10
+```
+
+The default receive window is five seconds. Choose 1 to 60 with `--seconds`.
+If no frames decode, the command exits unsuccessfully. Check the counters together.
+
+- **UDP datagrams** counts everything delivered to the receiver, including control packets.
+  At zero, check whether Discord shows you speaking, then check UDP connectivity.
+- **Opus silence** counts silence markers skipped before PCM decoding.
+  Check your selected microphone, mute state and push-to-talk key.
+- **Dropped** counts processing errors. A zero here alone cannot confirm audio delivery.

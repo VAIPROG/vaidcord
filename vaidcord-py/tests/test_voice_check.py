@@ -134,3 +134,25 @@ async def test_record_after_chime(monkeypatch, tmp_path):
     bot.voice_channel.assert_called_once_with(42, 73, self_deaf=False)
     call.record_wav.assert_awaited_once_with(tmp_path, user_ids=(99,), seconds=7)
     bot.stop.assert_awaited_once()
+
+
+@pytest.mark.parametrize("udp,silent,hint", [(0, 0, "No UDP"), (3, 3, "Opus silence"), (1, 0, "UDP arrived")])
+async def test_empty_receive_diagnostic(udp, silent, hint):
+    call = MagicMock()
+    call.stop_listening = AsyncMock()
+    call.listen.return_value = Mock(
+        received_datagrams=udp, silence_packets=silent, dropped_packets=0, padded_packets=0,
+    )
+    with pytest.raises(check.NoIncomingAudio, match=hint):
+        await check.check_inbound(call, seconds=0)
+    call.stop_listening.assert_awaited_once()
+
+
+async def test_no_audio_exits_cleanly(monkeypatch):
+    async def silent(*args, **kwargs):
+        raise ExceptionGroup("voice", [check.NoIncomingAudio("No audio decoded.")])
+
+    monkeypatch.setattr(check, "preflight", AsyncMock())
+    monkeypatch.setattr(check, "live_check", silent)
+    with pytest.raises(SystemExit, match="No audio decoded"):
+        await check.main(True, receive=True)

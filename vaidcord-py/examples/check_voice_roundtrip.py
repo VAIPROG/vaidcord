@@ -82,6 +82,10 @@ def target_id(key: str) -> int:
     return int(value)
 
 
+class NoIncomingAudio(RuntimeError):
+    """The receive window closed without a decoded audio frame."""
+
+
 async def check_inbound(call: VoiceConnection, seconds: float = 5) -> None:
     """Count decoded frames without retaining audio or identifying speakers."""
     decoded = 0
@@ -106,10 +110,17 @@ async def check_inbound(call: VoiceConnection, seconds: float = 5) -> None:
         )
     if receiver.dropped_packets:
         print("Drop reasons:", dict(receiver.drop_reasons))
+    print(f"UDP datagrams: {receiver.received_datagrams}. Opus silence: {receiver.silence_packets}.")
     if not decoded:
-        raise RuntimeError(
-            "No audio decoded. Check participant input, mute and network settings."
-        )
+        if receiver.dropped_packets:
+            hint = "Check the packet drop reasons above."
+        elif not receiver.received_datagrams:
+            hint = "No UDP datagrams reached the receiver. Check Discord speaking activity and UDP."
+        elif receiver.silence_packets:
+            hint = "Only Opus silence reached the decoder. Check microphone selection and mute."
+        else:
+            hint = "UDP arrived without decodable audio. Check Discord speaking activity."
+        raise NoIncomingAudio(f"No audio decoded. {hint}")
 
 
 async def live_check(
@@ -176,7 +187,7 @@ async def live_check(
                     for file in files:
                         print(f"Saved {file}")
                 elif receive:
-                    await check_inbound(call)
+                    await check_inbound(call, seconds=seconds)
             print("Voice disconnected locally.")
         finally:
             await bot.stop()
@@ -205,6 +216,8 @@ async def main(
                         speakers=speakers,
                         seconds=seconds,
                     )
+                except* NoIncomingAudio as errors:
+                    raise SystemExit(str(errors.exceptions[0])) from None
                 except* ConnectionRefusedError as errors:
                     raise SystemExit(
                         "Connection refused. Check the network path to Discord. "
@@ -222,7 +235,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--receive",
         action="store_true",
-        help="Count decoded frames for five seconds with participants' consent",
+        help="Count decoded frames (default 5 seconds) with participants' consent",
     )
     parser.add_argument(
         "--record", type=Path, help="Save WAV files under this directory"
@@ -231,7 +244,7 @@ if __name__ == "__main__":
         "--speaker", type=int, action="append", help="Consenting user ID (repeatable)"
     )
     parser.add_argument(
-        "--seconds", type=int, help="Recording duration in seconds (1 to 60)"
+        "--seconds", type=int, help="Receive or recording duration in seconds (1 to 60)"
     )
     args = parser.parse_args()
     if args.record is not None:
@@ -244,10 +257,13 @@ if __name__ == "__main__":
             parser.error(
                 "--record requires --live and at least one positive --speaker ID, without --receive"
             )
-        if args.seconds is not None and not 1 <= args.seconds <= 60:
+    elif args.speaker:
+        parser.error("--speaker requires --record")
+    if args.seconds is not None:
+        if not args.receive and args.record is None:
+            parser.error("--seconds requires --receive or --record")
+        if not 1 <= args.seconds <= 60:
             parser.error("--seconds must be between 1 and 60")
-    elif args.speaker or args.seconds is not None:
-        parser.error("--speaker and --seconds require --record")
     if args.receive and not args.live:
         parser.error("--receive requires --live")
     asyncio.run(
@@ -256,6 +272,6 @@ if __name__ == "__main__":
             receive=args.receive,
             record=args.record,
             speakers=tuple(args.speaker or ()),
-            seconds=args.seconds or 10,
+            seconds=args.seconds or (5 if args.receive else 10),
         )
     )
