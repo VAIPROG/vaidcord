@@ -399,6 +399,7 @@ async def test_receiver_decrypts_decodes_and_demuxes_by_user() -> None:
     datagrams = [
         build_encrypted_packet(box, ssrc=100, sequence=1, opus_payload=packet_a),
         bytes([0x80, 201]) + b"\x00" * 10,  # RTCP is dropped
+        build_encrypted_packet(box, ssrc=100, sequence=3, opus_payload=opus.SILENCE_FRAME),
         build_encrypted_packet(box, ssrc=200, sequence=2, opus_payload=packet_b),
     ]
     connection = FakeReceiveConnection(datagrams, box, {100: 111, 200: 222})
@@ -407,6 +408,9 @@ async def test_receiver_decrypts_decodes_and_demuxes_by_user() -> None:
     receiver.start()
     await asyncio.wait_for(receiver._task, timeout=5)  # type: ignore[arg-type]
 
+    assert receiver.received_datagrams == 4
+    assert receiver.silence_packets == 1
+    assert receiver.dropped_packets == 0
     assert receiver.received_frames == 2
     assert len(sink.pcm(111)) == opus.FRAME_SIZE
     assert len(sink.pcm(222)) == opus.FRAME_SIZE
