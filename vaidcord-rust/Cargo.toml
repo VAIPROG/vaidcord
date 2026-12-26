@@ -1,10 +1,15 @@
 [package]
 name = "vaidcord"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
-description = "High-performance Discord framework: routers, middleware, resilient gateway and full voice transport"
+description = "Async Discord bot SDK for Rust with REST, Gateway events, middleware, slash commands and optional voice support"
 license = "MIT"
 repository = "https://github.com/VAIPROG/vaidcord"
+
+readme = "README.md"
+documentation = "https://docs.rs/vaidcord"
+keywords = ["discord", "discord-api", "bot", "gateway", "voice"]
+categories = ["api-bindings", "asynchronous", "network-programming"]
 
 [lib]
 name = "vaidcord"

@@ -26,6 +26,14 @@ for directory, manifest, table, lock in [
     if package["version"] != target or locked != [target]:
         raise SystemExit(f"{directory} manifest and lock must match {version}")
 
+for path, pattern, target in [
+    ("vaidcord-go/vaidcord.go", r'^\s*Version\s*=\s*"([^"]+)"', version),
+    ("vaidcord-py/src/vaidcord/metadata.py", r'^\s*return "([^"]+)"', python_version),
+]:
+    match = re.search(pattern, (root / path).read_text(), re.MULTILINE)
+    if not match or match[1] != target:
+        raise SystemExit(f"{path} runtime version must match {target}")
+
 expected = {
     "publish-pypi.yml": f"py-v{python_version}",
     "release-rust.yml": f"rust-v{version}",

@@ -4,7 +4,7 @@
 
 # VaidCord Rust
 
-[![rust](https://img.shields.io/badge/Rust-edition%202024-a34b26?logo=rust&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-rust/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+[![Stable SDK](https://img.shields.io/badge/status-stable-22863a)](https://crates.io/crates/vaidcord) [![rust](https://img.shields.io/badge/Rust-edition%202024-a34b26?logo=rust&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-rust/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
 
 Build a bot with the Gateway, typed models, REST client and middleware.
 Enable `voice` for playback and listening. [Test a call locally](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md)

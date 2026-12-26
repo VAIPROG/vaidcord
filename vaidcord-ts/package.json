@@ -1,8 +1,28 @@
 {
   "name": "vaidcord",
-  "version": "1.0.0",
-  "description": "Discord REST and Gateway SDK for Bun with middleware, forms and MockCord helpers",
+  "version": "1.0.1",
+  "description": "TypeScript SDK for Discord bots on Bun with REST, Gateway events, middleware, slash commands and MockCord",
   "license": "MIT",
+  "author": "VaidCord Team",
+  "keywords": [
+    "discord",
+    "discord-api",
+    "discord-bot",
+    "discord-gateway",
+    "discord-voice",
+    "slash-commands",
+    "webhooks",
+    "middleware",
+    "fsm",
+    "mockcord",
+    "bun",
+    "typescript",
+    "bot-framework"
+  ],
+  "homepage": "https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-ts",
+  "bugs": {
+    "url": "https://github.com/VAIPROG/vaidcord/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/VAIPROG/vaidcord.git",
