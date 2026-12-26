@@ -4,7 +4,7 @@
 
 # VaidCord Go
 
-[![go](https://img.shields.io/badge/Go-1.26.12%2B-007d9c?logo=go&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-go/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+[![Stable SDK](https://img.shields.io/badge/status-stable-22863a)](https://pkg.go.dev/github.com/VAIPROG/vaidcord/vaidcord-go) [![go](https://img.shields.io/badge/Go-1.26.12%2B-007d9c?logo=go&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-go/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
 
 The Go SDK for VaidCord. Single package `vaidcord`, two external
 dependencies (`gorilla/websocket`, `golang.org/x/crypto`).

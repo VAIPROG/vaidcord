@@ -1,7 +1,7 @@
 [project]
 name = "vaidcord"
-version = "1.0.0"
-description = "High-performance Discord framework inspired by Aiogram 3.x architecture"
+version = "1.0.1"
+description = "Async Discord bot SDK for Python with routers, middleware, slash commands, voice and local testing with MockCord"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -11,7 +11,7 @@ authors = [
 maintainers = [
     { name = "VaidCord Team" },
 ]
-keywords = ["discord", "bot", "gateway", "fsm", "asyncio", "sdk"]
+keywords = ["discord", "discord-api", "discord-bot", "discord-gateway", "discord-voice", "slash-commands", "webhooks", "middleware", "fsm", "mockcord", "asyncio", "aiohttp", "bot-framework"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Framework :: AsyncIO",
@@ -19,6 +19,11 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Communications :: Chat",
+    "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
 dependencies = [
@@ -30,7 +35,9 @@ dependencies = [
 Homepage = "https://github.com/VAIPROG/vaidcord"
 Repository = "https://github.com/VAIPROG/vaidcord"
 Issues = "https://github.com/VAIPROG/vaidcord/issues"
-Documentation = "https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/docs"
+Documentation = "https://github.com/VAIPROG/vaidcord/tree/main/docs"
+Changelog = "https://github.com/VAIPROG/vaidcord/releases"
+Examples = "https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/examples"
 
 [project.optional-dependencies]
 examples = ["emoji>=2.14,<3", "humanize>=4.12,<5", "python-slugify>=8,<9", "rapidfuzz>=3.12,<4"]

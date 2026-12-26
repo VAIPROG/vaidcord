@@ -4,9 +4,9 @@
 
 # TypeScript on Bun
 
-[![typescript](https://img.shields.io/badge/TypeScript-Bun%201.4.4%2B-3178c6?logo=typescript&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-ts/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+[![Stable SDK](https://img.shields.io/badge/status-stable-22863a)](https://www.npmjs.com/package/vaidcord) [![typescript](https://img.shields.io/badge/TypeScript-Bun%201.4.4%2B-3178c6?logo=typescript&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-ts/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
 
-Use Bun 1.4.4 or later. Install the stable SDK with `bun add vaidcord@1.0.0`.
+Use Bun 1.4.4 or later. Install the stable SDK with `bun add vaidcord@1.0.1`.
 
 To try it from source, run `bun install --frozen-lockfile` in `vaidcord-ts` and follow the [button walkthrough](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md#send-a-message-and-click-a-button).
 It includes REST, JSON Gateway v10 and local test helpers. [DAVE radio playback](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md#play-radio-in-multiple-guilds) uses the shared Rust worker.

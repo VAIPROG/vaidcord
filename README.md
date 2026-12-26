@@ -11,13 +11,13 @@
 [![SDK quality](https://github.com/VAIPROG/vaidcord/actions/workflows/quality.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/quality.yml)
 [![MockCord builds](https://github.com/VAIPROG/vaidcord/actions/workflows/mockcord-binaries.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/mockcord-binaries.yml)
 [![TypeScript on Bun](https://img.shields.io/badge/TypeScript-Bun%201.4.4%2B-3178c6?logo=typescript&logoColor=white)](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/README.md)
-[![npm staging](https://github.com/VAIPROG/vaidcord/actions/workflows/publish-npm.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/publish-npm.yml)
+[![npm](https://img.shields.io/npm/v/vaidcord?label=npm&color=CB3837)](https://www.npmjs.com/package/vaidcord)
 
 Build Discord bots in **Python**, **Rust**, **Go** or **TypeScript on Bun**.
 Run them against MockCord to inspect events, switch users and test reconnects
 before you give a bot access to your server.
 
-**1.0.0** · [Release notes](https://github.com/VAIPROG/vaidcord/releases) · [Match SDK methods](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md) · [Format a checklist](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md#format-a-checklist)
+**Stable · 1.0.1** · [Release notes](https://github.com/VAIPROG/vaidcord/releases) · [Match SDK methods](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md) · [Format a checklist](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md#format-a-checklist)
 
 ## Choose an SDK
 
@@ -26,7 +26,7 @@ before you give a bot access to your server.
 | [Python](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/README.md) | [Commands, FSM and audio](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/examples) | Gateway, playback, recording and DAVE |
 | [Rust](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/README.md) | [Routers, events and calls](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-rust/examples) | Gateway and full-duplex DAVE with the voice feature |
 | [Go](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-go/README.md) | [Modules and transport](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-go/examples) | Gateway, optional RTP helpers and DAVE playback and listening via the Rust worker. |
-| [TypeScript](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/README.md) · `bun add vaidcord@1.0.0` | [Bun 1.4.4+ examples](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-ts/examples) | REST, JSON Gateway v10, MockCord and DAVE playback and listening via the Rust worker. |
+| [TypeScript](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/README.md) · `bun add vaidcord@1.0.1` | [Bun 1.4.4+ examples](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-ts/examples) | REST, JSON Gateway v10, MockCord and DAVE playback and listening via the Rust worker. |
 
 ## Try a button without a Discord token
 

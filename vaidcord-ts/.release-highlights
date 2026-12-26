@@ -1,0 +1,3 @@
+REST requests identify the installed TypeScript SDK
+Gateway connections send the same version on Bun
+Install the GitHub archive while npm approval is pending

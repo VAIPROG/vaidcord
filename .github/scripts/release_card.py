@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ART = Path(__file__).resolve().parents[2] / "docs/assets/routegen.webp"
-INK = {"python": "#ffdf86", "rust": "#ffa384", "go": "#69e5fa"}
+INK = {"typescript": "#84caff", "python": "#ffdf86", "rust": "#ffa384", "go": "#69e5fa"}
 
 
 def label(value: str, limit: int) -> str:
@@ -19,6 +19,13 @@ def build_svg(args: argparse.Namespace) -> str:
     art = base64.b64encode(ART.read_bytes()).decode("ascii")
     accent = INK.get(args.language.lower(), "#bcb4ff")
     date = args.date or datetime.date.today().isoformat()
+    install = {
+        "python": "pip install vaidcord==",
+        "go": "go get github.com/VAIPROG/vaidcord/vaidcord-go@v",
+        "rust": "cargo add vaidcord@",
+        "typescript": "bun add vaidcord@",
+    }.get(args.language.lower())
+    size = min(78, 1250 // (len(args.language) + len(args.version) + 2))
     title = escape(f"{args.package} {args.version} · {args.tag} · {args.repo}")
     lines = [f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
  width="1440" height="520" viewBox="0 0 1440 520" font-family="Arial, sans-serif" fill="#f9f8ff">
@@ -33,9 +40,12 @@ def build_svg(args: argparse.Namespace) -> str:
 <rect x="748" width="692" height="520" fill="#0d0b20"/>
 <text x="660" y="68" font-size="21" letter-spacing="5" font-weight="bold">VAIDCORD</text>
 <text x="1380" y="68" text-anchor="end" font-family="monospace" font-size="18" fill="#c1badb">{escape(date)}</text>
-<text x="655" y="171" font-size="84" font-weight="bold" letter-spacing="-3">{label(args.language, 10)}<tspan fill="{accent}"> {label("v"+args.version, 12)}</tspan></text>"""]
-    for i, item in enumerate(args.highlight[:4]):
-        y = 236 + 42 * i
+<text x="655" y="171" font-size="{size}" font-weight="bold" letter-spacing="-3">{label(args.language, 10)}<tspan fill="{accent}"> {label("v"+args.version, 12)}</tspan></text>"""]
+    if install:
+        command = escape(install + args.version)
+        lines.append(f'<text x="660" y="225" font-size="19" font-family="monospace" fill="{accent}">{command}</text>')
+    for i, item in enumerate(args.highlight[:3 if install else 4]):
+        y = (283 if install else 236) + 42 * i
         lines.append(f'<text x="660" y="{y}" font-family="monospace" font-size="16" fill="{accent}">0{i+1}</text>')
         lines.append(f'<text x="700" y="{y}" font-size="20">{label(item, 74)}</text>')
     if args.stat:

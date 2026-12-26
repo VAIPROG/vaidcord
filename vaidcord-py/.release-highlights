@@ -1,4 +1,3 @@
-Filter bot messages and channels with MessageGuard
-Collect answers, rewind forms and finish conversations
-Test replies and incoming webhooks in MockCord
-Select Gateway intents by name and manage invite targets
+PyPI lists tested Python versions through 3.14
+Open examples and release notes from the package page
+The source fallback version is checked before release

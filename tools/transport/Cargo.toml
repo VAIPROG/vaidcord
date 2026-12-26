@@ -1,9 +1,14 @@
 [package]
 name = "vaidcord-transport"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "MIT"
 description = "VaidCord local REST transport for Shadowsocks and scoped DNS"
+
+repository = "https://github.com/VAIPROG/vaidcord"
+documentation = "https://github.com/VAIPROG/vaidcord/blob/main/docs/proxies.md"
+keywords = ["discord", "vaidcord", "proxy", "shadowsocks", "dns"]
+categories = ["network-programming", "command-line-utilities"]
 
 [dependencies]
 tokio = { version = "1", features = ["rt","net","io-util","macros","time","io-std"] }

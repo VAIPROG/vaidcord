@@ -75,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c mockcord-*.zip.sha256
-          args=()
+          args=(--latest=false)
           if [[ "${GITHUB_REF_NAME#mockcord-v}" == *-* ]]; then args+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "MockCord ${GITHUB_REF_NAME#mockcord-}" --generate-notes "${args[@]}" mockcord-*.zip*

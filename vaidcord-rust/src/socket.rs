@@ -7,14 +7,25 @@ use tokio::{
 };
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, client_async_tls, connect_async};
 
+fn handshake(
+    url: &str,
+) -> Result<tokio_tungstenite::tungstenite::handshake::client::Request, Error> {
+    use tokio_tungstenite::tungstenite::{client::IntoClientRequest, http::HeaderValue};
+    let mut request = url.into_client_request()?;
+    request
+        .headers_mut()
+        .insert("User-Agent", HeaderValue::from_static(crate::USER_AGENT));
+    Ok(request)
+}
+
 pub(crate) async fn connect(
     url: String,
 ) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>, Error> {
     let Ok(proxy) = std::env::var("VAIDCORD_WS_PROXY") else {
-        return Ok(connect_async(url).await?.0);
+        return Ok(connect_async(handshake(&url)?).await?.0);
     };
     if !url.starts_with("wss://") {
-        return Ok(connect_async(url).await?.0);
+        return Ok(connect_async(handshake(&url)?).await?.0);
     }
     via_proxy(url, &proxy).await
 }
@@ -60,12 +71,19 @@ async fn via_proxy(
     if !matches!(status.next(), Some(b"HTTP/1.0" | b"HTTP/1.1")) || status.next() != Some(b"200") {
         return Err(Error::Other("gateway proxy rejected CONNECT".into()));
     }
-    Ok(client_async_tls(url, stream).await?.0)
+    Ok(client_async_tls(handshake(&url)?, stream).await?.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gateway_reports_crate_version() {
+        let req = handshake("wss://gateway.discord.gg/?v=10").unwrap();
+        assert_eq!(req.headers()["user-agent"], crate::USER_AGENT);
+        assert!(crate::USER_AGENT.ends_with(concat!("vaidcord-rust/", env!("CARGO_PKG_VERSION"))));
+    }
     use tokio::net::TcpListener;
 
     #[tokio::test]

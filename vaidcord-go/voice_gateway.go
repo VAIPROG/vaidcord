@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -242,7 +243,7 @@ func (v *VoiceConnection) handshake(ctx context.Context, resume bool) error {
 	handshakeCtx, cancel := context.WithTimeout(ctx, v.config.HandshakeTimeout)
 	defer cancel()
 
-	conn, _, err := v.config.Dialer.DialContext(handshakeCtx, v.info.WebsocketURL(v.config.Version), nil)
+	conn, _, err := v.config.Dialer.DialContext(handshakeCtx, v.info.WebsocketURL(v.config.Version), http.Header{"User-Agent": {UserAgent}})
 	if err != nil {
 		return err
 	}
