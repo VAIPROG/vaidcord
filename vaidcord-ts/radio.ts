@@ -1,7 +1,8 @@
 import { snowflake } from "./webhooks";
 
 export interface RadioOptions {
-  binary?: string;
+  /** Executable path or an executable and fixed arguments, without shell parsing. */
+  binary?: string | readonly [string, ...string[]];
   token?: string;
   targets?: Readonly<Record<string, string>>;
   pcm?: ReadableStream<Uint8Array> | Uint8Array;
@@ -25,7 +26,7 @@ async function streamRadio({binary = "vaidcord-radio", token = "", targets = {},
   signal?.throwIfAborted();
   const rooms = Object.entries(targets).map(([g, c]) => snowflake(g) + ":" + snowflake(c));
   if (Boolean(rooms.length) !== Boolean(token)) throw Error("Radio needs both a bot token and targets");
-  const args = [binary];
+  const args = typeof binary === "string" ? [binary] : [...binary];
   if (rooms.length) args.push("--live");
   if (sink) {
     if (rooms.length>1 || pcm || typeof sink.write !== "function") throw Error("Listen needs one speaker, a callback and at most one room");

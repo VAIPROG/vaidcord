@@ -6,7 +6,7 @@ test("all generated methods preserve path segments, verb, body and query values"
   let call: unknown[];
   const rest = resources(async <T>(...args: unknown[]) => { call = args; return undefined as T; });
   const rows = await Promise.all(["routes", "go-extra", "typescript-extra"].map(async name =>
-    (await Bun.file(import.meta.dir + "/../tools/" + name + ".txt").text()).trim().split("\n")));
+    (await Bun.file(import.meta.dir + "/../tools/" + name + ".txt").text()).trim().split(/\r?\n/)));
   expect(Object.keys(rest)).toHaveLength(rows.flat().length);
   for (const row of rows.flat()) {
     const [name, verb, template, body, , ...fields] = row.split(" ");
