@@ -321,21 +321,59 @@ async fn pin(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn voice(mut ws: WebSocket, room: Room, channel: u64) {
+struct VoicePeer {
+    channel: u64,
+    rooms: Arc<Mutex<AudioRooms>>,
+    frames: Option<broadcast::Receiver<(u64, axum::body::Bytes)>>,
+}
+
+impl VoicePeer {
+    fn subscribe(rooms: Arc<Mutex<AudioRooms>>, channel: u64) -> Self {
+        let frames = rooms
+            .lock()
+            .unwrap()
+            .entry(channel)
+            .or_insert_with(|| broadcast::channel(32).0)
+            .subscribe();
+        Self {
+            channel,
+            rooms,
+            frames: Some(frames),
+        }
+    }
+}
+
+impl Drop for VoicePeer {
+    fn drop(&mut self) {
+        // Also runs if the HTTP upgrade fails or the socket task is cancelled.
+        let mut rooms = self.rooms.lock().unwrap();
+        drop(self.frames.take());
+        if rooms
+            .get(&self.channel)
+            .is_some_and(|tx| tx.receiver_count() == 0)
+        {
+            rooms.remove(&self.channel);
+        }
+    }
+}
+
+fn voice_upgrade(ws: WebSocketUpgrade, room: Room, channel: u64) -> axum::response::Response {
+    // Queue the first frame even if the peer sends before on_upgrade runs.
+    let peer = VoicePeer::subscribe(room.audio, channel);
+    ws.max_message_size(1920)
+        .max_frame_size(1920)
+        .on_upgrade(move |socket| voice(socket, peer))
+}
+
+async fn voice(mut ws: WebSocket, mut subscription: VoicePeer) {
     static PEER: AtomicU64 = AtomicU64::new(1);
     let peer = PEER.fetch_add(1, Ordering::Relaxed);
-    let mut frames = room
-        .audio
-        .lock()
-        .unwrap()
-        .entry(channel)
-        .or_insert_with(|| broadcast::channel(32).0)
-        .subscribe();
+    let frames = subscription.frames.as_mut().unwrap();
     loop {
         tokio::select! {
             incoming = ws.recv() => match incoming {
                 Some(Ok(Message::Binary(bytes))) if bytes.len() == 1920 => {
-                    if let Some(tx)=room.audio.lock().unwrap().get(&channel){let _=tx.send((peer,bytes));}
+                    if let Some(tx)=subscription.rooms.lock().unwrap().get(&subscription.channel){let _=tx.send((peer,bytes));}
                 }
                 Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
                 _ => break,
@@ -349,11 +387,6 @@ async fn voice(mut ws: WebSocket, room: Room, channel: u64) {
             }
         }
     }
-    drop(frames);
-    room.audio
-        .lock()
-        .unwrap()
-        .retain(|_, tx| tx.receiver_count() > 0);
 }
 
 #[tokio::main]
@@ -384,7 +417,7 @@ async fn main() {
         .route("/voice/{id}",get(|State(room):State<Room>,Path(id):Path<u64>,ws:WebSocketUpgrade|async move{
             let valid=room.messages.lock().unwrap().get(&id.to_string()).is_some_and(|c|c.info["type"]==2);
             if !valid{return Err(invalid())}
-            Ok(ws.max_message_size(1920).max_frame_size(1920).on_upgrade(move|socket|voice(socket,room,id)))
+            Ok(voice_upgrade(ws,room,id))
         }))
         .route("/api/v10/guilds/{id}",get(fixtures::guild).patch(fixtures::guild))
         .route("/api/v10/guilds/{id}/invites",get(fixtures::invites))
@@ -456,9 +489,7 @@ async fn main() {
             "/voice",
             get(
                 |State(room): State<Room>, ws: WebSocketUpgrade| async move {
-                    ws.max_message_size(1920)
-                        .max_frame_size(1920)
-                        .on_upgrade(move |socket| voice(socket, room,0))
+                    voice_upgrade(ws,room,0)
                 },
             ),
         )
@@ -483,4 +514,22 @@ async fn main() {
         .with_state(room);
     println!("MockCord http://127.0.0.1:18081");
     axum::serve(listener, app).await.unwrap();
+}
+
+#[test]
+fn voice_subscription_buffers_first_frame_and_releases_aborted_upgrades() {
+    let rooms = Arc::new(Mutex::new(AudioRooms::new()));
+    let mut first = VoicePeer::subscribe(rooms.clone(), 10);
+    let second = VoicePeer::subscribe(rooms.clone(), 10);
+    let other = VoicePeer::subscribe(rooms.clone(), 11);
+    rooms.lock().unwrap()[&10]
+        .send((7, axum::body::Bytes::from_static(b"first")))
+        .unwrap();
+    assert_eq!(first.frames.as_mut().unwrap().try_recv().unwrap().0, 7);
+    drop(second);
+    assert_eq!(rooms.lock().unwrap()[&10].receiver_count(), 1);
+    drop(first);
+    assert!(!rooms.lock().unwrap().contains_key(&10));
+    drop(other);
+    assert!(rooms.lock().unwrap().is_empty());
 }
