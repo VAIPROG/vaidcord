@@ -79,7 +79,7 @@ const gateway = new Gateway({ intents: ["guilds"], logger });
 ```
 
 The same option works with `client.gateway`, `client.shards`, `playRadio`
-and `listenRadio`. The published RC1 predates these examples. Use this checkout.
+and `listenRadio`. These examples require VaidCord 1.0.0 or later.
 
 ## Handle events in your application
 

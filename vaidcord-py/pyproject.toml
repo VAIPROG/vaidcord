@@ -1,6 +1,6 @@
 [project]
 name = "vaidcord"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "High-performance Discord framework inspired by Aiogram 3.x architecture"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -13,7 +13,7 @@ maintainers = [
 ]
 keywords = ["discord", "bot", "gateway", "fsm", "asyncio", "sdk"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Framework :: AsyncIO",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
