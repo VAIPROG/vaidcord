@@ -7,10 +7,16 @@ import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 from typing import Any, Literal, TextIO
 
+BANNER = """#   #   ###   #####  ####    ####   ###   ####   ####
+#   #  #   #    #    #   #  #      #   #  #   #  #   #
+#   #  #####    #    #   #  #      #   #  ####   #   #
+ # #   #   #    #    #   #  #      #   #  #  #   #   #
+  #    #   #  #####  ####    ####   ###   #   #  ####"""
 SUCCESS_LEVEL = 25
 _DEFAULT_BOT_ID: str | None = None
 
@@ -47,6 +53,7 @@ class LogEvent:
     level: str
     module: str
     message: str
+    trace: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -66,7 +73,11 @@ class LogConfig:
     prefix: str = "VAIDCORD"
     stream: TextIO = sys.stderr
     file: LogFileConfig | None = None
-    compact: bool = False
+    compact: bool = True
+    banner: bool = False
+    date_format: str = "DD/MM/YYYY"
+    user_module: str = "-"
+    request_id: str = "-"
     styles: dict[str, LogStyle] = field(default_factory=dict)
     sink: Callable[[LogEvent], None] | None = None
 
@@ -103,23 +114,56 @@ def _label(record: logging.LogRecord) -> str:
     return getattr(record, "vc_level", _LABELS.get(record.levelname, record.levelname))
 
 
+def _trace(record: logging.LogRecord) -> tuple[str, ...]:
+    """Keep the closest application and library locations, without locals or source text."""
+    if record.levelno < logging.ERROR:
+        return ()
+    locations: dict[str, str] = {}
+
+    def add(path: str, line: int, function: str) -> None:
+        if path.startswith("<"):
+            return
+        file = Path(path)
+        sdk = file.is_relative_to(Path(__file__).parent)
+        origin = "SDK" if sdk else "APP"
+        name = str(file.relative_to(Path(__file__).parent)) if sdk else file.name
+        locations[origin] = f"{origin} {name}:{line} {function}"
+
+    add(record.pathname, record.lineno, record.funcName or "?")
+    if record.exc_info:
+        tb = record.exc_info[2]
+        while tb:
+            code = tb.tb_frame.f_code
+            add(code.co_filename, tb.tb_lineno, code.co_name)
+            tb = tb.tb_next
+    return tuple(locations.values())
+
+
 class _Sink(logging.Handler):
     def __init__(self, callback: Callable[[LogEvent], None]) -> None:
         super().__init__()
         self.callback = callback
 
     def emit(self, record: logging.LogRecord) -> None:
-        self.callback(LogEvent(_label(record), record.name, _format_log_message(record)))
+        self.callback(LogEvent(_label(record), record.name, _format_log_message(record), _trace(record)))
+
+
+def _column(name: str) -> str:
+    return name.ljust(24) if len(name) <= 24 else "…" + name[-23:]
 
 
 class VaidcordFormatter(logging.Formatter):
     def __init__(self, *, use_color: bool, prefix: str,
-                 compact: bool = False, styles: dict[str, LogStyle] | None = None) -> None:
+                 compact: bool = False, date_format: str = "DD/MM/YYYY",
+                 user_module: str = "-", request_id: str = "-", styles: dict[str, LogStyle] | None = None) -> None:
         super().__init__()
         self._use_color = use_color
         self._prefix = prefix
         self._compact = compact
         self._styles = styles or {}
+        self._date = date_format
+        self._user_module = user_module
+        self._request_id = request_id
 
     def format(self, record: logging.LogRecord) -> str:
         level = _label(record) if self._compact else getattr(record, "vc_level", record.levelname)
@@ -128,7 +172,13 @@ class VaidcordFormatter(logging.Formatter):
         event_id = getattr(record, "event_id", "-")
         request_id = getattr(record, "request_id", "-")
         message = _format_log_message(record)
+        trace = "".join(f"\n    at {location}" for location in _trace(record))
+        level = level.ljust(8)
+        category = str(category).ljust(12)
 
+        bot_pad = " " * max(0, 20 - len(str(bot_id)))
+        event_pad = " " * max(0, 20 - len(str(event_id)))
+        request_pad = " " * max(0, 36 - len(str(request_id)))
         if self._use_color:
             style = self._styles.get(_label(record))
             ansi = _background_for_level(record.levelname)
@@ -141,11 +191,28 @@ class VaidcordFormatter(logging.Formatter):
             request_id = _paint(str(request_id), _FG_REQUEST)
 
         if self._compact:
-            return f"[{level}] [{record.name}] {message}"
+            now = datetime.fromtimestamp(record.created, UTC)
+            day = self._date.replace("YYYY", f"{now.year:04}").replace("MM", f"{now.month:02}").replace("DD", f"{now.day:02}")
+            duration = getattr(record, "duration_ms", None)
+            if isinstance(record.msg, dict):
+                duration = record.msg.get("duration_ms", duration)
+            processed = f"{duration:.3f} ms" if isinstance(duration, (int, float)) else "-"
+            timestamp = f"{day} {now:%H:%M:%S}:{int(record.msecs):03}"
+            user = getattr(record, "user_module", self._user_module)
+            lib = record.name
+            if lib != "vaidcord" and not lib.startswith("vaidcord."):
+                user, lib = lib, "-"
+            req = getattr(record, "request_id", "-")
+            if req == "-":
+                req = self._request_id
+            return (
+                f"{timestamp} :: [ {processed:>14} ] :: [ {level} ] :: [ {_column(user)} ] :: [ {_column(lib)} ]"
+                f" :: [ {message} ] :: [ {req} ]{trace}"
+            )
         return (
             f"{self._prefix} | [{level}] | [{category}] | "
-            f"Bot id=\"{bot_id}\" | Event id=\"{event_id}\" | "
-            f"Request id=\"{request_id}\" | {message}"
+            f"Bot id=\"{bot_id}\"{bot_pad} | Event id=\"{event_id}\"{event_pad} | "
+            f"Request id=\"{request_id}\"{request_pad} | {message}{trace}"
         )
 
 
@@ -224,8 +291,15 @@ def configure_logging(config: LogConfig | None = None) -> None:
         config.color and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
         and getattr(config.stream, "isatty", lambda: False)()
     )
-    formatter = VaidcordFormatter(use_color=use_color, prefix=config.prefix,
-                                  compact=config.compact, styles=config.styles)
+    def make_formatter(color: bool) -> VaidcordFormatter:
+        return VaidcordFormatter(
+            use_color=color, prefix=config.prefix, compact=config.compact, styles=config.styles,
+            date_format=config.date_format, user_module=config.user_module, request_id=config.request_id,
+        )
+
+    if config.banner and config.sink is None:
+        print(BANNER, file=config.stream)
+    formatter = make_formatter(use_color)
     context_filter = VaidcordContextFilter()
 
     stream_handler: logging.Handler = (
@@ -238,7 +312,7 @@ def configure_logging(config: LogConfig | None = None) -> None:
 
     if config.file:
         file_handler = _build_file_handler(
-            config.file, VaidcordFormatter(use_color=False, prefix=config.prefix, compact=config.compact),
+            config.file, make_formatter(False),
             context_filter,
         )
         file_handler._vaidcord_owned = True  # type: ignore[attr-defined]
@@ -248,6 +322,7 @@ def configure_logging(config: LogConfig | None = None) -> None:
 class Logger(logging.LoggerAdapter[logging.Logger]):
     def _tag(self, label: str, level: int, msg: object, *args: object, **kwargs: Any) -> None:
         extra = {**(self.extra or {}), **kwargs.pop("extra", {}), "vc_level": label}
+        kwargs["stacklevel"] = kwargs.get("stacklevel", 1) + 2
         self.logger.log(level, msg, *args, extra=extra, **kwargs)
 
     def success(self, msg: object, *args: object, **kwargs: Any) -> None:
@@ -274,9 +349,15 @@ def get_logger(
     *,
     category: str | None = None,
     bot_id: str | int | None = None,
+    user_module: str | None = None,
+    request_id: str | None = None,
 ) -> Logger:
     """Return a logger adapter with optional category/bot id fields."""
     extra: dict[str, str] = {}
+    if user_module is not None:
+        extra["user_module"] = user_module
+    if request_id is not None:
+        extra["request_id"] = request_id
     if category is not None:
         extra["category"] = category
     if bot_id is not None:
@@ -433,7 +514,7 @@ def _background_for_level(level: str) -> str:
 
 
 def _badge(value: str, style: str) -> str:
-    return f"{style}{_BOLD} {value} {_RESET}"
+    return f"{style}{_BOLD}{value}{_RESET}"
 
 
 def _paint(value: str, color: str) -> str:

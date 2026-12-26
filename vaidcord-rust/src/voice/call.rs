@@ -144,7 +144,7 @@ impl GatewayConnection {
         if let Some(log) = &self.logger {
             match &result {
                 Ok(_) => log.success("Voice connected"),
-                Err(_) => log.failed("Voice join failed"),
+                Err(_) => log.sdk_failed("Voice join failed"),
             }
         }
         result

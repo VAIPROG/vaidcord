@@ -55,7 +55,7 @@ export class Gateway {
     if (shard && (shard.length !== 2 || !shard.every(Number.isSafeInteger) || shard[0] < 0 || shard[0] >= shard[1]))
       throw new RangeError("Invalid shard");
     if (mode !== "MOCK" && (mode !== "PROD" || !token?.trim())) throw new Error("Expected MOCK or PROD with a token");
-    this.#options = { logger: options.logger, intents, shard, queue: options.queue, onError: options.onError };
+    this.#options = { logger: options.logger?.withLibrary("vaidcord.gateway"), intents, shard, queue: options.queue, onError: options.onError };
     this.#base = mode === "MOCK" ? local : discord;
     const id = options.localBotId;
     if (id !== undefined && !/^[1-9][0-9]{0,19}$/.test(id)) throw new TypeError("Invalid local bot ID");

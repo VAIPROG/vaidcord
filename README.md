@@ -17,7 +17,7 @@ Build Discord bots in **Python**, **Rust**, **Go** or **TypeScript on Bun**.
 Run them against MockCord to inspect events, switch users and test reconnects
 before you give a bot access to your server.
 
-**1.0.0 RC1** · [Release notes](https://github.com/VAIPROG/vaidcord/releases) · [Match SDK methods](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md) · [Format a checklist](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md#format-a-checklist)
+**1.0.0** · [Release notes](https://github.com/VAIPROG/vaidcord/releases) · [Match SDK methods](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md) · [Format a checklist](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md#format-a-checklist)
 
 ## Choose an SDK
 
@@ -26,7 +26,7 @@ before you give a bot access to your server.
 | [Python](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/README.md) | [Commands, FSM and audio](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/examples) | Gateway, playback, recording and DAVE |
 | [Rust](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/README.md) | [Routers, events and calls](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-rust/examples) | Gateway and full-duplex DAVE with the voice feature |
 | [Go](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-go/README.md) | [Modules and transport](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-go/examples) | Gateway, optional RTP helpers and DAVE playback and listening via the Rust worker. |
-| [TypeScript](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/README.md) · `bun add vaidcord@1.0.0-rc.1` | [Bun 1.4.4+ examples](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-ts/examples) | REST, JSON Gateway v10, MockCord and DAVE playback and listening via the Rust worker. |
+| [TypeScript](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/README.md) · `bun add vaidcord@1.0.0` | [Bun 1.4.4+ examples](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-ts/examples) | REST, JSON Gateway v10, MockCord and DAVE playback and listening via the Rust worker. |
 
 ## Try a button without a Discord token
 
@@ -51,6 +51,7 @@ Open [MockCord](http://127.0.0.1:18081), then run one example in another termina
 
 ## Documentation
 
+- [Grafana dashboard](https://github.com/VAIPROG/vaidcord/tree/main/docs/grafana) shows Discord REST traffic by status, retries and p10–p99 latency in Python, Rust, Go and TypeScript.
 - [Logging](https://github.com/VAIPROG/vaidcord/blob/main/docs/logging.md) covers terminal colors, log levels and custom handlers for all four SDKs.
 - [First run and troubleshooting](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md) walks through a button interaction in all four SDKs.
 - [SDK cookbook](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md) compares method names across languages.

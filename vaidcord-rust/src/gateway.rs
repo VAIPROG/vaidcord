@@ -436,7 +436,7 @@ impl GatewayClient {
     }
 
     pub fn with_logger(mut self, logger: crate::Logger) -> Self {
-        self.logger = Some(logger);
+        self.logger = Some(logger.with_library("vaidcord.gateway"));
         self
     }
 
@@ -456,7 +456,7 @@ impl GatewayClient {
         tokio::spawn(runner.run());
         Ok(GatewayConnection {
             #[cfg(feature = "voice")]
-            logger: self.logger.clone(),
+            logger: self.logger.clone().map(|log| log.with_library("vaidcord.voice")),
             #[cfg(feature = "voice")]
             pending: Default::default(),
             events: events_rx,
@@ -531,7 +531,7 @@ impl GatewayRunner {
                 Ok(ConnectionEnd::Shutdown) => return,
                 Ok(ConnectionEnd::Fatal) => {
                     if let Some(log) = &self.logger {
-                        log.failed("Gateway rejected session");
+                        log.sdk_failed("Gateway rejected session");
                     }
                     return;
                 }

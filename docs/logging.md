@@ -6,10 +6,21 @@ A bot can lose its WebSocket and resume without losing a Discord session.
 Watch the module and the level to tell a retry from a failed login.
 
 ```text
-[SUCCESS] [gateway] READY
-[RETRYING] [gateway] Gateway reconnect
-[SUCCESS] [gateway] RESUMED
+27/12/2026 14:08:02:007 :: [      12.500 ms ] :: [ SUCCESS  ] :: [ radio                    ] :: [ vaidcord.voice           ] :: [ Connected ] :: [ abc ]
 ```
+
+The UTC timestamp ends in milliseconds. Set the date pattern with DD, MM and YYYY.
+A dash marks missing context, including an unknown duration. The banner is off by
+default. Enable it once on your startup logger. Attach measured elapsed time to
+the individual log call. Python HTTP events already carry attempt durations when available.
+[Grafana](grafana/README.md) measures the full REST operation independently of logs.
+
+| SDK | Startup options | Per-operation context |
+|---|---|---|
+| Python | `LogConfig(banner=True, date_format="MM/DD/YYYY", user_module="radio")` | `get_logger("vaidcord.voice", request_id="abc").info({"message": "Connected", "duration_ms": 12.5})` |
+| Rust | `Logger::new("radio").with_banner(true).with_date_format("DD.MM.YYYY")` | `log.clone().with_library("vaidcord.voice").with_request_id("abc").with_duration(elapsed).info("Connected")` |
+| Go | `vc.NewLogger("radio", vc.LogConfig{Banner: true, DateFormat: "DD.MM.YYYY", Library: "vaidcord.voice"})` | `log.WithRequestID("abc").WithDuration(time.Since(start)).Info("Connected")` |
+| Bun | `new Logger("radio", { banner: true, dateFormat: "DD.MM.YYYY", library: "vaidcord.voice" })` | `log.withRequestId("abc").withDuration(performance.now() - start).info("Connected")` |
 
 The examples below use the same palette. Index 15 is white and 196 is bright red
 in the xterm 256-color palette. Each style takes the foreground first.
@@ -31,7 +42,7 @@ log.success("Connected")
 log.err("Microphone unavailable")
 ```
 
-Use the `vaidcord.` prefix to inherit SDK handlers. Leave out `compact=True`
+Use the `vaidcord.` prefix to inherit SDK handlers. Set `compact=False`
 to retain bot, event and request IDs. Standard `warning`, `error` and `critical`
 map to WARN, ERR and CRASH in compact output. Set `file=LogFileConfig()`
 to keep a separate plain log. Configure once at startup.
@@ -79,7 +90,7 @@ const gateway = new Gateway({ intents: ["guilds"], logger });
 ```
 
 The same option works with `client.gateway`, `client.shards`, `playRadio`
-and `listenRadio`. The published RC1 predates these examples. Use this checkout.
+and `listenRadio`. These examples require VaidCord 1.0.0 or later.
 
 ## Handle events in your application
 
@@ -109,3 +120,32 @@ Go and Rust sinks may run concurrently. Never include credentials in messages.
 Use an event handler for bot behavior. A log sink only observes diagnostics.
 The Debian test script prints its own checklist. CLI examples and native radio
 workers also print status lines independently of SDK log settings.
+
+## Locate an error
+
+Compact output uses eight positions for the level and 24 for the module.
+Long names keep their last 23 characters after an ellipsis. Sinks receive the full module.
+ANSI badges use the same spacing as plain output.
+
+```text
+27/12/2026 14:09:00:101 :: [              - ] :: [ FAILED   ] :: [ radio                    ] :: [ vaidcord.voice           ] :: [ Could not join ] :: [ abc ]
+    at APP commands.py:42 join
+    at SDK voice/connection.py:213 connect
+```
+
+ERR, FAILED and CRASH include available locations. APP means outside VaidCord
+and can include third-party code. SDK marks library code. No arguments, source
+lines or locals are copied into these locations. A new task may have no caller
+from the application on its stack.
+
+- **Python** uses the logging call site. Inside an exception handler use
+  `log.exception("Could not join")` or `log.failed("Could not join", exc_info=True)`
+  to include the exception traceback locations.
+- **Bun** accepts the original Error as a second argument, for example
+  `logger.failed("Could not join", error)`. Without it the logger uses the current stack.
+- **Go** inspects the current goroutine at the log call. It cannot reconstruct
+  the creation site of a returned error.
+- **Rust** tracks the calling file and line. For internal failures it also marks
+  the logger creation site separately. This is configuration context, not an exception stack.
+
+Callbacks expose these details as `trace` (`Trace` in Go). A trace can be empty.

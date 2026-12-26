@@ -12,6 +12,7 @@ import aiohttp
 from aiohttp import ClientSession
 
 from vaidcord.http import HTTPClient, HTTPConfig
+from vaidcord.metrics import RestMetrics
 from vaidcord.resources_gen import TypedResources
 from vaidcord.routes_gen import GeneratedRoutes, encode_code
 from vaidcord.types.resources import AttachmentFile, Entitlement
@@ -20,6 +21,12 @@ from vaidcord.webhooks import WebhookClient, segment, snowflake
 
 class APIClient(GeneratedRoutes):
     """Discord REST API facade with endpoint helpers on top of HTTPClient."""
+
+    def enable_metrics(self) -> RestMetrics:
+        """Collect REST counters and durations on this client."""
+        if self._http.metrics is None:
+            self._http.metrics = RestMetrics()
+        return self._http.metrics
 
     def __init__(
         self,

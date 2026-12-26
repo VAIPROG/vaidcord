@@ -88,8 +88,8 @@ func TestClientRetriesAfter429(t *testing.T) {
 		}
 		return jsonResponse(http.StatusOK, `{"id":"42","username":"vaidcord"}`, nil), nil
 	})}
-	client := NewClient(Config{Token: "token"}, httpClient)
-
+	metrics := &RestMetrics{}
+	client := NewClient(Config{Token: "token"}, httpClient).WithMetrics(metrics)
 	started := time.Now()
 	user, err := client.GetCurrentUser(context.Background())
 	if err != nil {
@@ -100,6 +100,11 @@ func TestClientRetriesAfter429(t *testing.T) {
 	}
 	if got := atomic.LoadInt32(&calls); got != 2 {
 		t.Fatalf("expected 2 requests, got %d", got)
+	}
+	for _, part := range []string{`status="429"} 1`, `status="200"} 1`, `retries_total{sdk="go"} 1`, `_count{sdk="go"} 1`} {
+		if !strings.Contains(metrics.Prometheus(), part) {
+			t.Fatal(metrics.Prometheus())
+		}
 	}
 	if elapsed := time.Since(started); elapsed < 20*time.Millisecond {
 		t.Fatalf("429 retry did not honour retry_after: %v", elapsed)

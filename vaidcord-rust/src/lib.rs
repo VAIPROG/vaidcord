@@ -30,6 +30,8 @@ pub mod filters;
 pub mod formatter;
 pub mod gateway;
 pub mod logging;
+pub mod metrics;
+pub use metrics::RestMetrics;
 pub use logging::{LogEvent, LogLevel, Logger};
 pub mod http;
 pub mod middleware;

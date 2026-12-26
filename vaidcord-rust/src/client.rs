@@ -37,15 +37,22 @@ pub struct RequestParts {
 pub struct Client {
     config: Config,
     http: Result<reqwest::Client, &'static str>,
+    metrics: Option<Arc<crate::RestMetrics>>,
     rate_limiter: Arc<RateLimiter>,
 }
 
 impl Client {
+    pub fn with_metrics(mut self, metrics: Arc<crate::RestMetrics>) -> Self {
+        self.metrics = Some(metrics);
+        self
+    }
+
     pub fn new(config: Config) -> Self {
         let http = build_http_client(&config);
         Self {
             config,
             http,
+            metrics: None,
             rate_limiter: Arc::new(RateLimiter::new()),
         }
     }
@@ -56,6 +63,7 @@ impl Client {
         Self {
             config,
             http: Ok(http),
+            metrics: None,
             rate_limiter: Arc::new(RateLimiter::new()),
         }
     }
@@ -191,6 +199,8 @@ impl Client {
     where
         F: Fn(reqwest::RequestBuilder) -> reqwest::RequestBuilder,
     {
+        let metrics = self.metrics.as_deref();
+        let _timer = metrics.map(crate::RestMetrics::start);
         let bucket_key = route_bucket_key(method.as_str(), path);
         let mut backoff = Duration::from_millis(500);
         let mut last_error: Option<Error> = None;
@@ -200,7 +210,14 @@ impl Client {
 
             let request = build(self.request_builder(method.clone(), path, bearer)?);
 
-            let response = match request.send().await {
+            let sent = request.send().await;
+            if let Some(m) = metrics {
+                m.attempt(
+                    sent.as_ref().map_or(0, |r| r.status().as_u16()),
+                    attempt > 0,
+                );
+            }
+            let response = match sent {
                 Ok(response) => response,
                 Err(error) => {
                     last_error = Some(Error::Http(error.without_url()));
@@ -481,8 +498,11 @@ impl Client {
         emoji: &str,
     ) -> Result<(), Error> {
         let emoji = encode_path_segment(emoji);
-        let path = format!("/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me?burst=true");
-        self.request_empty::<Value>(reqwest::Method::PUT, &path, None).await
+        let path = format!(
+            "/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me?burst=true"
+        );
+        self.request_empty::<Value>(reqwest::Method::PUT, &path, None)
+            .await
     }
 
     /// `DELETE /channels/{c}/messages/{m}/reactions/{emoji}/@me`
