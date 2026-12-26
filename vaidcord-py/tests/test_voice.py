@@ -588,6 +588,7 @@ async def test_verbose_decoder_does_not_block_on_stderr(monkeypatch):
     spawn = asyncio.create_subprocess_exec
 
     async def noisy_decoder(*args, **kwargs):
+        assert "-nostdin" in args
         return await spawn(
             sys.executable, "-c",
             "import sys; sys.stderr.write('x' * 1000000 + 'bad input'); sys.exit(1)",
@@ -643,3 +644,16 @@ async def test_udp_close_wakes_waiter():
     with pytest.raises(ConnectionError, match="closed"):
         await asyncio.wait_for(pending, 1)
     await client.close()
+
+
+@pytest.mark.asyncio
+async def test_ffmpeg_source_disables_terminal_input(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from vaidcord.voice import FFmpegPCMAudio
+
+    monkeypatch.setattr("shutil.which", lambda exe: exe)
+    spawn = AsyncMock()
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    await FFmpegPCMAudio("music.wav")._spawn()
+    assert "-nostdin" in spawn.await_args.args
