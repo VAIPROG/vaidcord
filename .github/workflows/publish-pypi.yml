@@ -151,11 +151,6 @@ jobs:
       - name: Generate release card
         working-directory: .
         run: |
-          REF='${{ steps.ref.outputs.ref }}'
-          PREV=$(git describe --tags --abbrev=0 "${REF}^" 2>/dev/null || echo "")
-          RANGE="$REF"
-          [ -n "$PREV" ] && RANGE="${PREV}..${REF}"
-          COMMITS=$(git log --no-merges --oneline "$RANGE" -- vaidcord-py | wc -l | tr -d ' ')
           ARGS=()
           if [ -f vaidcord-py/.release-highlights ]; then
             while IFS= read -r line && [ "${#ARGS[@]}" -lt 8 ]; do
@@ -166,9 +161,9 @@ jobs:
             --package vaidcord --version "${{ steps.meta.outputs.version }}" \
             --language Python --tag "${{ steps.meta.outputs.tag }}" \
             --stat "${{ needs.test.outputs.passed }}=tests passing" \
-            --stat "${COMMITS}=commits in release" \
-            --stat "3=cipher modes" \
-            --stat "v10=API coverage" \
+            --stat "3.12+=Python" \
+            --stat "voice=Optional extra" \
+            --stat "v10=Discord API" \
             "${ARGS[@]}" \
             --out release-card.svg
 
@@ -200,7 +195,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          FLAGS=()
+          FLAGS=(--latest=false)
           [ "${{ steps.meta.outputs.prerelease }}" = "true" ] && FLAGS+=(--prerelease)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "VAIDCORD-PY ${{ steps.meta.outputs.version }}" --notes-file release-notes.md "${FLAGS[@]}"

@@ -36,6 +36,7 @@
   },
   "files": [
     "index.ts",
+    "metadata.ts",
     "logging.ts",
     "metrics.ts",
     "conversation.ts",

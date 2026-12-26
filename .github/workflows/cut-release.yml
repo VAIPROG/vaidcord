@@ -49,3 +49,17 @@ jobs:
             echo "dispatching ${workflow} with tag=${tag}"
             gh workflow run "$workflow" --ref main -f tag="$tag" --repo "$GITHUB_REPOSITORY"
           done < .release-cut
+
+  general:
+    needs: dispatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Publish General Release after all four SDK releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/general-release.sh

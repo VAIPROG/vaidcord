@@ -62,3 +62,21 @@ test("unsupported REST proxy cannot become a direct request", async () => {
     expect(() => new Client("PROD", "local", "1", {proxyUrl})).toThrow("unsupported REST proxy");
   }
 });
+
+test("REST sends the installed package version", async () => {
+  const { Client, USER_AGENT } = await import("./index");
+  const manifest = await Bun.file(import.meta.dir + "/package.json").json();
+  const original = globalThis.fetch;
+  let header = "";
+  try {
+    globalThis.fetch = Object.assign(async (_url: unknown, init?: RequestInit) => {
+      header = new Headers(init?.headers).get("User-Agent") ?? "";
+      return Response.json({id: "1"});
+    }, original);
+    await new Client().rest.getCurrentUser();
+  } finally {
+    globalThis.fetch = original;
+  }
+  expect(header).toBe(USER_AGENT);
+  expect(header).toEndWith("vaidcord-ts/" + manifest.version);
+});

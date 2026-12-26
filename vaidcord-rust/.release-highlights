@@ -1,4 +1,3 @@
-Filter bot messages and channels with MessageGuard
-Collect answers, rewind forms and finish conversations
-Test replies and incoming webhooks in MockCord
-Select Gateway intents by name and manage invite targets
+Gateway and voice handshakes report the crate version
+HTTP CONNECT preserves the same SDK identity
+Find API docs and categories on crates.io

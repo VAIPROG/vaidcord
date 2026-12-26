@@ -1,3 +1,5 @@
+import { USER_AGENT } from "./metadata";
+export { USER_AGENT, VERSION } from "./metadata";
 export { listenRadio, playRadio, type RadioOptions } from "./radio";
 import { IdentifyQueue, ShardGroup, type SessionStartLimit } from "./shards";
 import { Router } from "./router";
@@ -211,7 +213,7 @@ export class Client {
 
   async #send<T>(path: string, method: string, body?: object, bearer?: string, png = false, event?: string, metrics?: RestMetrics): Promise<T> {
     const csv = method === "GET" && path.startsWith("/invites/") && path.endsWith("/target-users");
-    const headers = new Headers({ Accept: png ? "image/png" : csv ? "text/csv" : "application/json" });
+    const headers = new Headers({ "User-Agent": USER_AGENT, Accept: png ? "image/png" : csv ? "text/csv" : "application/json" });
     if (!/^\/webhooks\/[^/]+\//.test(path)) headers.set("Authorization", bearer === undefined ? "Bot " + this.#token : "Bearer " + bearer);
     if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
     if (event !== undefined) headers.set("X-GitHub-Event", event);

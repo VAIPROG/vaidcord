@@ -101,11 +101,6 @@ jobs:
 
       - name: Generate release card
         run: |
-          REF='${{ steps.ref.outputs.ref }}'
-          PREV=$(git tag --list 'vaidcord-go/v*' --sort=-creatordate --merged "${REF}^" 2>/dev/null | grep -v "^${{ steps.meta.outputs.tag }}$" | head -1 || echo "")
-          RANGE="$REF"
-          [ -n "$PREV" ] && RANGE="${PREV}..${REF}"
-          COMMITS=$(git log --no-merges --oneline "$RANGE" -- vaidcord-go | wc -l | tr -d ' ')
           ARGS=()
           if [ -f vaidcord-go/.release-highlights ]; then
             while IFS= read -r line && [ "${#ARGS[@]}" -lt 8 ]; do
@@ -116,9 +111,9 @@ jobs:
             --package vaidcord-go --version "${{ steps.meta.outputs.version }}" \
             --language Go --tag "${{ steps.meta.outputs.tag }}" \
             --stat "${{ needs.test.outputs.passed }}=tests passing" \
-            --stat "${COMMITS}=commits in release" \
-            --stat "3=cipher modes" \
-            --stat "race=detector clean" \
+            --stat "1.26.12+=Go toolchain" \
+            --stat "voice=Build tag" \
+            --stat "v10=Discord API" \
             "${ARGS[@]}" \
             --out release-card.svg
 
@@ -147,7 +142,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          flags=()
+          flags=(--latest=false)
           if [[ "${{ steps.meta.outputs.version }}" == *-* ]]; then flags+=(--prerelease); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" "${flags[@]}" --title "VAIDCORD-GO ${{ steps.meta.outputs.version }}" --notes-file release-notes.md

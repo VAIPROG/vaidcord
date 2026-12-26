@@ -24,7 +24,7 @@ func TestClientGetCurrentUser(t *testing.T) {
 		if got := r.Header.Get("Authorization"); got != "Bot token" {
 			t.Fatalf("unexpected authorization header: %s", got)
 		}
-		if got := r.Header.Get("User-Agent"); got != UserAgent {
+		if got := r.Header.Get("User-Agent"); got != UserAgent || !strings.HasSuffix(got, "vaidcord-go/"+Version) {
 			t.Fatalf("unexpected user-agent header: %s", got)
 		}
 		return &http.Response{

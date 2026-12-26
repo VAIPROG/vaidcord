@@ -1,3 +1,4 @@
+import { USER_AGENT } from "./metadata";
 import type { Logger } from "./logging";
 import type { IdentifyQueue } from "./shards";
 import type { Router } from "./router";
@@ -141,7 +142,7 @@ export class Gateway {
     url.search = "v=10&encoding=json";
     return new Promise((resolve, reject) => {
       const pending = new AbortController();
-      const ws = this.#socket = new WebSocket(url.href);
+      const ws = this.#socket = new WebSocket(url.href, { headers: { "User-Agent": USER_AGENT } });
       let heartbeat: ReturnType<typeof setTimeout> | undefined;
       let waiting = false, finished = false;
       let deadline = setTimeout(() => finish(4000), 30000);
