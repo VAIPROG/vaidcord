@@ -35,6 +35,7 @@ async function streamRadio({logger, binary = "vaidcord-radio", token = "", targe
     args.push("--listen");
   }
   if (pcm) args.push("--pcm");
+  logger = logger?.withLibrary("vaidcord.radio");
   logger?.debug("Starting voice worker");
   const child = Bun.spawn(args, {
     env: {...process.env, VAIDCORD_LISTEN_USER_ID: sink?.speaker ?? "", DISCORD_BOT_TOKEN: token, VAIDCORD_VOICE_TARGETS: rooms.join(",")},

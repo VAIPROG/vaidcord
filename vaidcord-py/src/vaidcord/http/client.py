@@ -31,6 +31,7 @@ import aiohttp
 from aiohttp import ClientSession
 
 from vaidcord.errors import create_discord_error
+from vaidcord.metrics import RestMetrics
 
 from .config import HTTPConfig, HTTPResponseData, RateLimitInfo
 from .logging import (
@@ -55,6 +56,7 @@ class HTTPClient:
         session_closer: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.config = config
+        self.metrics: RestMetrics | None = None
         self._transport = TransportSession(
             config,
             session_provider=session_provider,
@@ -89,6 +91,16 @@ class HTTPClient:
         return cast(bytes, await self._response("GET", endpoint, binary=True, **kwargs))
 
     async def _response(self, method: str, endpoint: str, *, binary: bool = False, **kwargs: Any) -> Any:
+        metrics = self.metrics
+        if metrics is None:
+            return await self._send(method, endpoint, binary=binary, **kwargs)
+        start = time.perf_counter()
+        try:
+            return await self._send(method, endpoint, binary=binary, **kwargs)
+        finally:
+            metrics.observe(time.perf_counter() - start)
+
+    async def _send(self, method: str, endpoint: str, *, binary: bool, **kwargs: Any) -> Any:
         await self._rate_limits.wait_for_global()
 
         request_id = str(uuid.uuid4())
@@ -276,6 +288,7 @@ class HTTPClient:
         has_params = kwargs.get("params") is not None
 
         for attempt in range(self._retry.max_retries):
+            received = False
             started = time.perf_counter()
             self._logger.emit(
                 "http.request.start",
@@ -311,6 +324,9 @@ class HTTPClient:
                     proxy_auth=proxy_auth,
                     **kwargs,
                 ) as response:
+                    received = True
+                    if self.metrics is not None:
+                        self.metrics.attempt(response.status, attempt > 0)
                     await self._check_rate_limit(route, response, request_id)
 
                     if response.status >= 500 and self._retry.should_retry(
@@ -350,6 +366,8 @@ class HTTPClient:
                     )
 
             except (TimeoutError, aiohttp.ClientError) as e:
+                if not received and self.metrics is not None:
+                    self.metrics.attempt(0, attempt > 0)
                 last_exception = e
                 duration_ms = round((time.perf_counter() - started) * 1000, 2)
                 if self._retry.should_retry(attempt=attempt + 1):

@@ -66,12 +66,13 @@ func (r Radio) stream(ctx context.Context, pcm io.Reader, userID string, dst io.
 	}
 	cmd.Stderr = r.Log
 	cmd.Env = append(os.Environ(), "VAIDCORD_LISTEN_USER_ID="+userID, "DISCORD_BOT_TOKEN="+r.Token, "VAIDCORD_VOICE_TARGETS="+strings.Join(rooms, ","))
-	r.Logger.Debug("Starting voice worker")
+	logger := r.Logger.withLibrary("vaidcord.radio")
+	logger.Debug("Starting voice worker")
 	err := cmd.Run()
 	if err != nil {
-		r.Logger.Failed("Voice worker failed")
+		logger.Failed("Voice worker failed")
 	} else {
-		r.Logger.Success("Voice worker finished")
+		logger.Success("Voice worker finished")
 	}
 	return err
 }

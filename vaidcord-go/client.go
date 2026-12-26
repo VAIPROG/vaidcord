@@ -18,6 +18,7 @@ import (
 // with exponential backoff on 5xx/network failures. All methods accept a
 // context and honour its cancellation.
 type Client struct {
+	metrics    *RestMetrics
 	config     Config
 	http       *http.Client
 	limiter    *rateLimiter
@@ -116,6 +117,10 @@ func (c *Client) DoJSON(ctx context.Context, method string, path string, body an
 }
 
 func (c *Client) requestData(ctx context.Context, method string, path string, body any, out any, bearer string) error {
+	if c.metrics != nil {
+		start := time.Now()
+		defer func() { c.metrics.observe(time.Since(start)) }()
+	}
 	if c.proxyError != nil {
 		return c.proxyError
 	}
@@ -169,6 +174,13 @@ func (c *Client) requestData(ctx context.Context, method string, path string, bo
 		}
 
 		resp, err := c.http.Do(req)
+		if c.metrics != nil {
+			status := 0
+			if resp != nil {
+				status = resp.StatusCode
+			}
+			c.metrics.attempt(status, attempt > 0)
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()

@@ -24,11 +24,22 @@ func TestLogLevels(t *testing.T) {
 	if !strings.Contains(got[4].Trace, "APP logging_test.go:") {
 		t.Fatal(got[4])
 	}
-	if l.Format(LogErr, "test", false) != "[ERR     ] [voice                   ] test" || !strings.Contains(l.Format(LogErr, "test", true), "38;5;15;48;5;196mERR     \x1b[0m") {
+	if !strings.Contains(l.Format(LogErr, "test", false), "[ ERR      ] :: [ voice                    ]") || !strings.Contains(l.Format(LogErr, "test", true), "38;5;15;48;5;196mERR     \x1b[0m") {
 		t.Fatal("style")
 	}
 	if !strings.Contains(l.Format(LogInfo, "test", true), "48;5;24m") {
 		t.Fatal("default")
 	}
 	NewLogger("test", LogConfig{NoColor: true}).Info("plain")
+}
+
+func TestLogColumns(t *testing.T) {
+	l := NewLogger("bot", LogConfig{DateFormat: "MM.DD.YYYY"}).withLibrary("vaidcord.gateway")
+	line := l.WithRequestID("abc").Format(LogInfo, "ok", false)
+	if line[2] != '.' || line[5] != '.' || line[19] != ':' || !strings.Contains(line, "[ vaidcord.gateway ") || !strings.HasSuffix(line, "[ ok ] :: [ abc ]") {
+		t.Fatal(line)
+	}
+	if !strings.HasSuffix(l.Format(LogInfo, "ok", false), "[ - ]") {
+		t.Fatal("request leaked")
+	}
 }

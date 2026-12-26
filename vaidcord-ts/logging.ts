@@ -1,8 +1,18 @@
+export const BANNER = `#   #   ###   #####  ####    ####   ###   ####   ####
+#   #  #   #    #    #   #  #      #   #  #   #  #   #
+#   #  #####    #    #   #  #      #   #  ####   #   #
+ # #   #   #    #    #   #  #      #   #  #  #   #   #
+  #    #   #  #####  ####    ####   ###   #   #  ####`;
 const ranks = { DEBUG: 10, INFO: 20, SUCCESS: 25, RETRYING: 30, WARN: 30, ERR: 40, FAILED: 40, CRASH: 50 };
 export type LogLevel = keyof typeof ranks;
 export type LogStyle = { fg: number; bg: number };
 export type LogEvent = { level: LogLevel; module: string; message: string; trace?: string[] };
 export interface LogConfig {
+  banner?: boolean;
+  dateFormat?: string;
+  library?: string;
+  requestId?: string;
+  durationMs?: number;
   level?: LogLevel;
   color?: boolean;
   styles?: Partial<Record<LogLevel, LogStyle>>;
@@ -34,6 +44,19 @@ export class Logger {
       if (![fg, bg].every(n => Number.isInteger(n) && n >= 0 && n <= 255))
         throw new RangeError("ANSI palette index must be 0..255");
     }
+    if (config.banner && !config.sink) process.stderr.write(BANNER + "\n");
+  }
+
+  withDuration(durationMs: number) {
+    return new Logger(this.module, { ...this.config, durationMs, banner: false });
+  }
+
+  withRequestId(requestId: string) {
+    return new Logger(this.module, { ...this.config, requestId, banner: false });
+  }
+
+  withLibrary(library: string) {
+    return new Logger(this.module, { ...this.config, library, banner: false });
   }
 
   log(level: LogLevel, message: string, error?: Error) {
@@ -49,9 +72,16 @@ export class Logger {
   format(level: LogLevel, message: string, color = false) {
     const { fg, bg } = this.#styles?.[level] ?? { fg: 15, bg: backgrounds[level] };
     const badge = color ? `\x1b[1;38;5;${fg};48;5;${bg}m${level.padEnd(8)}\x1b[0m` : level.padEnd(8);
-    const chars = Array.from(this.module);
-    const module = chars.length > 24 ? "…" + chars.slice(-23).join("") : this.module + " ".repeat(24 - chars.length);
-    return `[${badge}] [${module}] ${message}`;
+    const iso = new Date().toISOString();
+    const date = (this.config.dateFormat ?? "DD/MM/YYYY")
+      .replaceAll("YYYY", iso.slice(0, 4)).replaceAll("MM", iso.slice(5, 7)).replaceAll("DD", iso.slice(8, 10));
+    const column = (name: string) => {
+      const chars = Array.from(name);
+      return chars.length > 24 ? "…" + chars.slice(-23).join("") : name + " ".repeat(24 - chars.length);
+    };
+    const duration = this.config.durationMs;
+    const processed = duration === undefined ? "-" : duration.toFixed(3) + " ms";
+    return `${date} ${iso.slice(11, 23).replace(".", ":")} :: [ ${processed.padStart(14)} ] :: [ ${badge} ] :: [ ${column(this.module)} ] :: [ ${column(this.config.library ?? "-")} ] :: [ ${message} ] :: [ ${this.config.requestId ?? "-"} ]`;
   }
 
   debug(message: string) { this.log("DEBUG", message); }

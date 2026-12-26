@@ -97,6 +97,13 @@ export interface IndexPending {
 }
 
 export class Client {
+  #metrics?: RestMetrics;
+
+  withMetrics(metrics: RestMetrics) {
+    this.#metrics = metrics;
+    return this;
+  }
+
   createForum(guild: string, name: string, tags: readonly string[] = [], gallery = false) {
     if (tags.length > 20 || tags.some(tag => !tag.trim() || [...tag].length > 20))
       throw new RangeError("Expected at most 20 tags of 1–20 characters");
@@ -193,6 +200,16 @@ export class Client {
   }
 
   async #request<T>(path: string, method: string, body?: object, bearer?: string, png = false, event?: string): Promise<T> {
+    const metrics = this.#metrics;
+    const start = metrics && performance.now();
+    try {
+      return await this.#send<T>(path, method, body, bearer, png, event, metrics);
+    } finally {
+      if (metrics && start !== undefined) metrics.observe((performance.now() - start) / 1000);
+    }
+  }
+
+  async #send<T>(path: string, method: string, body?: object, bearer?: string, png = false, event?: string, metrics?: RestMetrics): Promise<T> {
     const csv = method === "GET" && path.startsWith("/invites/") && path.endsWith("/target-users");
     const headers = new Headers({ Accept: png ? "image/png" : csv ? "text/csv" : "application/json" });
     if (!/^\/webhooks\/[^/]+\//.test(path)) headers.set("Authorization", bearer === undefined ? "Bot " + this.#token : "Bearer " + bearer);
@@ -205,6 +222,7 @@ export class Client {
       this.#socks = transport.socksTransport(new URL(this.#proxy));
     }
     const send = this.#socks ?? fetch;
+    let attempts = 0;
     const res = await withRateLimitRetry(() => send(this.#base + path, {
       ...(this.#proxy && !this.#socks ? {proxy: this.#proxy} : {}),
       method,
@@ -212,6 +230,12 @@ export class Client {
       body: body instanceof FormData ? body : JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(10000),
+    }).then(response => {
+      metrics?.attempt(response.status, attempts++ > 0);
+      return response;
+    }, error => {
+      metrics?.attempt(0, attempts++ > 0);
+      throw error;
     }), method);
     if (!res.ok) throw new Error("Message request failed with status " + res.status);
     if (csv) return await res.text() as T;
@@ -644,3 +668,5 @@ export function numbered(...items: string[]): string {
   return items.map((item, i) => (i + 1) + ". " + item).join("\n");
 }
 export * from "./logging";
+export * from "./metrics";
+import type { RestMetrics } from "./metrics";

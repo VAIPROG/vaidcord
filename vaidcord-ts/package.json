@@ -17,6 +17,7 @@
   "files": [
     "index.ts",
     "logging.ts",
+    "metrics.ts",
     "conversation.ts",
     "gateway.ts",
     "dispatch.ts",

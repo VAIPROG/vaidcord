@@ -26,7 +26,7 @@ def log():
 def test_file_isolation_and_metadata(log, tmp_path, mode):
     stream = io.StringIO()
     configure_logging(
-        LogConfig(stream=stream, file=LogFileConfig(directory=str(tmp_path), mode=mode))
+        LogConfig(stream=stream, compact=False, file=LogFileConfig(directory=str(tmp_path), mode=mode))
     )
     for bot_id in (12, 34):
         get_logger("vaidcord.router", bot_id=bot_id).info(
@@ -48,7 +48,7 @@ def test_file_isolation_and_metadata(log, tmp_path, mode):
 
 def test_context_sources(log):
     stream = io.StringIO()
-    configure_logging(LogConfig(stream=stream))
+    configure_logging(LogConfig(stream=stream, compact=False))
     for name in ["fsm", "filters", "middleware", "mock", "bot", "unknown"]:
         logger = logging.getLogger("vaidcord." + name)
         logger.info(
@@ -112,8 +112,8 @@ def test_terminal_palette(log, monkeypatch, tmp_path):
     configure_logging(config)
     get_logger("vaidcord.voice").err("lost")
     assert "38;5;15;48;5;196m" in stream.getvalue()
-    plain = "[ERR     ] [vaidcord.voice          ] lost\n    at APP test_logging_files.py:"
-    assert (tmp_path / "vaidcord.log").read_text().startswith(plain)
+    plain = "[ ERR      ] :: [ -                        ] :: [ vaidcord.voice           ] :: [ lost ] :: [ - ]\n    at APP test_logging_files.py:"
+    assert plain in (tmp_path / "vaidcord.log").read_text()
     monkeypatch.setenv("NO_COLOR", "1")
     configure_logging(LogConfig(stream=stream, compact=True))
     get_logger("vaidcord.voice").error("lost")
@@ -138,3 +138,17 @@ def test_error_trace_and_alignment(log):
     get_logger("vaidcord.x").retrying("marker")
     get_logger("vaidcord.gateway").info("marker")
     assert len({row.index("marker") for row in stream.getvalue().splitlines()}) == 1
+
+def test_banner_and_timestamp(log):
+    import re
+
+    from vaidcord.logging import BANNER
+
+    stream = io.StringIO()
+    configure_logging(LogConfig(stream=stream, banner=True, user_module="radio", date_format="MM.DD.YYYY"))
+    get_logger("vaidcord.voice", request_id="req-8").info("joined")
+    text = stream.getvalue()
+    assert text.startswith(BANNER + "\n")
+    assert re.search(r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2}:\d{3} :: ", text)
+    assert "[ radio " in text and "[ vaidcord.voice " in text
+    assert text.endswith("[ joined ] :: [ req-8 ]\n")

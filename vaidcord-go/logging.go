@@ -6,7 +6,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
+
+const Banner = `#   #   ###   #####  ####    ####   ###   ####   ####
+#   #  #   #    #    #   #  #      #   #  #   #  #   #
+#   #  #####    #    #   #  #      #   #  ####   #   #
+ # #   #   #    #    #   #  #      #   #  #  #   #   #
+  #    #   #  #####  ####    ####   ###   #   #  ####`
 
 type LogLevel string
 
@@ -30,10 +37,15 @@ type LogEvent struct {
 
 // Sink receives unformatted events instead of stderr. It must be safe for concurrent use.
 type LogConfig struct {
-	Level   LogLevel
-	NoColor bool
-	Styles  map[LogLevel]LogStyle
-	Sink    func(LogEvent)
+	Banner     bool
+	DateFormat string
+	Library    string
+	RequestID  string
+	duration   *time.Duration
+	Level      LogLevel
+	NoColor    bool
+	Styles     map[LogLevel]LogStyle
+	Sink       func(LogEvent)
 }
 
 var logRanks = map[LogLevel]int{LogDebug: 10, LogInfo: 20, LogSuccess: 25, LogRetrying: 30, LogWarn: 30, LogErr: 40, LogFailed: 40, LogCrash: 50}
@@ -56,6 +68,18 @@ func NewLogger(module string, config LogConfig) *Logger {
 	config.Styles = styles
 	stat, err := os.Stderr.Stat()
 	color := !config.NoColor && err == nil && stat.Mode()&os.ModeCharDevice != 0 && os.Getenv("TERM") != "dumb" && os.Getenv("NO_COLOR") == ""
+	if config.DateFormat == "" {
+		config.DateFormat = "DD/MM/YYYY"
+	}
+	if config.Library == "" {
+		config.Library = "-"
+	}
+	if config.RequestID == "" {
+		config.RequestID = "-"
+	}
+	if config.Banner && config.Sink == nil {
+		fmt.Fprintln(os.Stderr, Banner)
+	}
 	return &Logger{module, config, color}
 }
 
@@ -68,11 +92,41 @@ func (l *Logger) Format(level LogLevel, message string, color bool) string {
 		}
 		badge = fmt.Sprintf("\x1b[1;38;5;%d;48;5;%dm%s\x1b[0m", style.FG, style.BG, badge)
 	}
-	module := l.module
-	if chars := []rune(module); len(chars) > 24 {
-		module = "…" + string(chars[len(chars)-23:])
+	now := time.Now().UTC()
+	date := strings.NewReplacer("YYYY", "2006", "MM", "01", "DD", "02").Replace(l.config.DateFormat)
+	processed := "-"
+	if l.config.duration != nil {
+		processed = fmt.Sprintf("%.3f ms", float64(*l.config.duration)/1e6)
 	}
-	return fmt.Sprintf("[%s] [%-24s] %s", badge, module, message)
+	return fmt.Sprintf("%s:%03d :: [ %14s ] :: [ %s ] :: [ %-24s ] :: [ %-24s ] :: [ %s ] :: [ %s ]", now.Format(date+" 15:04:05"), now.Nanosecond()/1e6, processed, badge, logColumn(l.module), logColumn(l.config.Library), message, l.config.RequestID)
+}
+
+func logColumn(name string) string {
+	if chars := []rune(name); len(chars) > 24 {
+		return "…" + string(chars[len(chars)-23:])
+	}
+	return name
+}
+
+func (l *Logger) WithDuration(d time.Duration) *Logger {
+	copy := *l
+	copy.config.duration = &d
+	return &copy
+}
+
+func (l *Logger) WithRequestID(id string) *Logger {
+	copy := *l
+	copy.config.RequestID = id
+	return &copy
+}
+
+func (l *Logger) withLibrary(name string) *Logger {
+	if l == nil {
+		return nil
+	}
+	copy := *l
+	copy.config.Library = name
+	return &copy
 }
 
 func logTrace() string {
@@ -130,7 +184,7 @@ func (l *Logger) Failed(message string)   { l.Log(LogFailed, message) }
 func (l *Logger) Crash(message string)    { l.Log(LogCrash, message) }
 
 func WithGatewayLogger(logger *Logger) GatewayOption {
-	return func(g *Gateway) { g.logger = logger }
+	return func(g *Gateway) { g.logger = logger.withLibrary("vaidcord.gateway") }
 }
 
 // WithBotLogger attaches a logger to the bot's gateway.
