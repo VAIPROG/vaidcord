@@ -49,7 +49,7 @@ test("OAuth2 uses per-call credentials, widget stays binary", async () => {
 });
 
 test("all dispatch names route, missed ACK resumes, invalid session identifies, fatal close stops", async () => {
-  const names = (await Bun.file(import.meta.dir + "/../tools/gateway-events.txt").text()).trim().split("\n");
+  const names = (await Bun.file(import.meta.dir + "/../tools/gateway-events.txt").text()).trim().split(/\r?\n/);
   const seen = new Set<string>();
   const sent: Array<{ op: number; d: any }> = [];
   const Native = globalThis.WebSocket;

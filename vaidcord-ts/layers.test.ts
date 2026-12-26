@@ -58,7 +58,7 @@ test("webhook threads, response aliases and target CSV round trip", async () => 
 });
 
 test("voice subprocess pipes PCM and checks listen parameters", async () => {
-  const binary = "../mockcord/tests/radio-worker.sh";
+  const binary = [process.execPath, import.meta.dir + "/radio-worker.fixture.ts"] as const;
   expect(await playRadio({binary})).toBe("offline");
   expect(await playRadio({binary,pcm:new TextEncoder().encode("samples")})).toBe("samples");
   let bytes=0;
@@ -73,7 +73,7 @@ test("transport starts on loopback and closes on callback failure",async ()=>{
   expect(socks5Proxy("::1",7777,"test","p@ss")).toBe("socks5://test:p%40ss@[::1]:7777");
   expect(()=>socks5Proxy("/bad",1,"a","b")).toThrow();
   expect(()=>socks5Proxy("host",1,"","b")).toThrow();
-  const binary="../tools/transport/target/debug/vaidcord-transport";
+  const binary="../tools/transport/target/debug/vaidcord-transport" + (process.platform === "win32" ? ".exe" : "");
   if (await Bun.file(binary).exists()) {
     await expect(withNetwork({binary, hosts:{"fixture.invalid":"127.0.0.1"}},async url=>{
       expect(new URL(url).hostname).toBe("127.0.0.1");
