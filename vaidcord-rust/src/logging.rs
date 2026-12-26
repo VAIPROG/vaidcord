@@ -49,6 +49,18 @@ pub struct Logger {
     styles: HashMap<LogLevel, (u8, u8)>,
     sink: Option<Sink>,
 }
+impl std::fmt::Debug for Logger {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Logger")
+            .field("module", &self.module)
+            .field("level", &self.level)
+            .field("color", &self.color)
+            .field("styles", &self.styles)
+            .field("custom_sink", &self.sink.is_some())
+            .finish()
+    }
+}
+
 impl Logger {
     pub fn new(module: impl Into<String>) -> Self {
         Self {
@@ -145,6 +157,7 @@ mod tests {
                 assert_ne!(e.level.label(), "DEBUG");
                 copy.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
+        assert!(format!("{log:?}").contains("custom_sink: true"));
         log.debug("test");
         log.info("test");
         log.success("test");
