@@ -6,10 +6,21 @@ A bot can lose its WebSocket and resume without losing a Discord session.
 Watch the module and the level to tell a retry from a failed login.
 
 ```text
-[SUCCESS ] [gateway                 ] READY
-[RETRYING] [gateway                 ] Gateway reconnect
-[SUCCESS ] [gateway                 ] RESUMED
+27/12/2026 14:08:02:007 :: [      12.500 ms ] :: [ SUCCESS  ] :: [ radio                    ] :: [ vaidcord.voice           ] :: [ Connected ] :: [ abc ]
 ```
+
+The UTC timestamp ends in milliseconds. Set the date pattern with DD, MM and YYYY.
+A dash marks missing context, including an unknown duration. The banner is off by
+default. Enable it once on your startup logger. Attach measured elapsed time to
+the individual log call. Python HTTP events already carry attempt durations when available.
+[Grafana](grafana/README.md) measures the full REST operation independently of logs.
+
+| SDK | Startup options | Per-operation context |
+|---|---|---|
+| Python | `LogConfig(banner=True, date_format="MM/DD/YYYY", user_module="radio")` | `get_logger("vaidcord.voice", request_id="abc").info({"message": "Connected", "duration_ms": 12.5})` |
+| Rust | `Logger::new("radio").with_banner(true).with_date_format("DD.MM.YYYY")` | `log.clone().with_library("vaidcord.voice").with_request_id("abc").with_duration(elapsed).info("Connected")` |
+| Go | `vc.NewLogger("radio", vc.LogConfig{Banner: true, DateFormat: "DD.MM.YYYY", Library: "vaidcord.voice"})` | `log.WithRequestID("abc").WithDuration(time.Since(start)).Info("Connected")` |
+| Bun | `new Logger("radio", { banner: true, dateFormat: "DD.MM.YYYY", library: "vaidcord.voice" })` | `log.withRequestId("abc").withDuration(performance.now() - start).info("Connected")` |
 
 The examples below use the same palette. Index 15 is white and 196 is bright red
 in the xterm 256-color palette. Each style takes the foreground first.
@@ -31,7 +42,7 @@ log.success("Connected")
 log.err("Microphone unavailable")
 ```
 
-Use the `vaidcord.` prefix to inherit SDK handlers. Leave out `compact=True`
+Use the `vaidcord.` prefix to inherit SDK handlers. Set `compact=False`
 to retain bot, event and request IDs. Standard `warning`, `error` and `critical`
 map to WARN, ERR and CRASH in compact output. Set `file=LogFileConfig()`
 to keep a separate plain log. Configure once at startup.
@@ -117,8 +128,7 @@ Long names keep their last 23 characters after an ellipsis. Sinks receive the fu
 ANSI badges use the same spacing as plain output.
 
 ```text
-[INFO    ] [voice                   ] Connecting
-[FAILED  ] [voice                   ] Could not join
+27/12/2026 14:09:00:101 :: [              - ] :: [ FAILED   ] :: [ radio                    ] :: [ vaidcord.voice           ] :: [ Could not join ] :: [ abc ]
     at APP commands.py:42 join
     at SDK voice/connection.py:213 connect
 ```

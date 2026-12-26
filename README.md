@@ -51,6 +51,7 @@ Open [MockCord](http://127.0.0.1:18081), then run one example in another termina
 
 ## Documentation
 
+- [Grafana dashboard](https://github.com/VAIPROG/vaidcord/tree/main/docs/grafana) shows Discord REST traffic by status, retries and p10–p99 latency in Python, Rust, Go and TypeScript.
 - [Logging](https://github.com/VAIPROG/vaidcord/blob/main/docs/logging.md) covers terminal colors, log levels and custom handlers for all four SDKs.
 - [First run and troubleshooting](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md) walks through a button interaction in all four SDKs.
 - [SDK cookbook](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md) compares method names across languages.
