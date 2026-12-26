@@ -120,6 +120,7 @@ async def iter_pcm_s16le_frames(
         raise ValueError("PCM frame size must be positive")
     process = await asyncio.create_subprocess_exec(
         "ffmpeg",
+        "-nostdin",
         "-hide_banner",
         "-loglevel",
         "error",

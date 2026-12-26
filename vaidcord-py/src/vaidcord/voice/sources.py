@@ -128,6 +128,7 @@ class _FFmpegSource(AudioSource):
         if self._process is not None:
             return self._process
         args = [
+            "-nostdin",
             "-hide_banner",
             "-loglevel",
             "error",
