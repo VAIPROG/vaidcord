@@ -14,7 +14,9 @@ if (Bun.argv.includes("--listen")) {
   await listenRadio({
     targets, token: live ? process.env.DISCORD_BOT_TOKEN : undefined,
     userId: live ? process.env.VAIDCORD_LISTEN_USER_ID ?? "" : "1",
-    onAudio: async chunk => { await Bun.write(Bun.stdout, chunk); },
+    onAudio: chunk => new Promise<void>((resolve, reject) => {
+      process.stdout.write(chunk, error => error ? reject(error) : resolve());
+    }),
   });
 } else console.log(await playRadio({
   targets, token: live ? process.env.DISCORD_BOT_TOKEN : undefined,
