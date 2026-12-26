@@ -38,12 +38,14 @@ pub struct LogEvent<'a> {
     pub level: LogLevel,
     pub module: &'a str,
     pub message: &'a str,
+    pub trace: &'a str,
 }
 type Sink = Arc<dyn Fn(LogEvent<'_>) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Logger {
     module: String,
+    created: &'static std::panic::Location<'static>,
     level: LogLevel,
     color: bool,
     styles: HashMap<LogLevel, (u8, u8)>,
@@ -62,9 +64,11 @@ impl std::fmt::Debug for Logger {
 }
 
 impl Logger {
+    #[track_caller]
     pub fn new(module: impl Into<String>) -> Self {
         Self {
             module: module.into(),
+            created: std::panic::Location::caller(),
             level: LogLevel::Info,
             color: io::stderr().is_terminal()
                 && std::env::var_os("NO_COLOR").is_none_or(|x| x.is_empty())
@@ -91,28 +95,67 @@ impl Logger {
     }
     pub fn format(&self, level: LogLevel, message: &str, color: bool) -> String {
         let (label, _, default_bg) = level.details();
-        let module = &self.module;
+        let short;
+        let count = self.module.chars().count();
+        let module = if count > 24 {
+            short = format!(
+                "…{}",
+                self.module.chars().skip(count - 23).collect::<String>()
+            );
+            &short
+        } else {
+            &self.module
+        };
         if !color {
-            return format!("[{label}] [{module}] {message}");
+            return format!("[{label:<8}] [{module:<24}] {message}");
         }
         let (fg, bg) = self.styles.get(&level).copied().unwrap_or((15, default_bg));
-        format!("[\x1b[1;38;5;{fg};48;5;{bg}m {label} \x1b[0m] [{module}] {message}")
+        format!("[\x1b[1;38;5;{fg};48;5;{bg}m{label:<8}\x1b[0m] [{module:<24}] {message}")
     }
+    #[track_caller]
     pub fn log(&self, level: LogLevel, message: &str) {
+        self.emit(level, message, false);
+    }
+
+    #[track_caller]
+    pub(crate) fn sdk_failed(&self, message: &str) {
+        self.emit(LogLevel::Failed, message, true);
+    }
+
+    #[track_caller]
+    fn emit(&self, level: LogLevel, message: &str, sdk: bool) {
         if level.details().1 < self.level.details().1 {
             return;
         }
+        let trace = if level.details().1 >= 40 {
+            let location = std::panic::Location::caller();
+            let short = |path: &'static str| path.rsplit(['/', '\\']).next().unwrap_or(path);
+            let file = short(location.file());
+            let line = location.line();
+            if sdk {
+                format!(
+                    "\n    at SDK {file}:{line}\n    logger created at {}:{}",
+                    short(self.created.file()),
+                    self.created.line()
+                )
+            } else {
+                format!("\n    at APP {file}:{line}")
+            }
+        } else {
+            String::new()
+        };
         if let Some(sink) = &self.sink {
             sink(LogEvent {
                 level,
                 module: &self.module,
                 message,
+                trace: &trace,
             });
             return;
         }
         let _ = writeln!(
             io::stderr().lock(),
-            "{}",
+            "{}{trace}",
             self.format(level, message, self.color)
         );
     }
@@ -131,12 +174,15 @@ impl Logger {
     pub fn warn(&self, message: &str) {
         self.log(LogLevel::Warn, message)
     }
+    #[track_caller]
     pub fn err(&self, message: &str) {
         self.log(LogLevel::Err, message)
     }
+    #[track_caller]
     pub fn failed(&self, message: &str) {
         self.log(LogLevel::Failed, message)
     }
+    #[track_caller]
     pub fn crash(&self, message: &str) {
         self.log(LogLevel::Crash, message)
     }
@@ -154,6 +200,9 @@ mod tests {
             .with_sink(move |e| {
                 assert_eq!(e.module, "voice");
                 assert_eq!(e.message, "test");
+                if e.level == LogLevel::Err {
+                    assert!(e.trace.contains("APP logging.rs:"));
+                }
                 assert_ne!(e.level.label(), "DEBUG");
                 copy.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
@@ -169,12 +218,18 @@ mod tests {
         assert_eq!(count.load(std::sync::atomic::Ordering::Relaxed), 7);
         assert_eq!(
             log.format(LogLevel::Err, "test", false),
-            "[ERR] [voice] test"
+            "[ERR     ] [voice                   ] test"
         );
         assert!(
             log.format(LogLevel::Err, "test", true)
-                .contains("38;5;15;48;5;196m ERR \x1b[0m")
+                .contains("38;5;15;48;5;196mERR     \x1b[0m")
         );
         Logger::new("test").without_color().info("plain");
+        Logger::new("test")
+            .with_sink(|e| {
+                assert!(e.trace.contains("SDK logging.rs:"));
+                assert!(e.trace.contains("logger created at"));
+            })
+            .sdk_failed("test");
     }
 }

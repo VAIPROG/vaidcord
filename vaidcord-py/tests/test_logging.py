@@ -34,7 +34,7 @@ def test_logging_formatter_includes_context_fields() -> None:
     formatter = VaidcordFormatter(use_color=False, prefix="VAIDCORD")
     text = formatter.format(record)
 
-    assert "VAIDCORD | [INFO] | [ROUTING]" in text
+    assert "VAIDCORD | [INFO    ] | [ROUTING     ]" in text
     assert "Bot id=\"-\"" in text
     assert "Event id=\"-\"" in text
     assert "Request id=\"-\"" in text
@@ -56,7 +56,7 @@ def test_logging_formatter_promotes_request_id_from_structured_message() -> None
     formatter = VaidcordFormatter(use_color=False, prefix="VAIDCORD")
     text = formatter.format(record)
 
-    assert "[API]" in text
+    assert "[API         ]" in text
     assert "Request id=\"req-1\"" in text
     assert "http.request.done status=200" in text
 
@@ -100,6 +100,6 @@ def test_logging_formatter_uses_accent_background_badges() -> None:
     text = formatter.format(record)
 
     assert "\x1b[48;5;" in text
-    assert "\x1b[1m INFO " in text
-    assert "\x1b[1m GATEWAY " in text
+    assert "\x1b[1mINFO " in text
+    assert "\x1b[1mGATEWAY " in text
     assert text.endswith("connected")

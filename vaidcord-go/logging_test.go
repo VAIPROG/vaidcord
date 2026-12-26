@@ -18,10 +18,13 @@ func TestLogLevels(t *testing.T) {
 	g.logger.Err("test")
 	g.logger.Failed("test")
 	g.logger.Crash("test")
-	if len(got) != 7 || got[0] != (LogEvent{LogInfo, "voice", "test"}) {
+	if len(got) != 7 || got[0] != (LogEvent{LogInfo, "voice", "test", ""}) {
 		t.Fatal(got)
 	}
-	if l.Format(LogErr, "test", false) != "[ERR] [voice] test" || !strings.Contains(l.Format(LogErr, "test", true), "38;5;15;48;5;196m ERR \x1b[0m") {
+	if !strings.Contains(got[4].Trace, "APP logging_test.go:") {
+		t.Fatal(got[4])
+	}
+	if l.Format(LogErr, "test", false) != "[ERR     ] [voice                   ] test" || !strings.Contains(l.Format(LogErr, "test", true), "38;5;15;48;5;196mERR     \x1b[0m") {
 		t.Fatal("style")
 	}
 	if !strings.Contains(l.Format(LogInfo, "test", true), "48;5;24m") {

@@ -3,6 +3,9 @@ package vaidcord
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 )
 
 type LogLevel string
@@ -22,6 +25,7 @@ type LogStyle struct{ FG, BG uint8 }
 type LogEvent struct {
 	Level           LogLevel
 	Module, Message string
+	Trace           string
 }
 
 // Sink receives unformatted events instead of stderr. It must be safe for concurrent use.
@@ -56,26 +60,65 @@ func NewLogger(module string, config LogConfig) *Logger {
 }
 
 func (l *Logger) Format(level LogLevel, message string, color bool) string {
-	badge := string(level)
+	badge := fmt.Sprintf("%-8s", level)
 	if color {
 		style, ok := l.config.Styles[level]
 		if !ok {
 			style = LogStyle{15, backgrounds[level]}
 		}
-		badge = fmt.Sprintf("\x1b[1;38;5;%d;48;5;%dm %s \x1b[0m", style.FG, style.BG, level)
+		badge = fmt.Sprintf("\x1b[1;38;5;%d;48;5;%dm%s\x1b[0m", style.FG, style.BG, badge)
 	}
-	return fmt.Sprintf("[%s] [%s] %s", badge, l.module, message)
+	module := l.module
+	if chars := []rune(module); len(chars) > 24 {
+		module = "…" + string(chars[len(chars)-23:])
+	}
+	return fmt.Sprintf("[%s] [%-24s] %s", badge, module, message)
+}
+
+func logTrace() string {
+	var pcs [20]uintptr
+	n := runtime.Callers(3, pcs[:])
+	frames := runtime.CallersFrames(pcs[:n])
+	var trace string
+	var app, sdk bool
+	for {
+		frame, more := frames.Next()
+		fn := frame.Function
+		const prefix = "github.com/VAIPROG/vaidcord/vaidcord-go."
+		internal := strings.HasPrefix(fn, prefix) && !strings.HasSuffix(frame.File, "_test.go")
+		if strings.HasPrefix(fn, "runtime.") || strings.HasPrefix(fn, "testing.") {
+			break
+		}
+		if !strings.HasPrefix(fn, prefix+"(*Logger).") && ((internal && !sdk) || (!internal && !app)) {
+			origin := "APP"
+			if internal {
+				origin = "SDK"
+				sdk = true
+			} else {
+				app = true
+			}
+			trace += fmt.Sprintf("\n    at %s %s:%d %s", origin, filepath.Base(frame.File), frame.Line, filepath.Base(fn))
+		}
+		if !more || (app && sdk) {
+			break
+		}
+	}
+	return trace
 }
 
 func (l *Logger) Log(level LogLevel, message string) {
 	if l == nil || logRanks[level] < logRanks[l.config.Level] {
 		return
 	}
+	trace := ""
+	if logRanks[level] >= 40 {
+		trace = logTrace()
+	}
 	if l.config.Sink != nil {
-		l.config.Sink(LogEvent{level, l.module, message})
+		l.config.Sink(LogEvent{level, l.module, message, trace})
 		return
 	}
-	fmt.Fprintln(os.Stderr, l.Format(level, message, l.color))
+	fmt.Fprintln(os.Stderr, l.Format(level, message, l.color)+trace)
 }
 func (l *Logger) Debug(message string)    { l.Log(LogDebug, message) }
 func (l *Logger) Info(message string)     { l.Log(LogInfo, message) }

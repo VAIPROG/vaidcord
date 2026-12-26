@@ -531,7 +531,7 @@ impl GatewayRunner {
                 Ok(ConnectionEnd::Shutdown) => return,
                 Ok(ConnectionEnd::Fatal) => {
                     if let Some(log) = &self.logger {
-                        log.failed("Gateway rejected session");
+                        log.sdk_failed("Gateway rejected session");
                     }
                     return;
                 }

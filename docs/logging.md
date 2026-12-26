@@ -6,9 +6,9 @@ A bot can lose its WebSocket and resume without losing a Discord session.
 Watch the module and the level to tell a retry from a failed login.
 
 ```text
-[SUCCESS] [gateway] READY
-[RETRYING] [gateway] Gateway reconnect
-[SUCCESS] [gateway] RESUMED
+[SUCCESS ] [gateway                 ] READY
+[RETRYING] [gateway                 ] Gateway reconnect
+[SUCCESS ] [gateway                 ] RESUMED
 ```
 
 The examples below use the same palette. Index 15 is white and 196 is bright red
@@ -109,3 +109,33 @@ Go and Rust sinks may run concurrently. Never include credentials in messages.
 Use an event handler for bot behavior. A log sink only observes diagnostics.
 The Debian test script prints its own checklist. CLI examples and native radio
 workers also print status lines independently of SDK log settings.
+
+## Locate an error
+
+Compact output uses eight positions for the level and 24 for the module.
+Long names keep their last 23 characters after an ellipsis. Sinks receive the full module.
+ANSI badges use the same spacing as plain output.
+
+```text
+[INFO    ] [voice                   ] Connecting
+[FAILED  ] [voice                   ] Could not join
+    at APP commands.py:42 join
+    at SDK voice/connection.py:213 connect
+```
+
+ERR, FAILED and CRASH include available locations. APP means outside VaidCord
+and can include third-party code. SDK marks library code. No arguments, source
+lines or locals are copied into these locations. A new task may have no caller
+from the application on its stack.
+
+- **Python** uses the logging call site. Inside an exception handler use
+  `log.exception("Could not join")` or `log.failed("Could not join", exc_info=True)`
+  to include the exception traceback locations.
+- **Bun** accepts the original Error as a second argument, for example
+  `logger.failed("Could not join", error)`. Without it the logger uses the current stack.
+- **Go** inspects the current goroutine at the log call. It cannot reconstruct
+  the creation site of a returned error.
+- **Rust** tracks the calling file and line. For internal failures it also marks
+  the logger creation site separately. This is configuration context, not an exception stack.
+
+Callbacks expose these details as `trace` (`Trace` in Go). A trace can be empty.

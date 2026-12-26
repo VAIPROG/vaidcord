@@ -47,6 +47,7 @@ class LogEvent:
     level: str
     module: str
     message: str
+    trace: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -103,13 +104,38 @@ def _label(record: logging.LogRecord) -> str:
     return getattr(record, "vc_level", _LABELS.get(record.levelname, record.levelname))
 
 
+def _trace(record: logging.LogRecord) -> tuple[str, ...]:
+    """Keep the closest application and library locations, without locals or source text."""
+    if record.levelno < logging.ERROR:
+        return ()
+    locations: dict[str, str] = {}
+
+    def add(path: str, line: int, function: str) -> None:
+        if path.startswith("<"):
+            return
+        file = Path(path)
+        sdk = file.is_relative_to(Path(__file__).parent)
+        origin = "SDK" if sdk else "APP"
+        name = str(file.relative_to(Path(__file__).parent)) if sdk else file.name
+        locations[origin] = f"{origin} {name}:{line} {function}"
+
+    add(record.pathname, record.lineno, record.funcName or "?")
+    if record.exc_info:
+        tb = record.exc_info[2]
+        while tb:
+            code = tb.tb_frame.f_code
+            add(code.co_filename, tb.tb_lineno, code.co_name)
+            tb = tb.tb_next
+    return tuple(locations.values())
+
+
 class _Sink(logging.Handler):
     def __init__(self, callback: Callable[[LogEvent], None]) -> None:
         super().__init__()
         self.callback = callback
 
     def emit(self, record: logging.LogRecord) -> None:
-        self.callback(LogEvent(_label(record), record.name, _format_log_message(record)))
+        self.callback(LogEvent(_label(record), record.name, _format_log_message(record), _trace(record)))
 
 
 class VaidcordFormatter(logging.Formatter):
@@ -128,7 +154,14 @@ class VaidcordFormatter(logging.Formatter):
         event_id = getattr(record, "event_id", "-")
         request_id = getattr(record, "request_id", "-")
         message = _format_log_message(record)
+        for location in _trace(record):
+            message += f"\n    at {location}"
+        level = level.ljust(8)
+        category = str(category).ljust(12)
 
+        bot_pad = " " * max(0, 20 - len(str(bot_id)))
+        event_pad = " " * max(0, 20 - len(str(event_id)))
+        request_pad = " " * max(0, 36 - len(str(request_id)))
         if self._use_color:
             style = self._styles.get(_label(record))
             ansi = _background_for_level(record.levelname)
@@ -141,11 +174,12 @@ class VaidcordFormatter(logging.Formatter):
             request_id = _paint(str(request_id), _FG_REQUEST)
 
         if self._compact:
-            return f"[{level}] [{record.name}] {message}"
+            module = record.name if len(record.name) <= 24 else "…" + record.name[-23:]
+            return f"[{level}] [{module:<24}] {message}"
         return (
             f"{self._prefix} | [{level}] | [{category}] | "
-            f"Bot id=\"{bot_id}\" | Event id=\"{event_id}\" | "
-            f"Request id=\"{request_id}\" | {message}"
+            f"Bot id=\"{bot_id}\"{bot_pad} | Event id=\"{event_id}\"{event_pad} | "
+            f"Request id=\"{request_id}\"{request_pad} | {message}"
         )
 
 
@@ -248,6 +282,7 @@ def configure_logging(config: LogConfig | None = None) -> None:
 class Logger(logging.LoggerAdapter[logging.Logger]):
     def _tag(self, label: str, level: int, msg: object, *args: object, **kwargs: Any) -> None:
         extra = {**(self.extra or {}), **kwargs.pop("extra", {}), "vc_level": label}
+        kwargs["stacklevel"] = kwargs.get("stacklevel", 1) + 2
         self.logger.log(level, msg, *args, extra=extra, **kwargs)
 
     def success(self, msg: object, *args: object, **kwargs: Any) -> None:
@@ -433,7 +468,7 @@ def _background_for_level(level: str) -> str:
 
 
 def _badge(value: str, style: str) -> str:
-    return f"{style}{_BOLD} {value} {_RESET}"
+    return f"{style}{_BOLD}{value}{_RESET}"
 
 
 def _paint(value: str, color: str) -> str:

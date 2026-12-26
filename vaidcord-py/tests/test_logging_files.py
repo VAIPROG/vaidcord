@@ -112,11 +112,29 @@ def test_terminal_palette(log, monkeypatch, tmp_path):
     configure_logging(config)
     get_logger("vaidcord.voice").err("lost")
     assert "38;5;15;48;5;196m" in stream.getvalue()
-    plain = "[ERR] [vaidcord.voice] lost\n"
-    assert (tmp_path / "vaidcord.log").read_text() == plain
+    plain = "[ERR     ] [vaidcord.voice          ] lost\n    at APP test_logging_files.py:"
+    assert (tmp_path / "vaidcord.log").read_text().startswith(plain)
     monkeypatch.setenv("NO_COLOR", "1")
     configure_logging(LogConfig(stream=stream, compact=True))
     get_logger("vaidcord.voice").error("lost")
-    assert stream.getvalue().endswith(plain)
+    assert plain in stream.getvalue()
     with pytest.raises(ValueError):
         LogStyle(-1, 0)
+
+
+def test_error_trace_and_alignment(log):
+    from vaidcord import LogStyle
+
+    events = []
+    configure_logging(LogConfig(sink=events.append))
+    try:
+        LogStyle(0, 999)
+    except ValueError:
+        get_logger("vaidcord.test").exception("bad style")
+    assert any("APP test_logging_files.py:" in loc for loc in events[0].trace)
+    assert any("SDK logging.py:" in loc for loc in events[0].trace)
+    stream = io.StringIO()
+    configure_logging(LogConfig(stream=stream, compact=True))
+    get_logger("vaidcord.x").retrying("marker")
+    get_logger("vaidcord.gateway").info("marker")
+    assert len({row.index("marker") for row in stream.getvalue().splitlines()}) == 1
