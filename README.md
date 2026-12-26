@@ -43,7 +43,7 @@ Open [MockCord](http://127.0.0.1:18081), then run one example in another termina
 | [Python](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/README.md) | `(cd vaidcord-py && uv run --locked python examples/confirm_a_seat.py)` | A simulated guest confirms in #general. |
 | [Rust](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/README.md) | `(cd vaidcord-rust && cargo run --locked --example confirm_a_seat)` | In #scenarios, Luna confirms and the bot replies. |
 | [Go](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-go/README.md) | `(cd vaidcord-go && go run ./examples/confirm-a-seat)` | A confirmation in #scenarios and a final message in #general. |
-| [TypeScript](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/README.md) · `bun add vaidcord@1.0.0-rc.1` | `bun vaidcord-ts/examples/confirm_a_seat.ts` | Click Confirm or Cancel in #general within one minute. |
+| [TypeScript](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/README.md) | `bun vaidcord-ts/examples/confirm_a_seat.ts` | Click Confirm or Cancel in #general within one minute. |
 
 [Update a status message](https://github.com/VAIPROG/vaidcord/blob/main/docs/examples.md#update-a-status-message) · [Build a moderation bot](https://github.com/VAIPROG/vaidcord/blob/main/docs/examples.md) · [Test audio](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md)
 
