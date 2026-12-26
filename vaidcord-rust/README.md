@@ -1,24 +1,24 @@
 ![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
 
-[First run](../docs/README.md) · [Examples](examples/) · [API lookup](../tools/COVERAGE.md#rest-methods) · [Voice](../docs/voice.md)
+[First run](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md) · [Examples](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-rust/examples) · [API lookup](https://github.com/VAIPROG/vaidcord/blob/main/tools/COVERAGE.md#rest-methods) · [Voice](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md)
 
 # VaidCord Rust
 
-[![rust](https://img.shields.io/badge/Rust-edition%202024-a34b26?logo=rust&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+[![rust](https://img.shields.io/badge/Rust-edition%202024-a34b26?logo=rust&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-rust/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
 
 Build a bot with the Gateway, typed models, REST client and middleware.
-Enable `voice` for playback and listening. [Test a call locally](../docs/voice.md)
-or [compare the four SDKs](../docs/sdk.md).
+Enable `voice` for playback and listening. [Test a call locally](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md)
+or [compare the four SDKs](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md).
 
 ## Reactions
 
-[Run the local example](../docs/reactions.md) to add and remove Unicode
+[Run the local example](https://github.com/VAIPROG/vaidcord/blob/main/docs/reactions.md) to add and remove Unicode
 and custom emoji. The guide also shows how to split normal and super
-reactions before middleware runs. See the [Gateway guide](../docs/updates.md) for voice, typing and message edits.
+reactions before middleware runs. See the [Gateway guide](https://github.com/VAIPROG/vaidcord/blob/main/docs/updates.md) for voice, typing and message edits.
 
 ## Shared REST methods
 
-See the [route list](../tools/routes.txt) and [request examples](../tools/README.md)
+See the [route list](https://github.com/VAIPROG/vaidcord/blob/main/tools/routes.txt) and [request examples](https://github.com/VAIPROG/vaidcord/blob/main/tools/README.md)
 for scheduled events, soundboard, voice states, threads, emoji and moderation.
 
 ## Feature overview
@@ -136,7 +136,7 @@ Use `session.send_opus(&udp, cipher.as_ref(), &packet).await?` for one packet
 or `session.play(&udp, cipher.as_ref(), &mut source).await?` to pace a whole
 source and append five silence packets. Set speaking on the voice gateway
 before playback and clear it afterwards. These helpers handle RTP transport.
-For DAVE calls use [join_voice](../docs/voice.md) with the `voice` feature. It manages the MLS session and wraps Opus before transport encryption.
+For DAVE calls use [join_voice](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md) with the `voice` feature. It manages the MLS session and wraps Opus before transport encryption.
 
 Opus encode/decode is optional:
 
@@ -156,18 +156,18 @@ opus packets in and receive opus packets out.
 | `examples/combine_command_filters.rs` | every `#[on_message]` filter form |
 | `examples/trace_middleware.rs` | middleware ordering, nesting, dispatcher |
 | `examples/inspect_voice_transport.rs` | no-network voice packet seal/open + IP discovery |
-| [build_message_card](examples/build_message_card.rs) | Format the same message as Python and Go |
-| [preview_embed](examples/preview_embed.rs) | Inspect an embed as JSON |
-| [replay_gateway_events](examples/replay_gateway_events.rs) | Voice state, soundboard effects and partial message edits |
-| [route_emoji_votes](examples/route_emoji_votes.rs) | Route normal, super and removed votes offline |
-| [edit_and_delete_message](examples/edit_and_delete_message.rs) | Post, edit, read and delete with the [MockCord server](../docs/local.md) |
-| [page_reaction_voters](examples/page_reaction_voters.rs) | Page through voters on the same mock |
-| [inspect_stage](examples/inspect_stage.rs) | Read a typed stage on the mock |
-| [encode_pcm_stream](examples/encode_pcm_stream.rs) | Convert short reads to 20 ms frames with `--features opus` |
-| [check_voice_roundtrip](examples/check_voice_roundtrip.rs) | Test two notes with `--features voice`. Live playback requires `-- --live` |
-| [simulate_voice_call](examples/simulate_voice_call.rs) | Run both sides of a DAVE call with `--features voice-test` |
+| [build_message_card](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/build_message_card.rs) | Format the same message as Python and Go |
+| [preview_embed](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/preview_embed.rs) | Inspect an embed as JSON |
+| [replay_gateway_events](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/replay_gateway_events.rs) | Voice state, soundboard effects and partial message edits |
+| [route_emoji_votes](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/route_emoji_votes.rs) | Route normal, super and removed votes offline |
+| [edit_and_delete_message](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/edit_and_delete_message.rs) | Post, edit, read and delete with the [MockCord server](https://github.com/VAIPROG/vaidcord/blob/main/docs/local.md) |
+| [page_reaction_voters](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/page_reaction_voters.rs) | Page through voters on the same mock |
+| [inspect_stage](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/inspect_stage.rs) | Read a typed stage on the mock |
+| [encode_pcm_stream](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/encode_pcm_stream.rs) | Convert short reads to 20 ms frames with `--features opus` |
+| [check_voice_roundtrip](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/check_voice_roundtrip.rs) | Test two notes with `--features voice`. Live playback requires `-- --live` |
+| [simulate_voice_call](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-rust/examples/simulate_voice_call.rs) | Run both sides of a DAVE call with `--features voice-test` |
 
-Run `cargo run --example route_emoji_votes` or follow the [voice walkthrough](../docs/voice.md).
+Run `cargo run --example route_emoji_votes` or follow the [voice walkthrough](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md).
 
 ## Development
 

@@ -1,6 +1,6 @@
-![The VaidCord heroine and robot at a laptop](../../docs/assets/local.webp)
+![The VaidCord heroine and robot at a laptop](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/local.webp)
 
-[VaidCord](../../README.md) · [Local setup](../../docs/local.md) · [Rust reactions](../../docs/reactions.md) · [REST models](../../tools/RESOURCES.md)
+[VaidCord](https://github.com/VAIPROG/vaidcord/blob/main/README.md) · [Local setup](https://github.com/VAIPROG/vaidcord/blob/main/docs/local.md) · [Rust reactions](https://github.com/VAIPROG/vaidcord/blob/main/docs/reactions.md) · [REST models](https://github.com/VAIPROG/vaidcord/blob/main/tools/RESOURCES.md)
 
 # Benchmarks
 

@@ -1,8 +1,8 @@
 # MockCord local test server
 
-[First run](../docs/README.md) · [Ask a bot](#ask-a-bot-and-check-its-reply) · [Profiles](#profiles-and-appearance) · [Buttons](#try-a-button-in-the-browser) · [Faults](#break-a-connection-on-purpose)
+[First run](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md) · [Ask a bot](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md#ask-a-bot-and-check-its-reply) · [Profiles](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md#profiles-and-appearance) · [Buttons](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md#try-a-button-in-the-browser) · [Faults](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md#break-a-connection-on-purpose)
 
-![Chat with an embed and clickable buttons](../docs/assets/mockcord.png)
+![Chat with an embed and clickable buttons](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord.png)
 
 From the repository root, run `cargo run --locked --manifest-path mockcord/Cargo.toml`.
 Open http://127.0.0.1:18081 in two tabs. Click the same voice channel in
@@ -19,7 +19,7 @@ Send a message from the composer or try a client from another terminal.
 (cd vaidcord-ts && bun test)
 ```
 
-Bun 1.4.4+ runs the [TypeScript preview](../vaidcord-ts/index.ts) directly.
+Bun 1.4.4+ runs the [TypeScript preview](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/index.ts) directly.
 
 ```ts
 import { Client } from "./vaidcord-ts/index";
@@ -58,7 +58,7 @@ Choose **Bot** for a local app. Use its ID to distinguish replies in the inspect
 
 The client uses a synthetic local identity for its own messages, Gateway READY
 and button interactions. These identities provide no access control.
-[Run the shared room examples](../docs/examples.md) or [migrate Python tests](../vaidcord-py/docs/MOCK.md).
+[Run the shared room examples](https://github.com/VAIPROG/vaidcord/blob/main/docs/examples.md) or [migrate Python tests](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/MOCK.md).
 
 ## One server per Python test
 
@@ -153,7 +153,7 @@ callbacks, link buttons or select menus in this path.
 You can send up to ten embeds and five rows of up to five labeled buttons (styles 1–4).
 The chat renders titles, descriptions, colors and fields. To remove buttons,
 edit the message with `components: []` and keep some content or an embed.
-See [confirmation helpers in four SDKs](../docs/sdk.md#ask-for-confirmation).
+See [confirmation helpers in four SDKs](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md#ask-for-confirmation).
 
 ## Profiles and appearance
 
@@ -161,9 +161,9 @@ Click your avatar at the bottom left to edit a profile, copy its ID, switch
 senders or set a presence. Invisible appears as offline to Gateway listeners.
 Use the top left arrows to revisit channels across servers.
 
-![Account and presence](../docs/assets/mockcord-account.png)
+![Account and presence](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-account.png)
 
-![Choosing an identity](../docs/assets/mockcord-create.png)
+![Choosing an identity](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-create.png)
 
 ### Roles and channels
 
@@ -173,22 +173,22 @@ in this guild. Role assignments are fixtures. They do not enforce Discord
 permission checks. Channel type 4 creates a category. Set a text channel's
 `parent_id` to its category when creating it.
 
-![Role assignments](../docs/assets/mockcord-roles.png)
+![Role assignments](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-roles.png)
 
 ### Message actions and expressions
 
-![Copy message ID, copy link, bookmark, pin, reply, react, edit, forward and delete](../docs/assets/mockcord-shift.png)
+![Copy message ID, copy link, bookmark, pin, reply, react, edit, forward and delete](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-shift.png)
 
-![Shift toolbar](../docs/assets/mockcord-actions.png)
+![Shift toolbar](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-actions.png)
 
 Use the smiley in a message toolbar to react. Only reactions with votes
 appear below the message. In the composer, the face inserts emoji, and the
 sticker picker sends an image immediately. Use **Add Emoji** or **Add Sticker**
 to upload an image for the current server. GIFs come from local uploads.
 
-![Emoji search](../docs/assets/mockcord-emoji.png)
+![Emoji search](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-emoji.png)
 
-![Local stickers](../docs/assets/mockcord-stickers.png)
+![Local stickers](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-stickers.png)
 
 Under `/api/v10`, GET or POST `/guilds/{id}/emojis` or
 `/guilds/{id}/stickers`. The upload fixture accepts JSON with `name` and
@@ -217,14 +217,14 @@ Use up to 190 UTF-16 units and pass null to clear it.
 | Go | `mock.SetProfile(ctx, "42", map[string]any{"username":"Luna","bio":"Local"})` | `mock.API().FetchUser(ctx, "42")` |
 | TypeScript | `await mock.setProfile("42", { username: "Luna", bio: "Local" })` | `await mock.api.rest.fetchUser("42")` |
 
-![Local test profiles and recent events](../docs/assets/mockcord-profiles.png)
+![Local test profiles and recent events](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-profiles.png)
 
 Open the gear beside your name and choose **Use system24**, or paste an HTTPS
 link to a theme CSS file and select **Apply URL**. The [system24 repository](https://github.com/refact0r/system24)
 and its build link resolve to the theme's configuration file. GitHub file links
 work too. **Restore default** removes the saved settings.
 
-![MockCord with system24 colors and a monospace font](../docs/assets/mockcord-system24.png)
+![MockCord with system24 colors and a monospace font](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-system24.png)
 
 Use public links you trust. Your browser contacts the host directly without cookies
 or a referrer. The host must permit CORS and return at most 512 KiB without redirects.
@@ -239,13 +239,13 @@ run `python mockcord/tests/appearance.py`.
 
 ## Gateway and identity fixtures
 
-Use [the Bun ping example](../vaidcord-ts/examples/mock_gateway_ping.ts) with **Drop Gateway**
+Use [the Bun ping example](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/examples/mock_gateway_ping.ts) with **Drop Gateway**
 to test session resumption. MockCord accepts opcode 8 for each local guild with a
 username prefix, limit and nonce. A second request on the same connection within
 one second receives `RATE_LIMITED`. The mock sends a single member chunk.
 It does not replay missed messages or enforce actual Discord intent grants.
 
-The [OAuth2 and widget guide](../docs/oauth.md) uses a synthetic access token,
+The [OAuth2 and widget guide](https://github.com/VAIPROG/vaidcord/blob/main/docs/oauth.md) uses a synthetic access token,
 an empty key set and a one-pixel PNG. Keep real credentials out of MockCord.
 
 ## Protocol limits
@@ -282,7 +282,7 @@ messages. Close standalone Python clients with `await api.close()`.
 ### Drive the Python dispatcher
 
 Stop the standalone server. From the repository root, run the
-[signup example](../vaidcord-py/examples/signup_in_mockcord.py) with the debug binary.
+[signup example](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/examples/signup_in_mockcord.py) with the debug binary.
 
 ```sh
 cargo build --locked --manifest-path mockcord/Cargo.toml
@@ -353,7 +353,7 @@ asyncio.run(denied())
 
 `@mock.ignore` also works without arguments and reports a skipped test.
 `@mock.event.drop_connection` arms a socket drop after the next READY or
-RESUMED. See the [reconnect test](../vaidcord-py/tests/test_mockcord.py)
+RESUMED. See the [reconnect test](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/tests/test_mockcord.py)
 for an actual bot receiving a message after a disconnect.
 
 | Action | Python and Rust | Go | TypeScript |
@@ -392,7 +392,7 @@ an avatar invalidates the previous URL.
 
 ## Run a conversation from the browser
 
-![Two guests at different stages of signup](../docs/assets/mockcord-scenario.png)
+![Two guests at different stages of signup](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/mockcord-scenario.png)
 
 Stop any standalone MockCord process. From the repository root run
 
@@ -466,7 +466,7 @@ From the repository root, validate a file offline with Bun 1.4.4+.
 bun mockcord/run.ts mockcord/scenarios/signup.json --check
 ```
 
-Start the [signup demo](#run-a-conversation-from-the-browser) in another
+Start the [signup demo](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md#run-a-conversation-from-the-browser) in another
 terminal, then run the same file against the local server.
 
 ```sh
@@ -475,17 +475,17 @@ bun mockcord/run.ts mockcord/scenarios/signup.json
 
 The CLI uses the TypeScript MockCord client on loopback. It exits with
 status 1 on validation failure, HTTP error, timeout or state mismatch.
-Earlier successful steps remain in the server. See [the CI harness](tests/cli.py)
+Earlier successful steps remain in the server. See [the CI harness](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/tests/cli.py)
 for an isolated process with a bot readiness check.
 
 Version 1 accepts up to 100 one-line messages, each at most 2,000 UTF-16
 code units, on channel `123` or `124`. IDs are decimal strings. Guest IDs
 start at 2. Omit `expected` or use an empty string to skip the assertion.
-The [example JSON](scenarios/signup.json) is also the browser's built-in fixture.
+The [example JSON](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/scenarios/signup.json) is also the browser's built-in fixture.
 
 ## Search stored messages
 
-The [SDK search examples](../docs/sdk.md#search-messages-and-threads) work
+The [SDK search examples](https://github.com/VAIPROG/vaidcord/blob/main/docs/sdk.md#search-messages-and-threads) work
 against the selected guild. The local search scans its channel histories,
 matches case-insensitive substrings and supports repeated author and channel
 IDs, exclusive message ID bounds, timestamp order, limit and offset. It
@@ -548,7 +548,7 @@ snapshot of the original. Click a reaction twice to add and remove your vote.
 Switch profiles to test a second voter. The inspector shows both events.
 
 Try `*italic*`, `__underline__`, `**bold**`, `~~deleted~~` and inline code.
-For embeds and interactive components, send a [bot message](#try-a-button-in-the-browser)
+For embeds and interactive components, send a [bot message](https://github.com/VAIPROG/vaidcord/blob/main/mockcord/README.md#try-a-button-in-the-browser)
 and click its buttons as a guest. The text composer sends guest messages.
 The renderer handles simple spans, embed fields and button rows. It doesn't
 implement nested Markdown, select menus or modals.

@@ -1,27 +1,27 @@
-![The VaidCord heroine and robot trace three API routes](../docs/assets/routegen.webp)
+![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
 
-[VaidCord](../README.md) · [Local setup](../docs/local.md) · [Reactions](../docs/reactions.md) · [REST models](RESOURCES.md)
+[VaidCord](https://github.com/VAIPROG/vaidcord/blob/main/README.md) · [Local setup](https://github.com/VAIPROG/vaidcord/blob/main/docs/local.md) · [Reactions](https://github.com/VAIPROG/vaidcord/blob/main/docs/reactions.md) · [REST models](https://github.com/VAIPROG/vaidcord/blob/main/tools/RESOURCES.md)
 
 # Generate Discord REST clients
 
-The Rust CLI reads [routes.txt](routes.txt) and [models.json](models.json).
+The Rust CLI reads [routes.txt](https://github.com/VAIPROG/vaidcord/blob/main/tools/routes.txt) and [models.json](https://github.com/VAIPROG/vaidcord/blob/main/tools/models.json).
 It generates Go, Rust and TypeScript methods, Rust test calls, Python adapters and
-mock responses, and the [typed endpoint reference](RESOURCES.md). SDK users can use the checked-in files
+mock responses, and the [typed endpoint reference](https://github.com/VAIPROG/vaidcord/blob/main/tools/RESOURCES.md). SDK users can use the checked-in files
 without installing the generator.
 
 ## Measure API coverage
 
-[The report](COVERAGE.md) lists one REST method per SDK for each operation
-in a pinned Discord API v10 snapshot. The first line of [the inventory](discord-v10.txt)
+[The report](https://github.com/VAIPROG/vaidcord/blob/main/tools/COVERAGE.md) lists one REST method per SDK for each operation
+in a pinned Discord API v10 snapshot. The first line of [the inventory](https://github.com/VAIPROG/vaidcord/blob/main/tools/discord-v10.txt)
 is the upstream commit. Subsequent rows contain a verb, a path and three
 manual method names in Python, Rust and Go order. An optional sixth column names a direct TypeScript client method. A dash leaves a slot
 empty. A matching shared route fills all four SDK columns at generation time.
-[go-extra.txt](go-extra.txt) adds operations for Go and Bun where Rust and
-Python already have hand-written methods. [typescript-extra.txt](typescript-extra.txt)
+[go-extra.txt](https://github.com/VAIPROG/vaidcord/blob/main/tools/go-extra.txt) adds operations for Go and Bun where Rust and
+Python already have hand-written methods. [typescript-extra.txt](https://github.com/VAIPROG/vaidcord/blob/main/tools/typescript-extra.txt)
 adds Bun methods for existing operations in the other clients.
 Bun exposes these helpers under `client.rest` and the report also counts
 the hand-written callback, Bearer and widget helpers on `client`. The contract test in
-[rest.test.ts](../vaidcord-ts/rest.test.ts) checks generated calls against
+[rest.test.ts](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-ts/rest.test.ts) checks generated calls against
 all three input files. The shared OpenAPI export covers `routes.txt` only.
 For example, the SKU list is implemented but absent from the snapshot,
 so it does not increase the score.
@@ -33,7 +33,7 @@ paths. Check the HTTP verb and URL in each client before adding a binding.
 The generator verifies that named methods exist. It does not infer their
 behavior. The four SDK contract suites check shared routes with mock requests.
 
-[Gateway dispatch names](gateway-events.txt) come from the Discord
+[Gateway dispatch names](https://github.com/VAIPROG/vaidcord/blob/main/tools/gateway-events.txt) come from the Discord
 [Receive Events table](https://docs.discord.com/developers/events/gateway-events#receive-events).
 Refresh this list independently of REST. The report scans Python event
 constants, Rust parser arms, Go dispatch cases and TypeScript dispatch types. It excludes raw fallback
@@ -152,7 +152,7 @@ With an existing client, fetch the stage by its channel ID.
 - Go uses `stage, err := client.GetStageInstanceTyped(ctx, channelID)`.
 - Rust uses `let stage = client.get_stage_instance_typed(channel_id).await?;`.
 
-The typed methods expose the fields listed in the [reference](RESOURCES.md).
+The typed methods expose the fields listed in the [reference](https://github.com/VAIPROG/vaidcord/blob/main/tools/RESOURCES.md).
 Use the original JSON method when you need other fields.
 
 To add a model, use the name of a Python resource with a `from_payload`

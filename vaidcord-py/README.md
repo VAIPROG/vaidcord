@@ -1,10 +1,10 @@
 ![The VaidCord heroine and robot at a laptop](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/local.webp)
 
-[First run](../docs/README.md) · [Examples](examples/) · [API lookup](../tools/COVERAGE.md#rest-methods) · [Voice](../docs/voice.md)
+[First run](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md) · [Examples](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/examples) · [API lookup](https://github.com/VAIPROG/vaidcord/blob/main/tools/COVERAGE.md#rest-methods) · [Voice](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md)
 
 # VaidCord Python SDK (`vaidcord`)
 
-[![python](https://img.shields.io/badge/Python-3.12%2B-3775A9?logo=python&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+[![python](https://img.shields.io/badge/Python-3.12%2B-3775A9?logo=python&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-py/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
 
 Use VaidCord to build a Discord bot in Python 3.12 or later. Register handlers
 on a router and test them against the local mock server without a Discord account.
@@ -31,7 +31,7 @@ For `!!p "track one" 2`, the handler gets the alias `p`, the raw string
 Discord slash commands use `@bot.slash_command`.
 
 To play a local file in a voice channel, see the
-[voice guide](docs/VOICE_AND_SLASH_COMMANDS.md).
+[voice guide](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/VOICE_AND_SLASH_COMMANDS.md).
 
 ## Read channel history
 
@@ -72,11 +72,11 @@ uv add "vaidcord[voice]"
 
 ## Recommended entry points
 
-1. Start with [examples/Your_First_ECHO_bot.py](examples/Your_First_ECHO_bot.py) after [installing MockCord](../docs/examples.md).
-2. Read [docs/PYTHON_DRIVER.md](docs/PYTHON_DRIVER.md) for the architecture and runtime model.
-3. Browse [examples/README.md](examples/README.md) for feature-focused examples.
-4. Use [docs/OAUTH2.md](docs/OAUTH2.md) and [docs/APPLICATION_API.md](docs/APPLICATION_API.md) when you need auth or application resources.
-5. Use [docs/VOICE_AND_SLASH_COMMANDS.md](docs/VOICE_AND_SLASH_COMMANDS.md) for voice + slash command workflows.
+1. Start with [examples/Your_First_ECHO_bot.py](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/examples/Your_First_ECHO_bot.py) after [installing MockCord](https://github.com/VAIPROG/vaidcord/blob/main/docs/examples.md).
+2. Read [docs/PYTHON_DRIVER.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/PYTHON_DRIVER.md) for the architecture and runtime model.
+3. Browse [examples/README.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/examples/README.md) for feature-focused examples.
+4. Use [docs/OAUTH2.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/OAUTH2.md) and [docs/APPLICATION_API.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/APPLICATION_API.md) when you need auth or application resources.
+5. Use [docs/VOICE_AND_SLASH_COMMANDS.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/VOICE_AND_SLASH_COMMANDS.md) for voice + slash command workflows.
 
 ## Mental model
 
@@ -127,7 +127,7 @@ message = await bot.send_dm(
 )
 ```
 
-See runnable example: [examples/send_a_dm.py](examples/send_a_dm.py).
+See runnable example: [examples/send_a_dm.py](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/examples/send_a_dm.py).
 
 ## Filter composition semantics
 
@@ -180,13 +180,13 @@ await dp.start_webhook_many([bot_a, bot_b], drop_pending_updates=True)
 
 ## Feature map
 
-- [docs/PYTHON_DRIVER.md](docs/PYTHON_DRIVER.md) - architecture, DI, filters, middleware, FSM, lifecycle
-- [docs/FILTERS.md](docs/FILTERS.md) - class filters, MagicFilter, MagicData, BotFilter, composition examples
-- [docs/MIDDLEWARE.md](docs/MIDDLEWARE.md) - outer/inner middleware model and FSM as system middleware
-- [docs/APPLICATION_API.md](docs/APPLICATION_API.md) - Discord application resources and role connection metadata
-- [docs/OAUTH2.md](docs/OAUTH2.md) - OAuth2 helpers and token workflows
-- [docs/VOICE_AND_SLASH_COMMANDS.md](docs/VOICE_AND_SLASH_COMMANDS.md) - voice lifecycle, file streaming, slash commands, and dev guild sync
-- [examples/README.md](examples/README.md) - quick index of runnable examples
+- [docs/PYTHON_DRIVER.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/PYTHON_DRIVER.md) - architecture, DI, filters, middleware, FSM, lifecycle
+- [docs/FILTERS.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/FILTERS.md) - class filters, MagicFilter, MagicData, BotFilter, composition examples
+- [docs/MIDDLEWARE.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/MIDDLEWARE.md) - outer/inner middleware model and FSM as system middleware
+- [docs/APPLICATION_API.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/APPLICATION_API.md) - Discord application resources and role connection metadata
+- [docs/OAUTH2.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/OAUTH2.md) - OAuth2 helpers and token workflows
+- [docs/VOICE_AND_SLASH_COMMANDS.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/docs/VOICE_AND_SLASH_COMMANDS.md) - voice lifecycle, file streaming, slash commands, and dev guild sync
+- [examples/README.md](https://github.com/VAIPROG/vaidcord/blob/main/vaidcord-py/examples/README.md) - quick index of runnable examples
 
 ## Typing guide
 

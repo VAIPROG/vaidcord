@@ -1,10 +1,10 @@
 ![The VaidCord heroine and robot trace three API routes](https://raw.githubusercontent.com/VAIPROG/vaidcord/main/docs/assets/routegen.webp)
 
-[First run](../docs/README.md) · [Examples](examples/) · [API lookup](../tools/COVERAGE.md#rest-methods) · [Voice](../docs/voice.md)
+[First run](https://github.com/VAIPROG/vaidcord/blob/main/docs/README.md) · [Examples](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-go/examples) · [API lookup](https://github.com/VAIPROG/vaidcord/blob/main/tools/COVERAGE.md#rest-methods) · [Voice](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md)
 
 # VaidCord Go
 
-[![go](https://img.shields.io/badge/Go-1.26.12%2B-007d9c?logo=go&logoColor=white)](examples/) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
+[![go](https://img.shields.io/badge/Go-1.26.12%2B-007d9c?logo=go&logoColor=white)](https://github.com/VAIPROG/vaidcord/tree/main/vaidcord-go/examples) [![CI](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml/badge.svg)](https://github.com/VAIPROG/vaidcord/actions/workflows/ci.yml)
 
 The Go SDK for VaidCord. Single package `vaidcord`, two external
 dependencies (`gorilla/websocket`, `golang.org/x/crypto`).
@@ -47,7 +47,7 @@ Feature surface:
 
 ## Shared REST methods
 
-See the [route list](../tools/routes.txt) and [request examples](../tools/README.md)
+See the [route list](https://github.com/VAIPROG/vaidcord/blob/main/tools/routes.txt) and [request examples](https://github.com/VAIPROG/vaidcord/blob/main/tools/README.md)
 for scheduled events, soundboard, voice states, threads, emoji and moderation.
 
 ## Quick start
@@ -98,7 +98,7 @@ headers keep the client from hitting limits in the first place.
 
 Build the low-level client with `-tags voice`. The Radio wrapper works without this tag.
 
-For encrypted playback, see [multi-guild radio](../docs/voice.md#play-radio-in-multiple-guilds). The low-level client below requires an external DAVE adapter.
+For encrypted playback, see [multi-guild radio](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md#play-radio-in-multiple-guilds). The low-level client below requires an external DAVE adapter.
 
 ```go
 conn := vaidcord.NewVoiceConnection(vaidcord.VoiceServerInfo{
