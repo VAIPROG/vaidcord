@@ -1,7 +1,7 @@
 # Run a Discord integration test
 
 This command writes to a real Discord guild. Use a dedicated test server and a trusted checkout.
-For local tests without a bot token, use the [HTTP recorders](../../docs/rest-checks.md).
+For local tests without a bot token, use the [HTTP recorders](https://github.com/VAIPROG/vaidcord/blob/main/docs/rest-checks.md).
 
 Install uv, Go, Cargo and Bun 1.4.4 or newer. Set `DISCORD_BOT_TOKEN` using your secret manager.
 Give the test bot Manage Roles, Manage Channels, Manage Webhooks, View Channel, Read Message
@@ -31,4 +31,4 @@ permission can leave resources behind. Check the printed IDs against the server 
 log before removing leftovers. Never post a webhook URL or token in a bug report.
 
 The default CI jobs run local checks only. For live audio use the separate
-[voice probe](../../docs/voice.md#probe-a-rust-call-without-playback).
+[voice probe](https://github.com/VAIPROG/vaidcord/blob/main/docs/voice.md#probe-a-rust-call-without-playback).
